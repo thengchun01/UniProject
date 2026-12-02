@@ -77,15 +77,23 @@ class Lessons
     }
 
     // An explicit lesson/series commission wins; otherwise use the universal default.
-    public function resolveCommission(?int $teacherId, ?string $lessonType, $lessonValue): array
+    public function resolveCommission(?int $teacherId, ?string $lessonType, $lessonValue, ?float $feeBasis = null): array
     {
+        $default=$this->getDefaultCommission();
         if ($lessonType !== null && $lessonValue !== null && $lessonType !== '' && is_numeric($lessonValue)) {
             $t = strtoupper(trim((string) $lessonType));
             if (in_array($t, ['PERCENT', 'FIXED'], true)) {
-                return [$t, (float) $lessonValue];
+                $v=(float)$lessonValue;
+                if ($t===$default[0] && $v<(float)$default[1]) return $default;
+                if ($feeBasis!==null) {
+                    $custom=$t==='FIXED' ? $v : $feeBasis*$v/100;
+                    $floor=$default[0]==='FIXED' ? (float)$default[1] : $feeBasis*(float)$default[1]/100;
+                    if ($custom<$floor) return $default;
+                }
+                return [$t,$v];
             }
         }
-        return $this->getDefaultCommission();
+        return $default;
     }
 
     // Commission payout for a lesson given total collected fees.

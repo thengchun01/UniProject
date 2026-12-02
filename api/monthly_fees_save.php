@@ -223,5 +223,5 @@ try {
     echo json_encode(['success'=>true,'data'=>['month'=>$month,'saved'=>count($changes)]]);
 } catch (Throwable $e) {
     if ($db->inTransaction()) $db->rollBack();
-    monthly_fee_error('Unable to save monthly fees.',500);
+    monthly_fee_error($e instanceof DomainException ? $e->getMessage() : 'Unable to save monthly fees.', $e instanceof DomainException ? 400 : 500);
 }

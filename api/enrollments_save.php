@@ -188,5 +188,5 @@ try {
     enroll_error('Unknown action.');
 } catch (Throwable $e) {
     if ($db->inTransaction()) $db->rollBack();
-    enroll_error($e instanceof ClassConflictException ? $e->getMessage() : 'Unable to update enrollment.', $e instanceof ClassConflictException ? 400 : 500);
+    enroll_error(($e instanceof ClassConflictException || $e instanceof DomainException) ? $e->getMessage() : 'Unable to update enrollment.', ($e instanceof ClassConflictException || $e instanceof DomainException) ? 400 : 500);
 }

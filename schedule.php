@@ -627,7 +627,7 @@ if ($allGroupIds !== [] && $lessonsAvailable && $lessonsManager !== null && is_d
             [$ct, $cv] = $lessonsManager->resolveCommission(
                 $commissionRow['teacher_id'] !== null ? (int) $commissionRow['teacher_id'] : null,
                 $commissionRow['commission_type'],
-                $commissionRow['commission_value']
+                $commissionRow['commission_value'], $paidBasis
             );
             if ($ct === 'PERCENT') {
                 $rateKey = number_format((float) $cv, 2, '.', '');

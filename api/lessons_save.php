@@ -60,6 +60,9 @@ function validate_commission(?string $type, $value): array
     if ($t === 'FIXED' && $v < 0) {
         lessons_error('Commission amount cannot be negative.');
     }
+    $manager=$GLOBALS['lessonsManager'];
+    [$dt,$dv]=$manager->getDefaultCommission();
+    if ($t===$dt && $v<$dv) lessons_error('Commission cannot be below the default '.($dt==='FIXED' ? 'RM '.number_format($dv,2) : $dv.'%').'.');
     return [$t, round($v, 2)];
 }
 
@@ -468,6 +471,7 @@ try {
     }
 
     foreach ($cleanStudents as $sid => $fee) {
+        if (!isset($fees[$sid]) || $fees[$sid] === '') { $cleanStudents[$sid]=$minimumFee; continue; }
         if ($courseId !== null && $minimumFee > 0 && $fee < $minimumFee) {
             lessons_error('The fee for each student in this course must be at least RM ' . number_format($minimumFee, 2) . '.');
         }

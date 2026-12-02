@@ -118,6 +118,7 @@ try {
     $updateStmt = $db->prepare('UPDATE lessons SET lesson_date=?,start_time=?,end_time=?,teacher_id=?,title=?,course_id=?,commission_type=?,commission_value=? WHERE lesson_id=?');
     $removeStmt = $db->prepare('DELETE FROM lesson_enrollments WHERE lesson_id=? AND student_id=?');
     $rosterLink = $db->prepare('INSERT INTO course_students (course_id,student_id) VALUES (?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)');
+    $courseMinimum = $db->prepare('SELECT minimum_fee FROM courses WHERE course_id=?');
     $created = $updated = $unchanged = $protected = $conflicts = $retained = 0;
     $issues = [];
     $db->beginTransaction();
@@ -163,7 +164,12 @@ try {
                 foreach ($enrollStmt->fetchAll(PDO::FETCH_ASSOC) as $en) $old[(int)$en['student_id']]=$en;
             }
             $fees=[];
-            foreach ($groupData['students'] as $sid=>$fee) $fees[$sid]=(float)($billing[$sid]['amount'] ?? $fee);
+            $minimum=0.0;
+            if ($pattern['course_id']!==null) {
+                $courseMinimum->execute([$pattern['course_id']]);
+                $minimum=(float)$courseMinimum->fetchColumn();
+            }
+            foreach ($groupData['students'] as $sid=>$fee) $fees[$sid]=(float)($billing[$sid]['amount'] ?? max($minimum,$fee));
             $changed=!$row;
             if ($row) {
                 foreach (['lesson_date','start_time','end_time','teacher_id','title','course_id','commission_type','commission_value'] as $field) {

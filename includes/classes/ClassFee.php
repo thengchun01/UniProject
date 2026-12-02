@@ -1,10 +1,21 @@
 <?php
 final class ClassFee
 {
+    public static function minimum(PDO $db, string $month, string $group): float
+    {
+        $q=$db->prepare("SELECT COALESCE(MAX(c.minimum_fee),0) FROM lessons l JOIN courses c ON c.course_id=l.course_id
+            WHERE LEFT(l.lesson_date,7)=? AND COALESCE(l.recurrence_group,'')=?");
+        $q->execute([$month,$group]);
+        return (float)$q->fetchColumn();
+    }
+
     public static function save(PDO $db, int $student, string $month, string $group, float $amount): void
     {
         if (!$db->inTransaction()) throw new LogicException('Fee writes require a transaction.');
         $amount = round($amount,2);
+        $minimum=self::minimum($db,$month,$group);
+        if ($amount<$minimum) throw new DomainException('The minimum monthly fee is RM '.number_format($minimum,2).'.');
+
         $q = $db->prepare("INSERT INTO monthly_fees (student_id,month,recurrence_group,amount,status)
             VALUES (?,?,?,?,'UNPAID') ON DUPLICATE KEY UPDATE amount=VALUES(amount)");
         $q->execute([$student,$month,$group,$amount]);

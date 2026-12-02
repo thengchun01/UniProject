@@ -355,7 +355,7 @@ if ($txAvailable && is_database_connected()) {
                 [$commissionType, $commissionValue] = $lessonsManager->resolveCommission(
                     $commissionRow['teacher_id'] !== null ? (int) $commissionRow['teacher_id'] : null,
                     $commissionRow['commission_type'],
-                    $commissionRow['commission_value']
+                    $commissionRow['commission_value'], $paidBasis
                 );
                 $commissionMonth = substr((string) $commissionRow['lesson_date'], 0, 7);
                 $commissionGroup = (string) ($commissionRow['g'] ?? '');

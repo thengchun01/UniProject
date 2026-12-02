@@ -63,6 +63,9 @@ function series_validate_commission(?string $type, $value): array
     if ($t === 'FIXED' && $v < 0) {
         series_error('Commission amount cannot be negative.');
     }
+    $manager=$GLOBALS['lessonsManager'];
+    [$dt,$dv]=$manager->getDefaultCommission();
+    if ($t===$dt && $v<$dv) series_error('Commission cannot be below the default '.($dt==='FIXED' ? 'RM '.number_format($dv,2) : $dv.'%').'.');
     return [$t, round($v, 2)];
 }
 
@@ -372,5 +375,5 @@ try {
     series_error('Unknown action.', 400);
 } catch (Throwable $e) {
     if ($db->inTransaction()) $db->rollBack();
-    series_error($e instanceof ClassConflictException ? $e->getMessage() : 'Unable to save series change.', $e instanceof ClassConflictException ? 400 : 500);
+    series_error(($e instanceof ClassConflictException || $e instanceof DomainException) ? $e->getMessage() : 'Unable to save series change.', ($e instanceof ClassConflictException || $e instanceof DomainException) ? 400 : 500);
 }
