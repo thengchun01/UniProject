@@ -10,6 +10,7 @@
 // lesson detail panel).
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -92,6 +93,26 @@ function series_lesson_ids(PDO $db, string $group): array
     return array_map('intval', $ids);
 }
 
+// Use the same monthly charge for every occurrence of a recurring class.
+function series_sync_fee(PDO $db, string $group, int $sid, float $fee): void
+{
+    $months = $db->prepare("SELECT DISTINCT SUBSTR(l.lesson_date,1,7) FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.recurrence_group=? AND e.student_id=?");
+    $months->execute([$group,$sid]);
+    $upsert = $db->prepare("INSERT INTO monthly_fees (student_id,month,recurrence_group,amount,status) VALUES (?,?,?,?,'UNPAID') ON DUPLICATE KEY UPDATE amount=VALUES(amount)");
+    foreach ($months->fetchAll(PDO::FETCH_COLUMN) as $month) $upsert->execute([$sid,$month,$group,$fee]);
+}
+
+function series_validate_occurrence(PDO $db, $manager, int $id, string $date, string $start, string $end, ?int $teacher, array $extraStudents = []): void
+{
+    $stmt = $db->prepare('SELECT status FROM lessons WHERE lesson_id=?');
+    $stmt->execute([$id]);
+    if ($stmt->fetchColumn() === 'CANCELLED') return;
+    $stmt = $db->prepare('SELECT student_id FROM lesson_enrollments WHERE lesson_id=?');
+    $stmt->execute([$id]);
+    $students = array_unique(array_merge($stmt->fetchAll(PDO::FETCH_COLUMN),$extraStudents));
+    ClassService::assertAvailable($db,$manager,$date,$start,$end,$teacher,$students,[$id]);
+}
+
 $action = trim($_POST['action'] ?? '');
 $db = db();
 
@@ -170,7 +191,7 @@ try {
             series_error('Choose a weekday from Monday to Saturday.');
         }
         $stmt = $db->prepare(
-            "SELECT lesson_id, lesson_date, start_time, end_time
+            "SELECT lesson_id, lesson_date, start_time, end_time, teacher_id
              FROM lessons WHERE recurrence_group = :g ORDER BY lesson_date ASC"
         );
         $stmt->execute(['g' => $group]);
@@ -188,12 +209,15 @@ try {
             if (!$slotOk) {
                 series_error('Cannot move the class to that weekday: ' . $slotError);
             }
-            $updates[] = [(int) $occurrence['lesson_id'], $newDate];
+            $updates[] = [(int) $occurrence['lesson_id'], $newDate, $occurrence];
         }
         $db->beginTransaction();
         try {
             $updateDate = $db->prepare('UPDATE lessons SET lesson_date = :d WHERE lesson_id = :id');
-            foreach ($updates as [$id, $newDate]) {
+            foreach ($updates as [$id, $newDate, $occurrence]) {
+                series_validate_occurrence($db,$lessonsManager,$id,$newDate,substr($occurrence['start_time'],0,5),substr($occurrence['end_time'],0,5),$occurrence['teacher_id'] === null ? null : (int)$occurrence['teacher_id']);
+                // Do not silently move billing across month boundaries.
+                if (substr($newDate,0,7) !== substr($occurrence['lesson_date'],0,7)) throw new ClassConflictException('Moving this class would change its billing month. Choose another weekday.');
                 $updateDate->execute(['d' => $newDate, 'id' => $id]);
             }
             $db->commit();
@@ -208,7 +232,7 @@ try {
     if ($action === 'set_time') {
         $start = trim($_POST['start_time'] ?? '');
         $end = trim($_POST['end_time'] ?? '');
-        $stmt = $db->prepare('SELECT lesson_id, lesson_date FROM lessons WHERE recurrence_group = :g ORDER BY lesson_date ASC');
+        $stmt = $db->prepare('SELECT lesson_id, lesson_date, teacher_id FROM lessons WHERE recurrence_group = :g ORDER BY lesson_date ASC');
         $stmt->execute(['g' => $group]);
         $occurrences = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         if ($start === '' || $end === '' || $occurrences === []) {
@@ -226,6 +250,9 @@ try {
         }
         $db->beginTransaction();
         try {
+            foreach ($occurrences as $occurrence) {
+                series_validate_occurrence($db,$lessonsManager,(int)$occurrence['lesson_id'],$occurrence['lesson_date'],$start,$end,$occurrence['teacher_id'] === null ? null : (int)$occurrence['teacher_id']);
+            }
             $updateTime = $db->prepare('UPDATE lessons SET start_time = :s, end_time = :e WHERE recurrence_group = :g');
             $updateTime->execute(['s' => $start, 'e' => $end, 'g' => $group]);
             $updated = $updateTime->rowCount();
@@ -259,8 +286,15 @@ try {
             if ($tid <= 0 || series_user_role($db, $tid) !== 'TEACHER') {
                 series_error('Choose a valid teacher, or unassign.');
             }
+            $db->beginTransaction();
+            $rows = $db->prepare('SELECT lesson_id,lesson_date,start_time,end_time FROM lessons WHERE recurrence_group=?');
+            $rows->execute([$group]);
+            foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                series_validate_occurrence($db,$lessonsManager,(int)$row['lesson_id'],$row['lesson_date'],substr($row['start_time'],0,5),substr($row['end_time'],0,5),$tid);
+            }
             $stmt = $db->prepare('UPDATE lessons SET teacher_id = :t WHERE recurrence_group = :g');
             $stmt->execute(['t' => $tid, 'g' => $group]);
+            $db->commit();
         }
         echo json_encode(['success' => true, 'data' => ['updated' => $stmt->rowCount()]]);
         exit;
@@ -287,33 +321,48 @@ try {
             series_error('Fee must be 0 or more.');
         }
         $fee = round((float) $feeRaw, 2);
+        $db->beginTransaction();
         if ($action === 'add_student') {
-            foreach ($lessonIds as $lid) {
-                $lessonsManager->addEnrollment($lid, $sid, $fee);
+            $rows = $db->prepare('SELECT lesson_id,lesson_date,start_time,end_time,teacher_id,course_id FROM lessons WHERE recurrence_group=?');
+            $rows->execute([$group]);
+            $roster = $db->prepare('INSERT INTO course_students (course_id,student_id) VALUES (?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)');
+            foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                series_validate_occurrence($db,$lessonsManager,(int)$row['lesson_id'],$row['lesson_date'],substr($row['start_time'],0,5),substr($row['end_time'],0,5),$row['teacher_id'] === null ? null : (int)$row['teacher_id'],[$sid]);
+                $lessonsManager->addEnrollment((int)$row['lesson_id'],$sid,$fee);
+                if ($row['course_id'] !== null) $roster->execute([(int)$row['course_id'],$sid]);
             }
         } else {
-            $stmt = $db->prepare("UPDATE lesson_enrollments SET fee_amount = :f WHERE student_id = :s AND lesson_id IN ($inList)");
-            $stmt->execute(array_merge(['f' => $fee, 's' => $sid], $lessonIds));
-            if ($stmt->rowCount() === 0) {
-                series_error('That student is not enrolled in this series.');
-            }
+            $exists = $db->prepare("SELECT COUNT(*) FROM lesson_enrollments WHERE student_id=? AND lesson_id IN ($inList)");
+            $exists->execute(array_merge([$sid],$lessonIds));
+            if (!(int)$exists->fetchColumn()) throw new ClassConflictException('That student is not enrolled in this series.');
+            $stmt = $db->prepare("UPDATE lesson_enrollments SET fee_amount=? WHERE student_id=? AND lesson_id IN ($inList)");
+            $stmt->execute(array_merge([$fee,$sid],$lessonIds));
         }
-        echo json_encode(['success' => true, 'data' => ['lessons' => count($lessonIds)]]);
+        series_sync_fee($db,$group,$sid,$fee);
+        $db->commit();
+        echo json_encode(['success'=>true,'data'=>['lessons'=>count($lessonIds)]]);
         exit;
     }
 
     if ($action === 'remove_student') {
-        $sid = (int) ($_POST['student_id'] ?? 0);
-        if ($sid <= 0) {
-            series_error('Choose a valid student.');
-        }
-        $stmt = $db->prepare("DELETE FROM lesson_enrollments WHERE student_id = :s AND lesson_id IN ($inList)");
-        $stmt->execute(array_merge(['s' => $sid], $lessonIds));
-        echo json_encode(['success' => true, 'data' => ['removed' => $stmt->rowCount()]]);
+        $sid = (int)($_POST['student_id'] ?? 0);
+        if ($sid <= 0) series_error('Choose a valid student.');
+        $db->beginTransaction();
+        $paid = $db->prepare("SELECT fee_id FROM monthly_fees WHERE student_id=? AND recurrence_group=? AND (status <> 'UNPAID' OR COALESCE(proof_path,'') <> '') LIMIT 1 FOR UPDATE");
+        $paid->execute([$sid,$group]);
+        if ($paid->fetchColumn()) throw new ClassConflictException('This student has payment history for the class. Resolve the payment records before removing the enrollment.');
+        $stmt = $db->prepare("DELETE FROM lesson_enrollments WHERE student_id=? AND lesson_id IN ($inList)");
+        $stmt->execute(array_merge([$sid],$lessonIds));
+        $removed = $stmt->rowCount();
+        $fees = $db->prepare("DELETE FROM monthly_fees WHERE student_id=? AND recurrence_group=? AND status='UNPAID'");
+        $fees->execute([$sid,$group]);
+        $db->commit();
+        echo json_encode(['success'=>true,'data'=>['removed'=>$removed]]);
         exit;
     }
 
     series_error('Unknown action.', 400);
 } catch (Throwable $e) {
-    series_error('Unable to save series change.', 500);
+    if ($db->inTransaction()) $db->rollBack();
+    series_error($e instanceof ClassConflictException ? $e->getMessage() : 'Unable to save series change.', $e instanceof ClassConflictException ? 400 : 500);
 }

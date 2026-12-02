@@ -257,7 +257,7 @@ if ($txAvailable && is_database_connected()) {
                      AND SUBSTR(l.lesson_date, 1, 7) = mf.month
                      AND COALESCE(l.recurrence_group, \'\') = COALESCE(mf.recurrence_group, \'\')
                  WHERE ' . implode(' AND ', $ows) . '
-                 GROUP BY mf.fee_id HAVING COUNT(e.enrollment_id) = 0'
+                 GROUP BY mf.fee_id HAVING COUNT(l.lesson_id) = 0'
             );
             $ostmt->execute($op);
             foreach ($ostmt->fetchAll(PDO::FETCH_ASSOC) as $orow) {

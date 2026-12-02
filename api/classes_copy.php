@@ -2,6 +2,7 @@
 // Copy class schedules from one month to another without copying billing,
 // transaction, payment-status, or proof records.
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -52,6 +53,7 @@ try {
         "SELECT l.* FROM lessons l
          WHERE l.recurrence_group IS NOT NULL AND l.recurrence_group <> ''
            AND l.lesson_date BETWEEN :from_date AND :to_date
+           AND l.status <> 'CANCELLED'
          ORDER BY l.recurrence_group, l.lesson_date, l.start_time"
     );
     $stmt->execute(['from_date' => $sourceStart, 'to_date' => $sourceEnd]);
@@ -138,6 +140,12 @@ try {
                 }
                 [$ok, $error] = $lessonsManager->checkSlot($date, $pattern['start_time'], $pattern['end_time']);
                 if (!$ok) {
+                    $skipped++;
+                    continue;
+                }
+                try {
+                    ClassService::assertAvailable($db,$lessonsManager,$date,$pattern['start_time'],$pattern['end_time'],$pattern['teacher_id'],array_keys($groupData['students']));
+                } catch (ClassConflictException $e) {
                     $skipped++;
                     continue;
                 }

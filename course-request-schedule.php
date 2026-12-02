@@ -36,6 +36,8 @@ if (!$request || empty($request['student_id']) || empty($request['assigned_teach
     $error = 'This request is not eligible for scheduling.';
 }
 
+$canSchedule = $request && empty($request['scheduled_lesson_id']) && !empty($request['student_id']) && !empty($request['assigned_teacher_id']) && in_array($request['status'], ['PENDING','CONTACTED','APPROVED'], true);
+
 $preferredDays = array_values(array_filter(array_map('trim', explode(',', (string) ($request['preferred_days'] ?? '')))));
 $allowedDays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 $preferredDays = array_values(array_intersect($allowedDays, $preferredDays));
@@ -153,7 +155,7 @@ include __DIR__ . '/includes/header.php';
     </div>
     <?php if ($error !== ''): ?><div class="courses-alert error"><?= e($error) ?></div><?php endif; ?>
     <?php if ($success !== ''): ?><div class="courses-alert success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($error === '' && $request && empty($request['scheduled_lesson_id']) && !empty($request['student_id']) && !empty($request['assigned_teacher_id'])): ?>
+    <?php if ($canSchedule): ?>
         <section class="courses-panel">
             <h2><?= e($request['course_name']) ?></h2>
             <p><strong>Student:</strong> <?= e($request['student_username'] ?? $request['full_name']) ?> · <?= e($request['student_email'] ?? $request['email']) ?></p>
@@ -166,12 +168,12 @@ include __DIR__ . '/includes/header.php';
                 <label>Preferred weekday
                     <select name="preferred_day" required>
                         <?php foreach ($preferredDays as $dayOption): ?>
-                            <option value="<?= e($dayOption) ?>" <?= $dayOption === $defaultDay ? 'selected' : '' ?>><?= e($dayOption) ?></option>
+                            <option value="<?= e($dayOption) ?>" <?= $dayOption === ($_POST['preferred_day'] ?? $defaultDay) ? 'selected' : '' ?>><?= e($dayOption) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label>First lesson date<input type="date" name="lesson_date" min="<?= e(max(date('Y-m-d'), (string)($request['preferred_start_date'] ?? date('Y-m-d')))) ?>" value="<?= e($defaultDate) ?>" required></label>
-                <label>Class start time<input type="time" name="start_time" value="<?= e($defaultTime) ?>" required></label>
+                <label>First lesson date<input type="date" name="lesson_date" min="<?= e(max(date('Y-m-d'), (string)($request['preferred_start_date'] ?? date('Y-m-d')))) ?>" value="<?= e((string)($_POST['lesson_date'] ?? $defaultDate)) ?>" required></label>
+                <label>Class start time<input type="time" name="start_time" value="<?= e((string)($_POST['start_time'] ?? $defaultTime)) ?>" required></label>
                 <div class="course-form-actions">
                     <button type="submit" class="course-primary-btn">Confirm and add to Schedule</button>
                     <a class="course-secondary-btn" href="<?= e(url_path('courses.php?tab=requests')) ?>">Cancel</a>
