@@ -3094,8 +3094,21 @@ html[data-theme="dark"] .sched-month-year select { color-scheme:dark; }
 html[data-theme="dark"] .sched-cal-head select { color-scheme:dark; }
 @media(min-width:1101px) {
     .sched-wrap { grid-template-columns:minmax(300px,360px) minmax(0,1fr); gap:12px 14px; }
-    .sched-controls-deck { align-self:start; }
-    .sched-next-card { align-self:start; height:auto; }
+    /* Upcoming class has its own natural-height row. Pair the calendar
+       with the monthly class list instead of leaving a hole under the card. */
+    .sched-next-card { grid-column:1 / -1; grid-row:2; align-self:start; height:auto; width:100%; align-items:center; }
+    .sched-controls-deck { grid-column:1; grid-row:3; align-self:start; }
+    .sched-series-panel { grid-column:2; grid-row:3; min-width:0; align-self:start; }
+    .sched-main-stage { grid-column:1 / -1; grid-row:4; }
+    .sched-workspace-grid { grid-column:1 / -1; grid-row:5; }
+    .sched-next-content { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 14px; }
+    .sched-next-heading { grid-column:1; grid-row:1; }
+    .sched-next-time { grid-column:1; grid-row:2; margin:0; }
+    .sched-next-meta { grid-column:1 / -1; margin:0; }
+    .sched-next-countdown { grid-column:2; grid-row:1 / span 2; margin:0; justify-self:end; }
+    .sched-next-empty { grid-column:1 / -1; margin:0; }
+    .sched-series-panel .sched-series-table-wrap,
+    .sched-series-panel .sched-series-table-scroll { min-width:0; max-width:100%; overflow-x:auto; }
 }
 @media(max-width:1100px) { .sched-controls-deck { align-self:start; } .sched-cal-panel { max-width:440px; } }
 @media(max-width:640px) {
