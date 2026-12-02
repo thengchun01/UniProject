@@ -21,6 +21,7 @@ if (!is_logged_in()) {
 
 $input = json_decode(file_get_contents('php://input'), true);
 $gameKey = trim($input['game_key'] ?? '');
+$sessionId = substr(trim((string)($input['session_id'] ?? '')),0,100);
 $score = (int) ($input['score'] ?? 0);
 $accuracy = (float) ($input['accuracy'] ?? 0);
 $duration = (int) ($input['duration'] ?? 0);
@@ -39,8 +40,27 @@ try {
     $lock->execute([$userId]);
     if (!$lock->fetchColumn()) throw new RuntimeException('User not found.');
 
-    // Log game activity
-    $gameManager->logGameActivity($userId, $gameKey, ucwords(str_replace('_', ' ', $gameKey)), $score, $accuracy, $duration);
+    if ($sessionId !== '') {
+        $q = $db->prepare("SELECT 1 FROM user_activity_log WHERE user_id=? AND activity_type='GAME' AND JSON_VALID(attribute) AND JSON_UNQUOTE(JSON_EXTRACT(attribute,'$.client_session_id'))=? LIMIT 1");
+        $q->execute([$userId,$sessionId]);
+        if ($q->fetchColumn()) {
+            $db->commit();
+            echo json_encode(['success'=>true,'duplicate'=>true,'xp_gained'=>0,'message'=>'Game already saved.']);
+            exit;
+        }
+    }
+    // Preserve detailed activity in the same transaction as rewards.
+    $attribute = [
+        'client_session_id'=>$sessionId,
+        'game_key'=>$gameKey,
+        'mode_key'=>(string)($input['mode_key'] ?? 'game:'.$gameKey),
+        'shortcut_url'=>(string)($input['shortcut_url'] ?? 'game.php?mode='.$gameKey),
+        'score'=>$score,'accuracy'=>$accuracy,'duration_seconds'=>$duration,
+        'summary_json'=>is_array($input['summary'] ?? null) ? $input['summary'] : [],
+        'detail_json'=>is_array($input['details'] ?? null) ? $input['details'] : [],
+    ];
+    $q = $db->prepare("INSERT INTO user_activity_log (user_id,activity_type,activity_title,attribute,created_at) VALUES (?,'GAME',?,?,CURRENT_TIMESTAMP)");
+    $q->execute([$userId,substr((string)($input['title'] ?? ucwords(str_replace('_',' ',$gameKey))),0,200),json_encode($attribute,JSON_THROW_ON_ERROR)]);
 
     // Update high score
     $isNewHighScore = $userManager->updateRecord($userId, $gameKey, $score);

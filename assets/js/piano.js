@@ -25,11 +25,15 @@
         if (el) el.hidden = !visible;
     }
 
+    function newSessionId() {
+        return window.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    }
+
     function syncActivityToDatabase(payload) {
         if (!window.PSM_CONFIG?.isLoggedIn || !window.PSM_CONFIG?.apiBase || !payload) return;
         
-        // Log activity (Original)
-        fetch(window.PSM_CONFIG.apiBase + "/save_activity.php", {
+        // Game activity is saved together with XP by the score endpoint.
+        if (payload.activity_type !== "GAME") fetch(window.PSM_CONFIG.apiBase + "/save_activity.php", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -41,6 +45,8 @@
             if (payload.mode_key.includes("identify")) gameKey = "identify";
             
             const scorePayload = {
+                ...payload,
+                session_id: payload.session_id || newSessionId(),
                 game_key: gameKey,
                 score: payload.score || 0,
                 accuracy: payload.accuracy || 0,
@@ -54,7 +60,7 @@
             })
             .then(res => res.json())
             .then(data => {
-                if (data.success) {
+                if (data.success && !data.duplicate) {
                     showGameXpToast(data.xp_gained, data.level_up, data.level, data.new_high_score);
                 }
             })
@@ -633,6 +639,7 @@
             customTrackLoaded: false,
             songName: "No MIDI loaded",
             songFileName: "",
+            midiId: null,
             loadedTracks: [],
             playbackNotes: [],
             timeSignatureNumerator: 4,
@@ -1093,7 +1100,7 @@
             if (banner) banner.style.display = state.customTrackLoaded ? "flex" : "none";
         }
 
-        function loadMidiFile(file) {
+        function loadMidiFile(file, midiId = null) {
             const MidiCtor = getMidiCtor();
             if (!file || !MidiCtor) return;
             file.arrayBuffer().then(buffer => {
@@ -1114,6 +1121,7 @@
                     state.customTrackLoaded = true;
                     state.songName = displaySongName(file);
                     state.songFileName = file.name || state.songName;
+                    state.midiId = midiId;
                     state.loadedTracks = tracks;
                     state.playbackNotes = [];
                     state.timeSignatureNumerator = timing.numerator;
@@ -1663,7 +1671,8 @@
             }
             const songName = cleanSongName(state.songName) || cleanSongName(state.songFileName) || "Imported MIDI";
             state.currentSession = {
-                session_id: "session_" + Date.now(),
+                session_id: newSessionId(),
+                midi_id: state.midiId,
                 mode: "play",
                 song_name: songName,
                 song_file_name: state.songFileName || songName,
@@ -2423,6 +2432,7 @@
             state.customTrackLoaded = false;
             state.songName = "No MIDI loaded";
             state.songFileName = "";
+            state.midiId = null;
             state.loadedTracks = [];
             state.playbackNotes = [];
             state.sheetMap = [];
@@ -2828,7 +2838,7 @@
                             .then(r => r.blob())
                             .then(blob => {
                                 const file = new File([blob], label + ".mid", { type: "audio/midi" });
-                                loadMidiFile(file);
+                                loadMidiFile(file, pieceId);
                                 if (bannerText) bannerText.textContent = "🎵 Loaded: " + label;
                             });
                     }
@@ -2842,6 +2852,7 @@
                         state.customTrackLoaded = true;
                         state.songName     = label;
                         state.songFileName = label;
+                        state.midiId = pieceId;
                         state.loadedTracks = [{ name: data.piece_name, notes: data.notes }];
                         state.timeSignatureNumerator   = 4;
                         state.timeSignatureDenominator = 4;
@@ -3146,7 +3157,9 @@
             if (solved > 0) setElementText($("gr-avg"), (Math.round(totalMs / solved / 100) / 10).toFixed(1) + "s");
         }
 
+        let recognitionSessionId;
         function startGame() {
+            recognitionSessionId = newSessionId();
             active = true;
             index = 0;
             solved = 0;
@@ -3165,6 +3178,7 @@
         }
 
         function endGame() {
+            if (!active) return;
             active = false;
             clearInterval(timer);
             const elapsed = Math.round((Date.now() - startTime) / 1000);
@@ -3178,6 +3192,7 @@
             syncActivityToDatabase({
                 activity_type: "GAME",
                 title: "Game: Note Recognition",
+                session_id: recognitionSessionId,
                 mode_key: "game:recognition",
                 shortcut_url: "game.php?mode=recognition",
                 score: accuracy,
@@ -3380,7 +3395,9 @@
             setElementText($("gi-time"), formatTime(Math.round((Date.now() - startTime) / 1000)));
         }
 
+        let identifySessionId;
         function startIdentify() {
+            identifySessionId = newSessionId();
             active = true;
             round = 0;
             correct = 0;
@@ -3401,6 +3418,7 @@
         }
 
         function endIdentify() {
+            if (!active) return;
             active = false;
             clearInterval(timer);
             const elapsed = Math.round((Date.now() - startTime) / 1000);
@@ -3413,6 +3431,7 @@
             syncActivityToDatabase({
                 activity_type: "GAME",
                 title: "Game: " + (mode === "key" ? "Key Mode" : "Note Mode"),
+                session_id: identifySessionId,
                 mode_key: "game:identify:" + mode,
                 shortcut_url: "game.php?mode=identify&variant=" + mode,
                 score: accuracy,

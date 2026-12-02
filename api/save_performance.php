@@ -82,6 +82,12 @@ try {
             api_response(['success'=>true,'session_id'=>(int)$saved['related_session_id'],'message'=>'Performance session already saved.']);
         }
     }
+    $midiId = (int)($input['midi_id'] ?? 0);
+    if ($midiId > 0) {
+        $q = $db->prepare('SELECT midi_id FROM midi_file WHERE midi_id=?');
+        $q->execute([$midiId]);
+        $midiId = $q->fetchColumn() ? $midiId : null;
+    } else $midiId = null;
     $stmt = db()->prepare(
         'INSERT INTO performance_session (
             user_id,
@@ -91,7 +97,7 @@ try {
             averageSpeed
         ) VALUES (
             :user_id,
-            NULL,
+            :midi_id,
             CURRENT_TIMESTAMP,
             :accuracy,
             :average_speed
@@ -100,6 +106,7 @@ try {
 
     $stmt->execute([
         'user_id' => (int) $_SESSION['user_id'],
+        'midi_id' => $midiId,
         'accuracy' => $accuracy,
         'average_speed' => $averageSpeed
     ]);
