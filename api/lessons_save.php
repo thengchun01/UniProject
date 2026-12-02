@@ -3,6 +3,7 @@
 // POST form fields. JSON shape: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -461,6 +462,7 @@ try {
     $skipBase = !empty($_POST['skip_base']);
     $joinGroup = trim($_POST['join_group'] ?? '');
     $baseLessonId = (int) ($_POST['base_lesson_id'] ?? 0);
+    $db->beginTransaction();
     if ($skipBase) {
         if (empty($extraDates)) {
             lessons_error('No new lesson dates in the selected range.');
@@ -476,55 +478,16 @@ try {
         $group = $joinGroup;
         $allDates = $extraDates;
     } else {
-        $group = count($extraDates) > 0 ? bin2hex(random_bytes(8)) : null;
+        $group = bin2hex(random_bytes(8));
         $allDates = array_merge([$date], $extraDates);
     }
 
-    $db->beginTransaction();
-    $hasMonthlyFees = false;
-    try {
-        $hasMonthlyFees = $db->query("SHOW TABLES LIKE 'monthly_fees'")->fetchColumn() !== false;
-    } catch (Throwable $e) {
-        $hasMonthlyFees = false;
-    }
-    $created = [];
-    foreach ($allDates as $d) {
-        $lessonId = $lessonsManager->createLesson([
-            'teacher_id' => $teacherId,
-            'title' => $title,
-            'lesson_date' => $d,
-            'start_time' => $start,
-            'end_time' => $end,
-            'status' => 'SCHEDULED',
-            'recurrence_group' => $group,
-            'commission_type' => $ctype,
-            'commission_value' => $cvalue,
-            'created_by' => (int) $user['user_id'],
-        ]);
-        if ($courseId !== null) {
-            $courseLinkStmt = $db->prepare('UPDATE lessons SET course_id = :course_id WHERE lesson_id = :lesson_id');
-            $courseLinkStmt->execute(['course_id' => $courseId, 'lesson_id' => $lessonId]);
-        }
-        foreach ($cleanStudents as $sid => $fee) {
-            $lessonsManager->addEnrollment($lessonId, $sid, $fee);
-            // Keep the course roster in sync with students scheduled into this course.
-            if ($courseId !== null) {
-                $rosterStmt = $db->prepare('INSERT IGNORE INTO course_students (course_id, student_id) VALUES (:course_id, :student_id)');
-                $rosterStmt->execute(['course_id' => $courseId, 'student_id' => $sid]);
-            }
-        }
-        // Monthly billing record per student per class (keep existing records untouched).
-        if ($hasMonthlyFees) {
-            $mstmt = $db->prepare(
-                'INSERT IGNORE INTO monthly_fees (student_id, month, recurrence_group, amount, status)
-                 VALUES (:sid, :month, :grp, :amount, \'UNPAID\')'
-            );
-            foreach ($cleanStudents as $sid => $fee) {
-                $mstmt->execute(['sid' => $sid, 'month' => substr($d, 0, 7), 'grp' => (string) ($group ?? ''), 'amount' => $fee]);
-            }
-        }
-        $created[] = $lessonId;
-    }
+    $created = ClassService::create($db, $lessonsManager, $allDates, [
+        'teacher_id' => $teacherId, 'title' => $title,
+        'start_time' => $start, 'end_time' => $end, 'status' => 'SCHEDULED',
+        'recurrence_group' => $group, 'commission_type' => $ctype,
+        'commission_value' => $cvalue, 'created_by' => (int)$user['user_id'],
+    ], $courseId, $cleanStudents);
     $db->commit();
 
     echo json_encode(['success' => true, 'data' => ['lesson_ids' => $created, 'skipped' => $skipped]]);
@@ -533,5 +496,5 @@ try {
         $db->rollBack();
     }
     http_response_code(500);
-    lessons_error('Unable to save lesson.');
+    lessons_error($e instanceof RuntimeException && !($e instanceof PDOException) ? $e->getMessage() : 'Unable to save lesson.');
 }

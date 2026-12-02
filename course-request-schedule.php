@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/classes/ClassService.php';
 
 $user = current_user();
 if (!$user || normalize_role($user['role'] ?? '') !== 'ADMIN') {
@@ -31,6 +32,8 @@ if (!$request || empty($request['student_id']) || empty($request['assigned_teach
     $error = 'This request needs a linked student account and an assigned teacher before it can be scheduled.';
 } elseif (!empty($request['scheduled_lesson_id'])) {
     $success = 'This request has already been added to the schedule as lesson #' . (int) $request['scheduled_lesson_id'] . '.';
+} elseif (!in_array($request['status'], ['PENDING', 'CONTACTED', 'APPROVED'], true)) {
+    $error = 'This request is not eligible for scheduling.';
 }
 
 $preferredDays = array_values(array_filter(array_map('trim', explode(',', (string) ($request['preferred_days'] ?? '')))));
@@ -71,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '' && $success === '') {
         }
         if (date('l', strtotime($date)) !== $day) throw new RuntimeException('The selected date does not match the chosen weekday.');
         if (!preg_match('/^([01]\\d|2[0-3]):[0-5]\\d$/', $start)) throw new RuntimeException('Choose a valid start time.');
+        if (strtotime($date . ' ' . $start) < time()) throw new RuntimeException('Choose a future lesson start time.');
         if ($duration <= 0 || $duration > 480 || $duration % 15 !== 0) throw new RuntimeException('The requested lesson duration is not supported by the schedule.');
         $startMinutes = ((int) substr($start,0,2) * 60) + (int) substr($start,3,2);
         $endMinutes = $startMinutes + $duration;
@@ -95,6 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '' && $success === '') {
             $lockedRequest = $lock->fetch(PDO::FETCH_ASSOC);
             if (!$lockedRequest) throw new RuntimeException('Course request not found.');
             if (!empty($lockedRequest['scheduled_lesson_id'])) throw new RuntimeException('This request has already been scheduled.');
+            if (!in_array($lockedRequest['status'], ['PENDING', 'CONTACTED', 'APPROVED'], true)) throw new RuntimeException('This request is not eligible for scheduling.');
+            foreach (['student_id','assigned_teacher_id','course_id','lesson_duration','preferred_days','preferred_start_date'] as $field) {
+                if ($lockedRequest[$field] !== $request[$field]) throw new RuntimeException('The request changed. Reload and try again.');
+            }
             $studentId = (int) ($lockedRequest['student_id'] ?? 0);
             $teacherId = (int) ($lockedRequest['assigned_teacher_id'] ?? 0);
             $courseId = (int) ($lockedRequest['course_id'] ?? 0);
@@ -108,32 +116,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '' && $success === '') {
             $course = $courseCheck->fetch(PDO::FETCH_ASSOC);
             if (!$course || (int)$course['is_active'] !== 1) throw new RuntimeException('The requested course is no longer active.');
 
-            $group = count($dates) > 1 ? bin2hex(random_bytes(8)) : null;
-            $fee = round((float) $course['minimum_fee'], 2);
-            $firstLessonId = 0;
-            foreach ($dates as $lessonDate) {
-                $lessonId = $lessonsManager->createLesson([
-                    'teacher_id' => $teacherId,
-                    'title' => (string) $course['course_name'],
-                    'lesson_date' => $lessonDate,
-                    'start_time' => $start,
-                    'end_time' => $end,
-                    'status' => 'SCHEDULED',
-                    'recurrence_group' => $group,
-                    'created_by' => (int) $user['user_id'],
-                ]);
-                $link = $db->prepare('UPDATE lessons SET course_id=? WHERE lesson_id=?');
-                $link->execute([$courseId, $lessonId]);
-                $lessonsManager->addEnrollment($lessonId, $studentId, $fee);
-                $roster = $db->prepare('INSERT IGNORE INTO course_students (course_id, student_id) VALUES (?, ?)');
-                $roster->execute([$courseId, $studentId]);
-                $monthly = $db->prepare(
-                    "INSERT IGNORE INTO monthly_fees (student_id, month, recurrence_group, amount, status)
-                     VALUES (?, ?, ?, ?, 'UNPAID')"
-                );
-                $monthly->execute([$studentId, substr($lessonDate,0,7), (string)($group ?? ''), $fee]);
-                if ($firstLessonId === 0) $firstLessonId = $lessonId;
-            }
+            $created = ClassService::create($db, $lessonsManager, $dates, [
+                'teacher_id' => $teacherId, 'title' => (string)$course['course_name'],
+                'start_time' => $start, 'end_time' => $end, 'status' => 'SCHEDULED',
+                'created_by' => (int)$user['user_id'],
+            ], $courseId, [$studentId => round((float)$course['minimum_fee'], 2)]);
+            $firstLessonId = $created[0];
             $update = $db->prepare(
                 "UPDATE course_requests SET scheduled_lesson_id=?, status='SCHEDULED', reviewed_by=?, reviewed_at=NOW()
                  WHERE request_id=? AND scheduled_lesson_id IS NULL"
@@ -165,7 +153,7 @@ include __DIR__ . '/includes/header.php';
     </div>
     <?php if ($error !== ''): ?><div class="courses-alert error"><?= e($error) ?></div><?php endif; ?>
     <?php if ($success !== ''): ?><div class="courses-alert success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($request && empty($request['scheduled_lesson_id']) && !empty($request['student_id']) && !empty($request['assigned_teacher_id'])): ?>
+    <?php if ($error === '' && $request && empty($request['scheduled_lesson_id']) && !empty($request['student_id']) && !empty($request['assigned_teacher_id'])): ?>
         <section class="courses-panel">
             <h2><?= e($request['course_name']) ?></h2>
             <p><strong>Student:</strong> <?= e($request['student_username'] ?? $request['full_name']) ?> · <?= e($request['student_email'] ?? $request['email']) ?></p>
