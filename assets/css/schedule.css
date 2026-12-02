@@ -1609,7 +1609,7 @@ dialog.sched-create-dialog .sched-group {
     box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.2);
 }
 
-/* Copy-month dialog: two independent, chronological scroll lists. */
+/* Copy-month dialog: compact native month and year dropdowns. */
 .sched-copy-months {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1627,20 +1627,12 @@ dialog.sched-create-dialog .sched-group {
 }
 .sched-copy-month-field select {
     width: 100%;
-    min-height: 142px;
-    padding: 6px;
+    min-height: 40px;
+    padding: 8px 10px;
     border: 1px solid var(--border-color, #cbd5e1);
     border-radius: 10px;
     background: var(--surface-color, #fff);
     color: var(--text-color, #0f172a);
-}
-.sched-copy-month-field select option {
-    padding: 7px 8px;
-    border-radius: 5px;
-}
-.sched-copy-month-field select option:checked {
-    color: #fff;
-    background: var(--primary-color, #6d28d9);
 }
 .sched-copy-month-field small {
     color: var(--text-muted, #64748b);
@@ -1657,7 +1649,7 @@ dialog.sched-create-dialog .sched-group {
 }
 @media (max-width: 520px) {
     .sched-copy-months { gap: 8px; }
-    .sched-copy-month-field select { min-height: 126px; font-size: 12px; }
+    .sched-copy-month-field select { min-height: 40px; font-size: 12px; }
 }
 
 .sched-dialog-help {
@@ -1667,7 +1659,23 @@ dialog.sched-create-dialog .sched-group {
     line-height: 1.55;
 }
 #schedCopyClassesDialog {
+    box-sizing: border-box;
     width: min(520px, calc(100vw - 28px));
+    max-height: calc(100dvh - 28px);
+    overflow: auto;
+}
+#schedCopyClassesDialog select {
+    min-width: 0;
+    color: var(--text-color, #1e293b);
+    color-scheme: light;
+}
+html[data-theme="dark"] #schedCopyClassesDialog select {
+    color-scheme: dark;
+    background: #292532;
+}
+@media (max-width: 520px) {
+    #schedCopyClassesDialog { padding: 16px; }
+    #schedCopyClassesDialog .sched-copy-months { grid-template-columns: 1fr; }
 }
 
 /* Class table (issue 90.4): ID, title, teacher, commission, students, frequency, payment */

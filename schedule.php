@@ -1674,7 +1674,7 @@ include __DIR__ . '/includes/header.php';
                     <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;">
                         <div>
                             <label for="schedCopy<?= $copySide ?>Month">Month</label>
-                            <select id="schedCopy<?= $copySide ?>Month" required style="width:100%;">
+                            <select id="schedCopy<?= $copySide ?>Month" data-native required style="width:100%;">
                                 <?php for ($m = 1; $m <= 12; $m++): $value = sprintf('%02d', $m); ?>
                                     <option value="<?= $value ?>" <?= $value === $copyCurrentMonth ? 'selected' : '' ?>><?= e(date('F', mktime(12, 0, 0, $m, 1))) ?></option>
                                 <?php endfor; ?>
@@ -1682,7 +1682,7 @@ include __DIR__ . '/includes/header.php';
                         </div>
                         <div>
                             <label for="schedCopy<?= $copySide ?>Year">Year</label>
-                            <select id="schedCopy<?= $copySide ?>Year" required style="width:100%;">
+                            <select id="schedCopy<?= $copySide ?>Year" data-native required style="width:100%;">
                                 <?php foreach ($copyYears as $year): ?>
                                     <option value="<?= $year ?>" <?= $year === $copyCurrentYear ? 'selected' : '' ?>><?= $year ?></option>
                                 <?php endforeach; ?>
