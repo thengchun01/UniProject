@@ -98,6 +98,7 @@ try {
         if (is_string($cp) && $cp !== '') {
             $paths[] = $cp;
         }
+        $db->beginTransaction();
         $stmt = $db->prepare('DELETE FROM lessons WHERE lesson_id = :id');
         $stmt->execute(['id' => $lessonId]);
 
@@ -141,6 +142,17 @@ try {
             }
         }
 
+        if ($db->query("SHOW TABLES LIKE 'course_requests'")->fetchColumn()) {
+            $replacement = null;
+            if ($seriesGroup !== '') {
+                $q = $db->prepare('SELECT MIN(lesson_id) FROM lessons WHERE recurrence_group=?');
+                $q->execute([$seriesGroup]);
+                $replacement = $q->fetchColumn() ?: null;
+            }
+            $q = $db->prepare("UPDATE course_requests SET scheduled_lesson_id=?, status=IF(? IS NULL,'CONTACTED',status) WHERE scheduled_lesson_id=?");
+            $q->execute([$replacement,$replacement,$lessonId]);
+        }
+        $db->commit();
         if ($proofDir !== false) {
             foreach ($paths as $p) {
                 $full = realpath(__DIR__ . '/../' . $p);
@@ -190,12 +202,18 @@ try {
                 $paths[] = $p;
             }
         }
+        $db->beginTransaction();
+        if ($db->query("SHOW TABLES LIKE 'course_requests'")->fetchColumn()) {
+            $q = $db->prepare("UPDATE course_requests SET scheduled_lesson_id=NULL,status='CONTACTED' WHERE scheduled_lesson_id IN ($in)");
+            $q->execute($ids);
+        }
         $stmt = $db->prepare('DELETE FROM lessons WHERE recurrence_group = :g');
         $stmt->execute(['g' => $group]);
 
         // Remove monthly billing transactions associated with the deleted class.
         $monthlyStmt = $db->prepare('DELETE FROM monthly_fees WHERE recurrence_group = :g');
         $monthlyStmt->execute(['g' => $group]);
+        $db->commit();
 
         if ($proofDir !== false) {
             foreach ($paths as $p) {
@@ -236,46 +254,6 @@ try {
             lessons_error($err);
         }
 
-        // When an edited occurrence belongs to a class series, changing its
-        // weekday moves every occurrence by the same day offset. Other fields
-        // in this form continue to update the selected occurrence only.
-        $seriesGroup = trim((string) ($existing['recurrence_group'] ?? ''));
-        $existingDate = substr((string) $existing['lesson_date'], 0, 10);
-        $dateShift = (int) round((strtotime($date) - strtotime($existingDate)) / 86400);
-        if ($seriesGroup !== '' && $dateShift !== 0) {
-            $groupStmt = $db->prepare(
-                'SELECT lesson_id, lesson_date, start_time, end_time FROM lessons WHERE recurrence_group = :g'
-            );
-            $groupStmt->execute(['g' => $seriesGroup]);
-            $groupRows = $groupStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            $dateUpdates = [];
-            foreach ($groupRows as $groupRow) {
-                $groupId = (int) $groupRow['lesson_id'];
-                $oldGroupDate = substr((string) $groupRow['lesson_date'], 0, 10);
-                $newGroupDate = date('Y-m-d', strtotime($oldGroupDate . ' ' . ($dateShift > 0 ? '+' : '') . $dateShift . ' days'));
-                $groupStart = $groupId === $lessonId ? $start : substr((string) $groupRow['start_time'], 0, 5);
-                $groupEnd = $groupId === $lessonId ? $end : substr((string) $groupRow['end_time'], 0, 5);
-                [$groupSlotOk, $groupSlotError] = $lessonsManager->checkSlot($newGroupDate, $groupStart, $groupEnd);
-                if (!$groupSlotOk) {
-                    lessons_error('Cannot move the whole class: ' . $groupSlotError);
-                }
-                $dateUpdates[] = [$groupId, $newGroupDate];
-            }
-            $db->beginTransaction();
-            try {
-                $dateStmt = $db->prepare('UPDATE lessons SET lesson_date = :d WHERE lesson_id = :id');
-                foreach ($dateUpdates as [$groupId, $newGroupDate]) {
-                    $dateStmt->execute(['d' => $newGroupDate, 'id' => $groupId]);
-                }
-                $db->commit();
-            } catch (Throwable $e) {
-                if ($db->inTransaction()) {
-                    $db->rollBack();
-                }
-                throw $e;
-            }
-        }
-
         $status = strtoupper(trim($_POST['status'] ?? $existing['status']));
         if (!in_array($status, ['SCHEDULED', 'COMPLETED', 'CANCELLED'], true)) {
             lessons_error('Invalid status.');
@@ -302,6 +280,42 @@ try {
         $courseRow = $courseStmt->fetch(PDO::FETCH_ASSOC);
         if (!$courseRow || (int) $courseRow['is_active'] !== 1) {
             lessons_error('Choose an active configured course.');
+        }
+        $db->beginTransaction();
+        $seriesGroup = trim((string)($existing['recurrence_group'] ?? ''));
+        $oldDate = substr((string)$existing['lesson_date'],0,10);
+        $shift = (int)round((strtotime($date)-strtotime($oldDate))/86400);
+        $rows = [$existing];
+        if ($seriesGroup !== '' && $shift !== 0) {
+            $q = $db->prepare('SELECT * FROM lessons WHERE recurrence_group=? ORDER BY lesson_id');
+            $q->execute([$seriesGroup]);
+            $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+        }
+        $excluded = array_map(static fn($row)=>(int)$row['lesson_id'],$rows);
+        $planned = [];
+        $studentsQuery = $db->prepare('SELECT student_id FROM lesson_enrollments WHERE lesson_id=?');
+        foreach ($rows as $row) {
+            $id = (int)$row['lesson_id'];
+            $selected = $id === $lessonId;
+            $newDate = $selected ? $date : date('Y-m-d',strtotime($row['lesson_date'].' '.sprintf('%+d days',$shift)));
+            if (substr($newDate,0,7) !== substr($row['lesson_date'],0,7)) throw new ClassConflictException('Moving a lesson across billing months is not supported. Copy or create the class in the destination month instead.');
+            $newStart = substr($selected ? $start : $row['start_time'],0,5);
+            $newEnd = substr($selected ? $end : $row['end_time'],0,5);
+            $newTeacher = $selected ? $teacherId : ($row['teacher_id'] === null ? null : (int)$row['teacher_id']);
+            $newStatus = $selected ? $status : $row['status'];
+            $studentsQuery->execute([$id]);
+            $students = array_map('intval',$studentsQuery->fetchAll(PDO::FETCH_COLUMN));
+            if ($newStatus !== 'CANCELLED') {
+                ClassService::assertAvailable($db,$lessonsManager,$newDate,$newStart,$newEnd,$newTeacher,$students,$excluded);
+                foreach ($planned as $other) {
+                    if ($other['date'] === $newDate && $other['start'] < $newEnd && $other['end'] > $newStart && (($newTeacher !== null && $newTeacher === $other['teacher']) || array_intersect($students,$other['students']))) throw new ClassConflictException('The updated class occurrences overlap.');
+                }
+                $planned[] = ['date'=>$newDate,'start'=>$newStart,'end'=>$newEnd,'teacher'=>$newTeacher,'students'=>$students];
+            }
+            if (!$selected) {
+                $move = $db->prepare('UPDATE lessons SET lesson_date=? WHERE lesson_id=?');
+                $move->execute([$newDate,$id]);
+            }
         }
         $stmt = $db->prepare(
             'UPDATE lessons SET teacher_id = :teacher_id, title = :title, course_id = :course_id, lesson_date = :lesson_date,
@@ -331,6 +345,7 @@ try {
                 'group_id' => $seriesGroup,
             ]);
         }
+        $db->commit();
         echo json_encode(['success' => true, 'data' => ['lesson_id' => $lessonId]]);
         exit;
     }

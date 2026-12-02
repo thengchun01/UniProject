@@ -75,6 +75,10 @@ if (trim($_POST['action'] ?? '') === 'delete') {
                 foreach ($enrollProofs->fetchAll(PDO::FETCH_COLUMN) as $path) {
                     if (is_string($path) && $path !== '') $proofPaths[] = $path;
                 }
+                if ($db->query("SHOW TABLES LIKE 'course_requests'")->fetchColumn()) {
+                    $reset = $db->prepare("UPDATE course_requests SET scheduled_lesson_id=NULL,status='CONTACTED' WHERE scheduled_lesson_id IN ($marks)");
+                    $reset->execute($lessonIds);
+                }
                 $deleteLessons = $db->prepare("DELETE FROM lessons WHERE lesson_id IN ($marks)");
                 $deleteLessons->execute($lessonIds);
             }
@@ -113,6 +117,10 @@ if (trim($_POST['action'] ?? '') === 'delete') {
                     $affectedStudents,
                     array_map('intval', $studentStmt->fetchAll(PDO::FETCH_COLUMN) ?: [])
                 )));
+                if ($db->query("SHOW TABLES LIKE 'course_requests'")->fetchColumn()) {
+                    $reset = $db->prepare("UPDATE course_requests SET scheduled_lesson_id=NULL,status='CONTACTED' WHERE scheduled_lesson_id IN ($marks)");
+                    $reset->execute($lessonIds);
+                }
                 $deleteLessons = $db->prepare("DELETE FROM lessons WHERE lesson_id IN ($marks)");
                 $deleteLessons->execute($lessonIds);
             }
