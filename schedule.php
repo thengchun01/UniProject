@@ -1083,7 +1083,7 @@ include __DIR__ . '/includes/header.php';
                                     <?php endif; ?>
                                 </button>
                             <?php elseif ($studentList === []): ?>
-                                <span class="sched-empty">—</span>
+                                <span class="sched-empty"></span>
                             <?php else: ?>
                                 <?php foreach ($studentList as $stRow): ?><span class="stud-fee"><?= e($stRow['name']) ?></span><?php endforeach; ?>
                             <?php endif; ?>
@@ -1255,7 +1255,7 @@ include __DIR__ . '/includes/header.php';
     </dialog>
 
     <!-- Main Stage: Weekly Timetable -->
-    <div class="sched-panel sched-main-stage" id="schedGrid" role="region" aria-label="Weekly timetable">
+    <div class="sched-panel sched-main-stage sched-compact-grid" id="schedGrid" role="region" aria-label="Weekly timetable">
         <div class="sched-stage-header">
             <div class="sched-week-nav">
                 <div class="sched-week-title" title="Pick a week from the month calendar above">
@@ -1263,18 +1263,6 @@ include __DIR__ . '/includes/header.php';
                     <strong>Week of <?= e($weekLabel) ?></strong>
                     <span class="sched-week-chip">Week <?= $weekOfMonth ?> of <?= e($weekOfMonthName) ?></span>
                 </div>
-            </div>
-            <div class="sched-view-switcher" role="group" aria-label="Timetable view layout">
-                <button type="button" class="sched-view-btn" id="schedViewBtnH" data-view="horizontal">
-                    <span>⇄</span> Horizontal
-                </button>
-                <button type="button" class="sched-view-btn active" id="schedViewBtnV" data-view="vertical">
-                    <span>⇅</span> Vertical
-                </button>
-                <button type="button" class="sched-view-btn" id="schedFitBtn" aria-pressed="false" title="Fit the full timetable into the available width">
-                    <span>⤢</span> Fit all
-                </button>
-
             </div>
         </div>
 
@@ -1333,93 +1321,13 @@ include __DIR__ . '/includes/header.php';
             <?php endif; ?>
         </section>
 
-        <!-- HORIZONTAL TIMELINE VIEW (Days as rows, Time as columns) -->
-        <div class="sched-view-horizontal" id="schedViewHorizontal">
-            <div class="sched-h-scroll">
-                <table class="sched-h-table">
-                    <thead>
-                        <tr>
-                            <th class="sched-h-corner">Day / Time</th>
-                            <?php foreach ($slotRows as $slotMin): ?>
-                                <?php $slotLabel = sprintf('%02d:%02d', (int) ($slotMin / 60), $slotMin % 60); ?>
-                                <?php $isHour = ($slotMin % 60 === 0); ?>
-                                <th class="sched-h-time-head<?= $isHour ? ' is-hour' : '' ?>" data-slot-min="<?= (int) $slotMin ?>"><?= $isHour ? e($slotLabel) : '' ?></th>
-                            <?php endforeach; ?>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($hDays as $day): ?>
-                            <?php $isToday = ($day['ymd'] === $todayYmd); ?>
-                            <tr class="sched-h-day-row<?= $isToday ? ' is-today-row' : '' ?>"<?= $isToday ? ' id="schedTodayRow"' : '' ?>>
-                                <th class="sched-h-day-head<?= $day['dow'] === 7 ? ' is-sun' : '' ?>">
-                                    <div class="sched-h-day-badge">
-                                        <span class="sched-h-day"><?= e($day['dowLabel']) ?></span>
-                                        <span class="sched-h-date"><?= e($day['dateLabel']) ?></span>
-                                        <span class="sched-day-count"><?= e($dayCountLabel[$day['ymd']] ?? '') ?></span>
-                                        <?php if ($isToday): ?>
-                                            <span class="sched-today-pill">TODAY</span>
-                                        <?php endif; ?>
-                                    </div>
-                                </th>
-                                <?php foreach ($slotRows as $slotMin): ?>
-                                    <?php
-                                    $slotLabel = sprintf('%02d:%02d', (int) ($slotMin / 60), $slotMin % 60);
-                                    $slotEnd = $slotMin + 15;
-                                    $isSatLate = ($day['dow'] === 6 && $slotMin >= 18 * 60 + 30);
-                                    $isSunday = ($day['dow'] === 7);
-                                    $cellLessons = [];
-                                    foreach (($lessonsByDate[$day['ymd']] ?? []) as $l) {
-                                        $ls = sched_min((string) $l['start_time']);
-                                        $le = sched_min((string) $l['end_time']);
-                                        if ($ls < $slotEnd && $le > $slotMin) {
-                                            $cellLessons[] = $l;
-                                        }
-                                    }
-                                    ?>
-                                    <td class="sched-cell sched-h-cell" data-date="<?= e($day['ymd']) ?>" data-slot="<?= e($slotLabel) ?>">
-                                        <?php if ($isSunday || $isSatLate): ?>
-                                            <span class="sched-empty">Closed</span>
-                                        <?php elseif (empty($cellLessons)): ?>
-                                            <span class="sched-empty">—</span>
-                                        <?php else: ?>
-                                            <?php foreach ($cellLessons as $l): ?>
-                                                <?php
-                                                $lid = (int) $l['lesson_id'];
-                                                $cancelled = ($l['status'] === 'CANCELLED');
-                                                $qs = sched_qs(['lesson_id' => $lid]);
-                                                $chipNames = $lessonStudents[$lid] ?? [];
-                                                $chipShown = array_slice($chipNames, 0, 3);
-                                                $chipMore = count($chipNames) - count($chipShown);
-                                                $courseLabel = trim((string) ($l['course_name'] ?? ''));
-                                                $lessonTitle = trim((string) ($l['title'] ?? ''));
-                                                $chipTitle = $courseLabel !== '' ? $courseLabel : ($lessonTitle !== '' ? $lessonTitle : 'Lesson');
-                                                $chipSubtitle = ($courseLabel !== '' && $lessonTitle !== '' && $lessonTitle !== $courseLabel) ? $lessonTitle : '';
-                                                $chipEmpty = ((int) ($l['student_count'] ?? 0) === 0);
-                                                ?>
-                                                <a class="sched-chip <?= $cancelled ? 'is-cancelled' : '' ?><?= $chipEmpty ? ' is-empty' : '' ?>" data-lesson-id="<?= $lid ?>" data-class-group="<?= e((string) ($l['recurrence_group'] ?? '')) ?>" data-start-min="<?= sched_min((string) $l['start_time']) ?>" data-end-min="<?= sched_min((string) $l['end_time']) ?>" href="<?= e(url_path('schedule.php?' . $qs) . '#schedGrid') ?>">
-                                                    <span class="sched-chip-title"><?= e($chipTitle) ?></span>
-                                                    <?php if ($chipSubtitle !== ''): ?><span class="sched-chip-subtitle"><?= e($chipSubtitle) ?></span><?php endif; ?>
-                                                    <span class="sched-chip-students"><?= $chipShown ? e(implode(', ', $chipShown)) . ($chipMore > 0 ? e(' +' . $chipMore . ' more') : '') : 'No students' ?></span>
-                                                    <span class="sched-chip-teacher"><?= !empty($l['teacher_name']) ? e($l['teacher_name']) : 'Unassigned' ?></span>
-                                                </a>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
-                                    </td>
-                                <?php endforeach; ?>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- VERTICAL GRID VIEW (Time as rows, Days as columns - toggleable) -->
+        <!-- Fixed compact vertical timetable -->
         <div class="sched-view-vertical" id="schedViewVertical">
             <div class="sched-v-scroll">
                 <table class="sched-table">
                     <thead>
                         <tr>
-                            <th>Slot</th>
+                            <th class="sched-time-head">Time</th>
                             <?php foreach ($hDays as $day): ?>
                                 <?php $isToday = ($day['ymd'] === $todayYmd); ?>
                                 <?php $thCls = trim(($isToday ? 'sched-today ' : '') . ($day['dow'] === 7 ? 'is-sun' : '')); ?>
@@ -1440,7 +1348,7 @@ include __DIR__ . '/includes/header.php';
                             $slotEnd = $slotMin + 15;
                             ?>
                             <tr data-slot-min="<?= (int) $slotMin ?>">
-                                <td class="sched-slot"><?= e($slotLabel) ?></td>
+                                <td class="sched-slot" title="<?= e($slotLabel) ?>"><?= e(substr($slotLabel,0,5)) ?></td>
                                 <?php foreach ($hDays as $day): ?>
                                     <?php
                                     $isSatLate = ($day['dow'] === 6 && $slotMin >= 18 * 60 + 30);
@@ -1454,9 +1362,9 @@ include __DIR__ . '/includes/header.php';
                                         }
                                     }
                                     ?>
-                                    <td class="sched-cell<?= $day['ymd'] === $todayYmd ? ' sched-today-cell' : '' ?>" data-date="<?= e($day['ymd']) ?>" data-slot="<?= e($slotLabel) ?>">
+                                    <td class="sched-cell<?= $day['ymd'] === $todayYmd ? ' sched-today-cell' : '' ?><?= $isSunday || $isSatLate ? ' is-closed' : '' ?>" data-date="<?= e($day['ymd']) ?>" data-slot="<?= e($slotLabel) ?>">
                                         <?php if ($isSunday || $isSatLate): ?>
-                                            <span class="sched-empty">Closed</span>
+                                            <span class="sched-empty" aria-label="Closed"></span>
                                         <?php elseif (empty($cellLessons)): ?>
                                             <span class="sched-empty">—</span>
                                         <?php else: ?>
@@ -1474,11 +1382,8 @@ include __DIR__ . '/includes/header.php';
                                                 $chipSubtitle = ($courseLabel !== '' && $lessonTitle !== '' && $lessonTitle !== $courseLabel) ? $lessonTitle : '';
                                                 $chipEmpty = ((int) ($l['student_count'] ?? 0) === 0);
                                                 ?>
-                                                <a class="sched-chip <?= $cancelled ? 'is-cancelled' : '' ?><?= $chipEmpty ? ' is-empty' : '' ?>" data-lesson-id="<?= $lid ?>" data-class-group="<?= e((string) ($l['recurrence_group'] ?? '')) ?>" data-start-min="<?= sched_min((string) $l['start_time']) ?>" data-end-min="<?= sched_min((string) $l['end_time']) ?>" href="<?= e(url_path('schedule.php?' . $qs) . '#schedGrid') ?>">
-                                                    <span class="sched-chip-title"><?= e($chipTitle) ?></span>
-                                                    <?php if ($chipSubtitle !== ''): ?><span class="sched-chip-subtitle"><?= e($chipSubtitle) ?></span><?php endif; ?>
-                                                    <span class="sched-chip-students"><?= $chipShown ? e(implode(', ', $chipShown)) . ($chipMore > 0 ? e(' +' . $chipMore . ' more') : '') : 'No students' ?></span>
-                                                    <span class="sched-chip-teacher"><?= !empty($l['teacher_name']) ? e($l['teacher_name']) : 'Unassigned' ?></span>
+                                                <a class="sched-chip <?= $cancelled ? 'is-cancelled' : '' ?><?= $chipEmpty ? ' is-empty' : '' ?>" data-lesson-id="<?= $lid ?>" data-class-group="<?= e((string) ($l['recurrence_group'] ?? '')) ?>" data-start-min="<?= sched_min((string) $l['start_time']) ?>" data-end-min="<?= sched_min((string) $l['end_time']) ?>" title="<?= e($chipTitle . ' | ' . implode(', ', $chipNames) . ' | Teacher: ' . ($l['teacher_name'] ?? 'Unassigned') . ' | ' . substr($l['start_time'],0,5) . '–' . substr($l['end_time'],0,5)) ?>" href="<?= e(url_path('schedule.php?' . $qs) . '#schedGrid') ?>">
+                                                    <span class="sched-chip-title"><?= e($chipTitle) ?></span><span class="sched-chip-students"><?= $chipShown ? ' · ' . e(implode(', ', $chipShown)) . ($chipMore > 0 ? e(' +' . $chipMore) : '') : ' · No students' ?></span>
                                                 </a>
                                             <?php endforeach; ?>
                                         <?php endif; ?>
@@ -2289,25 +2194,11 @@ include __DIR__ . '/includes/header.php';
     }
 
     // Timetable helpers: fit-to-width and browse today's role-scoped classes.
-    var fitBtn = document.getElementById('schedFitBtn');
     var todayPrevBtn = document.getElementById('schedTodayPrev');
     var todayNextBtn = document.getElementById('schedTodayNext');
     var todaySlides = Array.prototype.slice.call(document.querySelectorAll('#schedTodaySlides .sched-today-slide'));
     var todayPosition = document.getElementById('schedTodayPosition');
     var todayIndex = 0;
-    var mainStage = document.getElementById('schedGrid');
-    var fitEnabled = false;
-    if (fitBtn && mainStage) {
-        fitBtn.addEventListener('click', function () {
-            fitEnabled = !fitEnabled;
-            mainStage.classList.toggle('sched-fit-all', fitEnabled);
-            fitBtn.classList.toggle('active', fitEnabled);
-            fitBtn.setAttribute('aria-pressed', fitEnabled ? 'true' : 'false');
-            fitBtn.innerHTML = fitEnabled ? '<span>⤢</span> Normal size' : '<span>⤢</span> Fit all';
-            var activeScroll = document.querySelector('#schedViewHorizontal:not([style*="display: none"]) .sched-h-scroll, #schedViewVertical:not([style*="display: none"]) .sched-v-scroll');
-            if (activeScroll) { activeScroll.scrollLeft = 0; activeScroll.scrollTop = 0; }
-        });
-    }
     function showTodayClass(index, navigateToLesson) {
         if (!todaySlides.length) return;
         todayIndex = Math.max(0, Math.min(index, todaySlides.length - 1));
@@ -2341,17 +2232,8 @@ include __DIR__ . '/includes/header.php';
             document.querySelectorAll('.sched-chip.is-today-target').forEach(function (el) { el.classList.remove('is-today-target'); });
             chip.classList.add('is-today-target');
             chip.scrollIntoView({behavior: 'smooth', block: 'center', inline: 'center'});
-            var hScroll = document.querySelector('#schedViewHorizontal:not([style*="display: none"]) .sched-h-scroll');
             var vScroll = document.querySelector('#schedViewVertical:not([style*="display: none"]) .sched-v-scroll');
             var slotMin = toMin(lessonStart);
-            if (hScroll) {
-                var slot = document.querySelector('#schedViewHorizontal .sched-h-time-head[data-slot-min="' + (Math.floor(slotMin / 15) * 15) + '"]');
-                if (slot) {
-                    var slotRect = slot.getBoundingClientRect();
-                    var scrollRect = hScroll.getBoundingClientRect();
-                    hScroll.scrollTo({left: Math.max(0, hScroll.scrollLeft + slotRect.left - scrollRect.left - 80), behavior: 'smooth'});
-                }
-            }
             if (vScroll) {
                 var vSlot = document.querySelector('#schedViewVertical [data-slot-min="' + (Math.floor(slotMin / 15) * 15) + '"]');
                 if (vSlot) {
@@ -2371,45 +2253,6 @@ include __DIR__ . '/includes/header.php';
         });
     }
     showTodayClass(initialTodayIndex >= 0 ? initialTodayIndex : 0, initialTodayIndex >= 0);
-
-    // Timetable View Switcher (Horizontal Timeline vs Vertical Grid)
-    var viewBtnH = document.getElementById('schedViewBtnH');
-    var viewBtnV = document.getElementById('schedViewBtnV');
-    var viewH = document.getElementById('schedViewHorizontal');
-    var viewV = document.getElementById('schedViewVertical');
-
-    function applyViewMode(mode, focusToday) {
-        if (mode === 'vertical') {
-            if (viewH) viewH.style.display = 'none';
-            if (viewV) viewV.style.display = 'block';
-            if (viewBtnH) viewBtnH.classList.remove('active');
-            if (viewBtnV) viewBtnV.classList.add('active');
-            try { localStorage.setItem('psm_sched_view_v2', 'vertical'); } catch (e) {}
-            var todayCol = document.getElementById('schedTodayCol');
-            if (focusToday && todayCol && todayCol.scrollIntoView) {
-                try { todayCol.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) {}
-            }
-        } else {
-            if (viewH) viewH.style.display = 'block';
-            if (viewV) viewV.style.display = 'none';
-            if (viewBtnH) viewBtnH.classList.add('active');
-            if (viewBtnV) viewBtnV.classList.remove('active');
-            try { localStorage.setItem('psm_sched_view_v2', 'horizontal'); } catch (e) {}
-            var todayRow = document.getElementById('schedTodayRow');
-            if (focusToday && todayRow && todayRow.scrollIntoView) {
-                try { todayRow.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (e) {}
-            }
-        }
-        if (typeof syncGridSelection === 'function') syncGridSelection();
-    }
-
-    if (viewBtnH) viewBtnH.addEventListener('click', function () { applyViewMode('horizontal', true); });
-    if (viewBtnV) viewBtnV.addEventListener('click', function () { applyViewMode('vertical', true); });
-
-    // Restore saved view preference; the vertical grid is the first-load default.
-    var initialView = 'vertical';
-    try { initialView = localStorage.getItem('psm_sched_view_v2') || 'vertical'; } catch (e) {}
-    applyViewMode(initialView);
 
     // Issue 31: hold/drag across empty cells of one day to fill the form.
     // Mouse: press and drag to select consecutive slots. Touch/click: tap fills one slot.
