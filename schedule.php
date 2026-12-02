@@ -665,6 +665,7 @@ function sched_qs(array $overrides): string
         'status' => $_GET['status'] ?? '',
         'teacher_id' => $_GET['teacher_id'] ?? '',
         'student_id' => $_GET['student_id'] ?? '',
+        'course_id' => $_GET['course_id'] ?? '',
     ];
     $q = array_merge($base, $overrides);
     foreach ($q as $k => $v) {
@@ -839,10 +840,32 @@ include __DIR__ . '/includes/header.php';
     <!-- Month calendar; class filtering is kept with the class table below. -->
     <div class="sched-controls-deck">
         <div class="sched-panel sched-cal-panel">
+            <?php
+                $monthNav = static fn(string $ym): string => url_path('schedule.php?' . sched_qs(['month'=>$ym,'week'=>'','lesson_id'=>'']));
+                $navMinYear = min(2000,$year);
+                $navMaxYear = max(2100,$year);
+            ?>
             <div class="sched-cal-head">
-                <a class="text-button" href="<?= e(url_path('schedule.php?' . sched_qs(['month' => $prevMonth, 'week' => '', 'lesson_id' => '', 'teacher_id' => '', 'student_id' => ''])) . '#schedGrid') ?>" aria-label="Previous month">‹ Prev</a>
-                <strong><?= e(date('F Y', strtotime($monthStart . 'T12:00:00'))) ?></strong>
-                <a class="text-button" href="<?= e(url_path('schedule.php?' . sched_qs(['month' => $nextMonth, 'week' => '', 'lesson_id' => '', 'teacher_id' => '', 'student_id' => ''])) . '#schedGrid') ?>" aria-label="Next month">Next ›</a>
+                <a class="text-button" data-sched-month-nav href="<?= e($monthNav($prevMonth)) ?>" aria-label="Previous month">‹ Prev</a>
+                <strong><?= e(date('F Y', strtotime($monthStart))) ?></strong>
+                <a class="text-button" data-sched-month-nav href="<?= e($monthNav($nextMonth)) ?>" aria-label="Next month">Next ›</a>
+            </div>
+            <div class="sched-month-picker" aria-label="Jump to a month">
+                <div class="sched-month-year">
+                    <a class="sched-month-year-arrow" data-sched-month-nav href="<?= e($monthNav(sprintf('%04d-%02d',$year-1,$mon))) ?>" aria-label="Previous year">‹</a>
+                    <select id="schedJumpYear" data-native aria-label="Choose year">
+                        <?php for ($jy=$navMinYear;$jy<=$navMaxYear;$jy++): ?>
+                            <option value="<?= $jy ?>" <?= $jy===$year ? 'selected' : '' ?>><?= $jy ?></option>
+                        <?php endfor; ?>
+                    </select>
+                    <a class="sched-month-year-arrow" data-sched-month-nav href="<?= e($monthNav(sprintf('%04d-%02d',$year+1,$mon))) ?>" aria-label="Next year">›</a>
+                    <a class="sched-month-today" data-sched-month-nav href="<?= e($monthNav($todayMonth)) ?>">Today</a>
+                </div>
+                <div class="sched-month-options">
+                    <?php for ($jm=1;$jm<=12;$jm++): $ym=sprintf('%04d-%02d',$year,$jm); ?>
+                        <a data-sched-month-nav class="sched-month-option<?= $ym===$month ? ' is-selected' : '' ?><?= $ym===$todayMonth ? ' is-current' : '' ?>" href="<?= e($monthNav($ym)) ?>" <?= $ym===$month ? 'aria-current="date"' : '' ?>><?= e(date('M',mktime(0,0,0,$jm,1,$year))) ?></a>
+                    <?php endfor; ?>
+                </div>
             </div>
             <table class="sched-cal" aria-label="Month calendar">
                 <thead><tr><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th><th>Su</th></tr></thead>
@@ -2328,7 +2351,7 @@ include __DIR__ . '/includes/header.php';
     var viewH = document.getElementById('schedViewHorizontal');
     var viewV = document.getElementById('schedViewVertical');
 
-    function applyViewMode(mode) {
+    function applyViewMode(mode, focusToday) {
         if (mode === 'vertical') {
             if (viewH) viewH.style.display = 'none';
             if (viewV) viewV.style.display = 'block';
@@ -2336,7 +2359,7 @@ include __DIR__ . '/includes/header.php';
             if (viewBtnV) viewBtnV.classList.add('active');
             try { localStorage.setItem('psm_sched_view_v2', 'vertical'); } catch (e) {}
             var todayCol = document.getElementById('schedTodayCol');
-            if (todayCol && todayCol.scrollIntoView) {
+            if (focusToday && todayCol && todayCol.scrollIntoView) {
                 try { todayCol.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) {}
             }
         } else {
@@ -2346,15 +2369,15 @@ include __DIR__ . '/includes/header.php';
             if (viewBtnV) viewBtnV.classList.remove('active');
             try { localStorage.setItem('psm_sched_view_v2', 'horizontal'); } catch (e) {}
             var todayRow = document.getElementById('schedTodayRow');
-            if (todayRow && todayRow.scrollIntoView) {
+            if (focusToday && todayRow && todayRow.scrollIntoView) {
                 try { todayRow.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (e) {}
             }
         }
         if (typeof syncGridSelection === 'function') syncGridSelection();
     }
 
-    if (viewBtnH) viewBtnH.addEventListener('click', function () { applyViewMode('horizontal'); });
-    if (viewBtnV) viewBtnV.addEventListener('click', function () { applyViewMode('vertical'); });
+    if (viewBtnH) viewBtnH.addEventListener('click', function () { applyViewMode('horizontal', true); });
+    if (viewBtnV) viewBtnV.addEventListener('click', function () { applyViewMode('vertical', true); });
 
     // Restore saved view preference; the vertical grid is the first-load default.
     var initialView = 'vertical';
@@ -3055,6 +3078,37 @@ include __DIR__ . '/includes/header.php';
             });
         });
     }
+
+    // Month navigation preserves the current viewport, unlike explicit week
+    // selection which intentionally jumps to the timetable.
+    var monthScrollKey = 'psm_schedule_month_scroll';
+    function rememberMonthScroll(url) {
+        try { sessionStorage.setItem(monthScrollKey, JSON.stringify({url: new URL(url, location.href).pathname + new URL(url, location.href).search, y: window.scrollY})); } catch (e) {}
+    }
+    document.querySelectorAll('[data-sched-month-nav]').forEach(function (link) {
+        link.addEventListener('click', function (ev) {
+            if (!ev.defaultPrevented && ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey) rememberMonthScroll(link.href);
+        });
+    });
+    var jumpYear = document.getElementById('schedJumpYear');
+    if (jumpYear) jumpYear.addEventListener('change', function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set('month', jumpYear.value + '-<?= sprintf('%02d',$mon) ?>');
+        url.searchParams.delete('week');
+        url.searchParams.delete('lesson_id');
+        url.hash = '';
+        rememberMonthScroll(url.href);
+        window.location.href = url.href;
+    });
+    try {
+        var savedMonthScroll = JSON.parse(sessionStorage.getItem(monthScrollKey) || 'null');
+        sessionStorage.removeItem(monthScrollKey);
+        if (savedMonthScroll && savedMonthScroll.url === location.pathname + location.search && !location.hash) {
+            var restoreMonthScroll = function () { window.scrollTo({top: savedMonthScroll.y, behavior: 'instant'}); };
+            if (document.readyState === 'complete') requestAnimationFrame(restoreMonthScroll);
+            else window.addEventListener('load', restoreMonthScroll, {once:true});
+        }
+    } catch (e) {}
 
     // Calendar week rows are links (issue 34).
     document.querySelectorAll('.sched-cal-week[data-href]').forEach(function (row) {
