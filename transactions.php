@@ -610,11 +610,15 @@ include __DIR__ . '/includes/header.php';
         <div class="txn-months txn-months-header">
             <div class="txn-months-now">
                 <a class="txn-year-nav" href="<?= e(url_path('transactions.php?' . txn_qs(['year' => (string) max(2000, (int) $stripYear - 1), 'months' => [], 'multi_months' => $multiMonthMode ? '1' : '']))) ?>" aria-label="Previous year">‹</a>
-                <span>Year <strong><?= e($stripYear) ?></strong> · Current: <strong><?= e(date('F Y')) ?></strong></span>
+                <strong class="txn-year-label"><?= e($stripYear) ?></strong>
                 <a class="txn-year-nav" href="<?= e(url_path('transactions.php?' . txn_qs(['year' => (string) min(2100, (int) $stripYear + 1), 'months' => [], 'multi_months' => $multiMonthMode ? '1' : '']))) ?>" aria-label="Next year">›</a>
+                <div class="txn-month-mode" role="group" aria-label="Month selection mode">
+                    <a class="txn-mode-choice<?= !$multiMonthMode ? ' is-active' : '' ?>" aria-pressed="<?= !$multiMonthMode ? 'true' : 'false' ?>" href="<?= e(url_path('transactions.php?' . txn_qs(['multi_months'=>'','months'=>[in_array($curYm,$months,true) ? $curYm : ($months[0] ?? $curYm)]]))) ?>">Single</a>
+                    <a class="txn-mode-choice<?= $multiMonthMode ? ' is-active' : '' ?>" aria-pressed="<?= $multiMonthMode ? 'true' : 'false' ?>" href="<?= e(url_path('transactions.php?' . txn_qs(['multi_months'=>'1']))) ?>">Multiple</a>
+                </div>
             </div>
             <div class="txn-month-controls">
-                <div class="txn-month-row" role="group" aria-label="Filter by month">
+                <div class="txn-month-row" role="group" aria-label="<?= $multiMonthMode ? 'Select multiple months' : 'Select one month' ?>">
                     <?php foreach (range(1, 12) as $mm): ?>
                         <?php
                         $mkey = sprintf('%04d-%02d', (int) $stripYear, $mm);
@@ -627,11 +631,11 @@ include __DIR__ . '/includes/header.php';
                         : ((float) $mst['unpaid'] > 0 || (int) $mst['paid_noproof'] > 0 || (int) $mst['comm_open'] > 0)));
                         $mcls = $mkey >= $curYm ? 'is-grey' : ($bad ? 'is-red' : 'is-green');
                         ?>
-                        <a class="txn-month<?= $msel ? ' is-selected' : '' ?><?= $mkey === $curYm ? ' is-now' : '' ?> <?= $mcls ?>" href="<?= e(url_path('transactions.php?' . txn_qs_months($mkey))) ?>"><?= e(date('M', mktime(0, 0, 0, $mm, 1))) ?></a>
+                        <a aria-pressed="<?= $msel ? 'true' : 'false' ?>" class="txn-month<?= $msel ? ' is-selected' : '' ?><?= $mkey === $curYm ? ' is-now' : '' ?> <?= $mcls ?>" href="<?= e(url_path('transactions.php?' . txn_qs_months($mkey))) ?>"><?= e(date('M', mktime(0, 0, 0, $mm, 1))) ?></a>
                     <?php endforeach; ?>
                 </div>
-                <a class="txn-multi-toggle<?= $multiMonthMode ? ' is-active' : '' ?>" href="<?= e(url_path('transactions.php?' . txn_qs($multiMonthMode ? ['multi_months' => '', 'months' => [in_array($curYm, $months, true) ? $curYm : ($months[0] ?? $curYm)]] : ['multi_months' => '1']))) ?>" aria-pressed="<?= $multiMonthMode ? 'true' : 'false' ?>"><?= $multiMonthMode ? 'Single month' : 'Select multiple months' ?></a>
             </div>
+            <?php if ($multiMonthMode): ?><p class="txn-month-hint"><?= count($months) ?> selected · Click months to add or remove.</p><?php endif; ?>
         </div>
     </div>
 

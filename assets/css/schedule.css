@@ -3043,3 +3043,64 @@ html[data-theme="dark"] .sched-series-panel .sched-class-filter-form .dd-item[ar
 .sched-month-option:hover,.sched-month-year-arrow:hover,.sched-month-today:hover { border-color:var(--primary-color,#7c3aed); }
 html[data-theme="dark"] .sched-month-year select { color-scheme:dark; }
 @media(max-width:380px) { .sched-month-options { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+/* Density pass: compact controls and content, without changing slot geometry. */
+.sched-wrap { gap:14px; }
+.sched-header-bar { gap:8px; padding-bottom:0; }
+.sched-page-title { font-size:1.55rem; font-weight:750; }
+.sched-panel { padding:12px; border-radius:12px; box-shadow:none; }
+.sched-panel h2 { font-size:1rem; margin-bottom:8px; }
+.sched-cal-panel { padding:10px 12px; }
+.sched-cal-head { justify-content:flex-start; gap:6px; margin-bottom:8px; font-size:13px; }
+.sched-cal-head strong { margin-right:auto; }
+.sched-cal-head select { width:auto; min-width:68px; max-width:88px; padding:4px 6px; font:inherit; color:var(--text-color,#111); background:var(--surface-color,#fff); border:1px solid var(--border-color,#ddd); border-radius:6px; }
+.sched-cal-head .sched-month-year-arrow,.sched-cal-head .sched-month-today { min-height:29px; padding:0 7px; }
+.sched-cal-head .sched-month-today { margin-left:0; }
+.sched-month-picker { gap:4px; padding-bottom:7px; margin-bottom:5px; }
+.sched-month-options { gap:4px; }
+.sched-month-option { padding:5px 1px; font-size:11px; border-radius:6px; }
+.sched-cal { table-layout:fixed; }
+.sched-cal th { padding:4px 1px; font-size:10px; }
+.sched-cal-day { padding:3px 1px; height:27px; box-sizing:border-box; font-size:11px; }
+.sched-cal-day.is-today .sched-cal-num { width:20px; height:20px; }
+.sched-cal-dot,.sched-cal-empty { font-size:9px; line-height:1; }
+.sched-next-card { height:auto; align-self:start; grid-template-columns:34px minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-radius:12px; box-shadow:none; background:var(--surface-color,#fff); border-color:var(--border-color,#ddd); }
+.sched-next-card.is-live { background:var(--surface-color,#fff); }
+.sched-next-icon { width:34px; height:34px; border-radius:9px; font-size:16px; }
+.sched-next-heading { gap:3px 8px; align-items:baseline; }
+.sched-next-heading h2 { font-size:15px; font-weight:700; }
+.sched-next-eyebrow { font-size:10px; font-weight:700; }
+.sched-next-time { margin:4px 0 0; font-size:12px; font-weight:600; }
+.sched-next-meta { margin-top:5px; gap:3px 10px; font-size:11px; }
+.sched-next-meta strong { font-weight:650; }
+.sched-next-countdown { padding:4px 7px; margin-top:5px; gap:5px; border-radius:6px; font-size:11px; }
+.sched-countdown-value { font-size:12px; letter-spacing:0; }
+.sched-next-open { padding:6px 9px; border-radius:7px; font-weight:650; align-self:center; }
+.sched-main-stage { padding:12px; border-radius:12px; }
+.sched-stage-header { gap:8px; margin-bottom:8px; padding-bottom:8px; }
+.sched-week-nav { gap:7px; }
+.sched-week-title { font-size:14px; }
+.sched-view-btn { padding:6px 9px; font-size:12px; border-radius:7px; }
+.sched-today-strip { padding:9px 11px; margin-bottom:8px; border-radius:9px; }
+.sched-today-strip-heading { margin-bottom:6px; }
+.sched-today-slide { padding:7px 9px; gap:8px; border-radius:8px; }
+.sched-today-slide-icon { width:30px; height:30px; border-radius:7px; font-size:14px; }
+.sched-h-scroll,.sched-v-scroll { border-radius:8px; }
+.sched-v-scroll .sched-table { min-width:840px; }
+.sched-v-scroll .sched-table thead th:not(:first-child) { padding:6px 4px; }
+.sched-v-scroll .sched-table thead th .sched-h-date { margin-top:1px; font-size:13px; }
+.sched-v-scroll .sched-table thead th .sched-day-count { margin-top:2px; }
+.sched-series-panel .sched-class-table th,.sched-series-panel .sched-class-table td { padding:7px 8px; }
+html[data-theme="dark"] .sched-cal-head select { color-scheme:dark; }
+@media(min-width:1101px) {
+    .sched-wrap { grid-template-columns:minmax(300px,360px) minmax(0,1fr); gap:12px 14px; }
+    .sched-controls-deck { align-self:start; }
+    .sched-next-card { align-self:start; height:auto; }
+}
+@media(max-width:1100px) { .sched-controls-deck { align-self:start; } .sched-cal-panel { max-width:440px; } }
+@media(max-width:640px) {
+    .sched-next-card { grid-template-columns:30px minmax(0,1fr); }
+    .sched-next-icon { width:30px; height:30px; }
+    .sched-next-open { grid-column:2; justify-self:start; }
+    .sched-cal-panel { max-width:none; }
+}

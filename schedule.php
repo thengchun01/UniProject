@@ -824,9 +824,7 @@ include __DIR__ . '/includes/header.php';
                     <?php if ($role !== 'TEACHER'): ?>
                         <span><strong>Teacher</strong> <?= !empty($nextClass['teacher_name']) ? e($nextClass['teacher_name']) : 'Not assigned' ?></span>
                     <?php endif; ?>
-                    <?php if ($role === 'ADMIN'): ?>
-                        <span><strong>Enrolment</strong> <?= (int) ($nextClass['student_count'] ?? count($nextClassStudents)) ?> student<?= ((int) ($nextClass['student_count'] ?? count($nextClassStudents)) === 1) ? '' : 's' ?></span>
-                    <?php endif; ?>
+
                 </div>
             <?php else: ?>
                 <p class="sched-next-empty">There are no scheduled classes in the next 60 days.</p>
@@ -846,21 +844,17 @@ include __DIR__ . '/includes/header.php';
                 $navMaxYear = max(2100,$year);
             ?>
             <div class="sched-cal-head">
-                <a class="text-button" data-sched-month-nav href="<?= e($monthNav($prevMonth)) ?>" aria-label="Previous month">‹ Prev</a>
-                <strong><?= e(date('F Y', strtotime($monthStart))) ?></strong>
-                <a class="text-button" data-sched-month-nav href="<?= e($monthNav($nextMonth)) ?>" aria-label="Next month">Next ›</a>
+                <a class="sched-month-year-arrow" data-sched-month-nav href="<?= e($monthNav($prevMonth)) ?>" aria-label="Previous month">‹</a>
+                <strong><?= e(date('F', strtotime($monthStart))) ?></strong>
+                <select id="schedJumpYear" data-native aria-label="Choose year">
+                    <?php for ($jy=$navMinYear;$jy<=$navMaxYear;$jy++): ?>
+                        <option value="<?= $jy ?>" <?= (int)$jy===(int)$year ? 'selected' : '' ?>><?= $jy ?></option>
+                    <?php endfor; ?>
+                </select>
+                <a class="sched-month-year-arrow" data-sched-month-nav href="<?= e($monthNav($nextMonth)) ?>" aria-label="Next month">›</a>
+                <a class="sched-month-today" data-sched-month-nav href="<?= e($monthNav($todayMonth)) ?>">Today</a>
             </div>
             <div class="sched-month-picker" aria-label="Jump to a month">
-                <div class="sched-month-year">
-                    <a class="sched-month-year-arrow" data-sched-month-nav href="<?= e($monthNav(sprintf('%04d-%02d',$year-1,$mon))) ?>" aria-label="Previous year">‹</a>
-                    <select id="schedJumpYear" data-native aria-label="Choose year">
-                        <?php for ($jy=$navMinYear;$jy<=$navMaxYear;$jy++): ?>
-                            <option value="<?= $jy ?>" <?= $jy===$year ? 'selected' : '' ?>><?= $jy ?></option>
-                        <?php endfor; ?>
-                    </select>
-                    <a class="sched-month-year-arrow" data-sched-month-nav href="<?= e($monthNav(sprintf('%04d-%02d',$year+1,$mon))) ?>" aria-label="Next year">›</a>
-                    <a class="sched-month-today" data-sched-month-nav href="<?= e($monthNav($todayMonth)) ?>">Today</a>
-                </div>
                 <div class="sched-month-options">
                     <?php for ($jm=1;$jm<=12;$jm++): $ym=sprintf('%04d-%02d',$year,$jm); ?>
                         <a data-sched-month-nav class="sched-month-option<?= $ym===$month ? ' is-selected' : '' ?><?= $ym===$todayMonth ? ' is-current' : '' ?>" href="<?= e($monthNav($ym)) ?>" <?= $ym===$month ? 'aria-current="date"' : '' ?>><?= e(date('M',mktime(0,0,0,$jm,1,$year))) ?></a>
@@ -890,7 +884,7 @@ include __DIR__ . '/includes/header.php';
                     <?php endforeach; ?>
                 </tbody>
             </table>
-            <p class="sched-empty" style="margin:8px 0 0;font-size:11.5px;">Click a week row to view timetable</p>
+            <p class="sched-empty" style="margin:8px 0 0;font-size:11.5px;">Select a week to view its timetable</p>
         </div>
 
     </div><!-- /.sched-controls-deck -->
@@ -1239,10 +1233,10 @@ include __DIR__ . '/includes/header.php';
             </div>
             <div class="sched-view-switcher" role="group" aria-label="Timetable view layout">
                 <button type="button" class="sched-view-btn" id="schedViewBtnH" data-view="horizontal">
-                    <span>⇄</span> Horizontal Timeline
+                    <span>⇄</span> Horizontal
                 </button>
                 <button type="button" class="sched-view-btn active" id="schedViewBtnV" data-view="vertical">
-                    <span>⇅</span> Vertical Grid
+                    <span>⇅</span> Vertical
                 </button>
                 <button type="button" class="sched-view-btn" id="schedFitBtn" aria-pressed="false" title="Fit the full timetable into the available width">
                     <span>⤢</span> Fit all
