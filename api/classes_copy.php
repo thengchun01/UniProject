@@ -89,9 +89,10 @@ try {
 
     // Collect the class roster and its fee amounts from the source month.
     $rosterStmt = $db->prepare(
-        "SELECT l.recurrence_group, e.student_id, MAX(e.fee_amount) AS fee_amount
+        "SELECT l.recurrence_group, e.student_id, COALESCE(MAX(mf.amount),MAX(e.fee_amount)) AS fee_amount
          FROM lessons l
          INNER JOIN lesson_enrollments e ON e.lesson_id = l.lesson_id
+         LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND mf.recurrence_group=l.recurrence_group
          WHERE l.recurrence_group = :group_id
            AND l.lesson_date BETWEEN :from_date AND :to_date
          GROUP BY l.recurrence_group, e.student_id"

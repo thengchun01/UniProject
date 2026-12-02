@@ -159,8 +159,10 @@ class Lessons
     public function getEnrollments(int $lessonId): array
     {
         $stmt = $this->db->prepare(
-            "SELECT e.*, su.username AS student_name, su.email AS student_email
+            "SELECT e.*, COALESCE(mf.amount,e.fee_amount) AS fee_amount, COALESCE(mf.status,e.payment_status) AS payment_status, su.username AS student_name, su.email AS student_email
              FROM lesson_enrollments e
+             JOIN lessons l ON l.lesson_id=e.lesson_id
+             LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')
              INNER JOIN users su ON su.user_id = e.student_id
              WHERE e.lesson_id = :id ORDER BY su.username ASC"
         );
@@ -172,10 +174,12 @@ class Lessons
     {
         $stmt = $this->db->prepare(
             "SELECT COUNT(*) AS student_count,
-                    COALESCE(SUM(fee_amount), 0) AS total_fee,
-                    SUM(CASE WHEN payment_status = 'PAID' THEN fee_amount ELSE 0 END) AS paid_total,
-                    SUM(CASE WHEN payment_status != 'PAID' THEN 1 ELSE 0 END) AS unpaid_count
-             FROM lesson_enrollments WHERE lesson_id = :id"
+                    COALESCE(SUM(COALESCE(mf.amount,e.fee_amount)),0) AS total_fee,
+                    SUM(CASE WHEN COALESCE(mf.status,e.payment_status)='PAID' THEN COALESCE(mf.amount,e.fee_amount) ELSE 0 END) AS paid_total,
+                    SUM(CASE WHEN COALESCE(mf.status,e.payment_status)<>'PAID' THEN 1 ELSE 0 END) AS unpaid_count
+             FROM lesson_enrollments e JOIN lessons l ON l.lesson_id=e.lesson_id
+             LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')
+             WHERE e.lesson_id = :id"
         );
         $stmt->execute(['id' => $lessonId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -225,7 +229,7 @@ class Lessons
 
         $sql = "SELECT l.*, tu.username AS teacher_name, c.course_name,
                        (SELECT COUNT(*) FROM lesson_enrollments WHERE lesson_id = l.lesson_id) AS student_count,
-                       (SELECT COALESCE(SUM(fee_amount),0) FROM lesson_enrollments WHERE lesson_id = l.lesson_id) AS total_fee
+                       (SELECT COALESCE(SUM(COALESCE(mf.amount,le.fee_amount)),0) FROM lesson_enrollments le LEFT JOIN monthly_fees mf ON mf.student_id=le.student_id AND mf.month=LEFT(l.lesson_date,7) AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'') WHERE le.lesson_id=l.lesson_id) AS total_fee
                 FROM lessons l
                 LEFT JOIN users tu ON tu.user_id = l.teacher_id
                 LEFT JOIN courses c ON (c.course_id = l.course_id OR (l.course_id IS NULL AND c.course_name = l.title)) "
@@ -290,12 +294,13 @@ class Lessons
             $stmt = $this->db->prepare(
                 "SELECT l.lesson_id, l.lesson_date, l.start_time, l.end_time, l.status,
                         COUNT(e.enrollment_id) AS student_count,
-                        COALESCE(SUM(e.fee_amount), 0) AS total_fee,
-                        SUM(CASE WHEN e.payment_status = 'PAID' THEN 1 ELSE 0 END) AS paid_count,
+                        COALESCE(SUM(COALESCE(mf.amount,e.fee_amount)), 0) AS total_fee,
+                        SUM(CASE WHEN COALESCE(mf.status,e.payment_status) = 'PAID' THEN 1 ELSE 0 END) AS paid_count,
                         GROUP_CONCAT(DISTINCT su.username ORDER BY su.username SEPARATOR ', ') AS student_names
                  FROM lessons l
                  LEFT JOIN lesson_enrollments e ON e.lesson_id = l.lesson_id
                  LEFT JOIN users su ON su.user_id = e.student_id
+                 LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')
                  WHERE l.recurrence_group = :g
                  GROUP BY l.lesson_id
                  ORDER BY l.lesson_date ASC, l.start_time ASC"

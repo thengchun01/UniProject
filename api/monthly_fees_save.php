@@ -4,6 +4,7 @@
 // Upserts one row per student per month. JSON: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassFee.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -195,56 +196,32 @@ if ($group !== '' && preg_match('/^[0-9a-fA-F]{1,64}$/', $group) !== 1) {
 }
 
 try {
-    $roleStmt = $db->prepare('SELECT role FROM users WHERE user_id = :id LIMIT 1');
-    $stmtWithStatus = $db->prepare(
-        'INSERT INTO monthly_fees (student_id, month, recurrence_group, amount, status)
-         VALUES (:sid, :month, :grp, :amount, :status)
-         ON DUPLICATE KEY UPDATE amount = VALUES(amount), status = VALUES(status)'
-    );
-    $stmtAmountOnly = $db->prepare(
-        "INSERT INTO monthly_fees (student_id, month, recurrence_group, amount, status)
-         VALUES (:sid, :month, :grp, :amount, 'UNPAID')
-         ON DUPLICATE KEY UPDATE amount = VALUES(amount)"
-    );
-    $saved = 0;
-    foreach ($fees as $sidRaw => $amountRaw) {
-        $sid = (int) $sidRaw;
-        if ($sid <= 0) {
-            continue;
+    $roleStmt=$db->prepare('SELECT role FROM users WHERE user_id=?');
+    $changes=[];
+    foreach ($fees as $sidRaw=>$amountRaw) {
+        $sid=(int)$sidRaw;
+        if ($sid<=0 || $amountRaw==='' || $amountRaw===null) continue;
+        $roleStmt->execute([$sid]);
+        if (normalize_role((string)$roleStmt->fetchColumn())!=='STUDENT') monthly_fee_error('Choose a valid student.');
+        if (!is_numeric($amountRaw) || (float)$amountRaw<0) monthly_fee_error('Fee must be 0 or more.');
+        $st=null;
+        if (array_key_exists($sidRaw,$statuses) || array_key_exists((string)$sid,$statuses)) {
+            $st=strtoupper(trim((string)($statuses[$sidRaw] ?? $statuses[(string)$sid] ?? 'UNPAID')));
+            if (!in_array($st,['UNPAID','PENDING'],true)) monthly_fee_error('Paid status requires proof approval.');
         }
-        if ($amountRaw === '' || $amountRaw === null) {
-            continue; // blank = leave the existing record unchanged
-        }
-        $roleStmt->execute(['id' => $sid]);
-        if (normalize_role((string) $roleStmt->fetchColumn()) !== 'STUDENT') {
-            monthly_fee_error('User ' . $sid . ' is not a student.');
-        }
-        if (!is_numeric($amountRaw) || (float) $amountRaw < 0) {
-            monthly_fee_error('Fee must be 0 or more.');
-        }
-        $amountParams = [
-            'sid' => $sid,
-            'month' => $month,
-            'grp' => $group,
-            'amount' => round((float) $amountRaw, 2),
-        ];
-        $hasStatus = array_key_exists($sidRaw, $statuses) || array_key_exists((string) $sid, $statuses);
-        if ($hasStatus) {
-            $st = strtoupper(trim((string) ($statuses[$sidRaw] ?? $statuses[(string) $sid] ?? 'UNPAID')));
-            if (!in_array($st, ['UNPAID', 'PENDING', 'PAID'], true)) {
-                monthly_fee_error('Status must be UNPAID, PENDING or PAID.');
-            }
-            if ($st === 'PAID') {
-                monthly_fee_error('A monthly payment can be marked PAID only after an admin approves its uploaded proof.');
-            }
-            $stmtWithStatus->execute($amountParams + ['status' => $st]);
-        } else {
-            // Editing the amount alone must not accidentally reset a paid transaction.
-            $stmtAmountOnly->execute($amountParams);
-        }
-        $saved++;
+        $changes[]=[$sid,round((float)$amountRaw,2),$st];
     }
-    echo json_encode(['success' => true, 'data' => ['month' => $month, 'saved' => $saved]]);
+    $db->beginTransaction();
+    foreach ($changes as [$sid,$amount,$st]) {
+        ClassFee::save($db,$sid,$month,$group,$amount);
+        if ($st!==null) {
+            $q=$db->prepare('UPDATE monthly_fees SET status=? WHERE student_id=? AND month=? AND recurrence_group=?');
+            $q->execute([$st,$sid,$month,$group]);
+        }
+    }
+    $db->commit();
+    echo json_encode(['success'=>true,'data'=>['month'=>$month,'saved'=>count($changes)]]);
 } catch (Throwable $e) {
-    monthly_fee_error('Unable to save monthly fees.', 500);
+    if ($db->inTransaction()) $db->rollBack();
+    monthly_fee_error('Unable to save monthly fees.',500);
 }

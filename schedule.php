@@ -553,8 +553,12 @@ foreach ($monthGroupIds as $g) {
 
 // Monthly fee records for the displayed month (class-table Fee column).
 $monthFees = [];
+$monthFeeDefaults = [];
 if ($lessonsAvailable && is_database_connected()) {
     try {
+        $defaults=db()->prepare("SELECT l.recurrence_group AS g,e.student_id,MAX(e.fee_amount) AS amount FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE LEFT(l.lesson_date,7)=? GROUP BY l.recurrence_group,e.student_id");
+        $defaults->execute([$month]);
+        foreach ($defaults->fetchAll(PDO::FETCH_ASSOC) as $row) $monthFeeDefaults[(string)$row['g']][(int)$row['student_id']]=$row;
         $stmt = db()->prepare('SELECT student_id, recurrence_group, amount, status FROM monthly_fees WHERE month = :m');
         $stmt->execute(['m' => $month]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $fr) {
@@ -574,7 +578,7 @@ if ($allGroupIds !== [] && $lessonsAvailable && $lessonsManager !== null && is_d
         $stmt = db()->prepare(
             "SELECT l.lesson_id, l.lesson_date, l.recurrence_group AS g, l.teacher_id,
                     l.commission_type, l.commission_value,
-                    e.student_id, e.fee_amount,
+                    e.student_id, mf.amount AS fee_amount,
                     mf.amount AS monthly_amount
              FROM lessons l
              INNER JOIN lesson_enrollments e ON e.lesson_id = l.lesson_id
@@ -1039,13 +1043,13 @@ include __DIR__ . '/includes/header.php';
                                 <span class="sched-empty">—</span>
                             <?php elseif ($role === 'ADMIN'): ?>
                                 <?php foreach ($studentList as $stSid => $stRow): ?>
-                                    <?php $mf = $monthFees[$g][(int) $stSid] ?? null; ?>
-                                    <input type="number" class="fee-input" min="0" step="0.01" value="<?= e($mf !== null ? number_format((float) $mf['amount'], 2, '.', '') : '') ?>" placeholder="0.00" aria-label="Monthly fee in RM for <?= e($stRow['name']) ?>" data-mfee data-month="<?= e($month) ?>" data-group="<?= e($g) ?>" data-sid="<?= (int) $stSid ?>" data-status="<?= e($mf['status'] ?? 'UNPAID') ?>">
+                                    <?php $mf = $monthFees[$g][(int) $stSid] ?? null; $feeValue = $mf['amount'] ?? $monthFeeDefaults[$g][(int)$stSid]['amount'] ?? null; ?>
+                                    <input type="number" class="fee-input" min="0" step="0.01" value="<?= e($feeValue !== null ? number_format((float)$feeValue,2,'.','') : '') ?>" placeholder="0.00" aria-label="Monthly fee in RM for <?= e($stRow['name']) ?>" data-mfee data-month="<?= e($month) ?>" data-group="<?= e($g) ?>" data-sid="<?= (int) $stSid ?>" data-status="<?= e($mf['status'] ?? 'UNPAID') ?>" data-unbilled="<?= $mf === null ? '1' : '0' ?>">
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <?php foreach ($studentList as $stSid => $stRow): ?>
-                                    <?php $mf = $monthFees[$g][(int) $stSid] ?? null; ?>
-                                    <span class="stud-fee"><?= $mf !== null ? 'RM ' . e(number_format((float) $mf['amount'], 2))  : '—' ?></span>
+                                    <?php $mf = $monthFees[$g][(int) $stSid] ?? null; $feeValue = $mf['amount'] ?? $monthFeeDefaults[$g][(int)$stSid]['amount'] ?? null; ?>
+                                    <span class="stud-fee"><?= $feeValue !== null ? 'RM ' . e(number_format((float)$feeValue,2)) : '—' ?></span>
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </td>
@@ -2109,7 +2113,7 @@ include __DIR__ . '/includes/header.php';
             act.className = 'series-btn' + (s.enrolled ? '' : ' is-primary');
             act.textContent = s.enrolled ? 'Update' : 'Add';
             act.addEventListener('click', function () {
-                seriesPost(s.enrolled ? 'set_student_fee' : 'add_student', { group: group, student_id: s.id, fee: fee.value });
+                seriesPost(s.enrolled ? 'set_student_fee' : 'add_student', { group: group, student_id: s.id, fee: fee.value, month: <?= json_encode($month) ?> });
             });
             actTd.appendChild(act);
             if (s.enrolled) {
@@ -2137,6 +2141,7 @@ include __DIR__ . '/includes/header.php';
         var fd = new FormData();
         fd.append('action', 'get_students');
         fd.append('group', group);
+        fd.append('month', <?= json_encode($month) ?>);
         fetch(apiSeriesUrl, { method: 'POST', body: fd })
             .then(function (r) { return r.json(); })
             .then(function (data) {

@@ -194,6 +194,7 @@ if ($txAvailable && is_database_connected()) {
             }
             $ck = strtoupper(trim((string) ($r['commission_type'] ?? ''))) . '|' . trim((string) ($r['commission_value'] ?? ''));
             $c['comm'][$ck] = ($c['comm'][$ck] ?? 0) + 1;
+            if ($c['fee_id'] === null && $r['fee_id'] === null) $c['amount'] = max((float)($c['amount'] ?? 0),(float)$r['fee_amount']);
             if ($r['fee_id'] !== null) {
                 $c['fee_id'] = (int) $r['fee_id'];
                 $c['amount'] = (float) $r['mamount'];
@@ -303,7 +304,7 @@ if ($txAvailable && is_database_connected()) {
             }
             $commissionSql = "SELECT l.lesson_id, l.lesson_date, l.recurrence_group AS g, l.teacher_id,
                                      l.commission_type, l.commission_value,
-                                     e.student_id, e.fee_amount,
+                                     e.student_id, mf.amount AS fee_amount,
                                      mf.amount AS monthly_amount, mf.status AS monthly_status
                               FROM lessons l
                               INNER JOIN lesson_enrollments e ON e.lesson_id = l.lesson_id
@@ -531,13 +532,14 @@ if ($txAvailable && is_database_connected()) {
             }
         }
         $stmt = db()->prepare(
-            "SELECT SUBSTR(l.lesson_date, 1, 7) AS m,
-                    COALESCE(SUM(CASE WHEN e.payment_status != 'PAID' THEN e.fee_amount ELSE 0 END), 0) AS unpaid,
-                    SUM(CASE WHEN e.payment_status = 'PAID' AND (e.proof_path IS NULL OR e.proof_path = '') THEN 1 ELSE 0 END) AS paid_noproof,
-                    SUM(CASE WHEN l.commission_status IS NULL OR l.commission_status != 'PAID' THEN 1 ELSE 0 END) AS comm_open
-             FROM lesson_enrollments e
-             INNER JOIN lessons l ON l.lesson_id = e.lesson_id
-             WHERE " . implode(' AND ', $swhere) . ' GROUP BY m'
+            "SELECT m,SUM(unpaid) AS unpaid,SUM(paid_noproof) AS paid_noproof,SUM(comm_open) AS comm_open FROM (
+             SELECT LEFT(l.lesson_date,7) AS m,e.student_id,COALESCE(l.recurrence_group,'') AS g,
+                    MAX(CASE WHEN mf.status<>'PAID' THEN mf.amount ELSE 0 END) AS unpaid,
+                    MAX(CASE WHEN mf.status='PAID' AND COALESCE(mf.proof_path,'')='' THEN 1 ELSE 0 END) AS paid_noproof,
+                    MAX(CASE WHEN l.commission_status IS NULL OR l.commission_status<>'PAID' THEN 1 ELSE 0 END) AS comm_open
+             FROM lesson_enrollments e JOIN lessons l ON l.lesson_id=e.lesson_id
+             LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')
+             WHERE " . implode(' AND ', $swhere) . " GROUP BY m,e.student_id,g) fees GROUP BY m"
         );
         $stmt->execute($sparams);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $mr) {
@@ -810,11 +812,11 @@ include __DIR__ . '/includes/header.php';
                             <td>
                                 <?php if ($role === 'ADMIN'): ?>
                                     <div class="txn-fee-editor">
-                                        <input type="number" class="sched-fee-input" style="width:90px;" min="0" step="0.01" value="<?= e($c['fee_id'] !== null ? number_format((float) $c['amount'], 2, '.', '') : '') ?>" placeholder="0.00" aria-label="Monthly fee in RM" data-mfee-amount data-group="<?= e($c['g']) ?>" data-sid="<?= (int) $c['sid'] ?>" data-month="<?= e($c['month']) ?>">
+                                        <input type="number" class="sched-fee-input" style="width:90px;" min="0" step="0.01" value="<?= e($c['amount'] !== null ? number_format((float)$c['amount'],2,'.','') : '') ?>" placeholder="0.00" aria-label="Monthly fee in RM" data-mfee-amount data-group="<?= e($c['g']) ?>" data-sid="<?= (int) $c['sid'] ?>" data-month="<?= e($c['month']) ?>">
                                         <button type="button" class="action-btn edit-btn" data-mfee-save data-group="<?= e($c['g']) ?>" data-sid="<?= (int) $c['sid'] ?>" data-month="<?= e($c['month']) ?>">Save</button>
                                     </div>
                                 <?php else: ?>
-                                    <?= $c['fee_id'] !== null ? 'RM ' . e(number_format((float) $c['amount'], 2)) : '—' ?>
+                                    <?= $c['amount'] !== null ? 'RM ' . e(number_format((float)$c['amount'],2)) : '—' ?>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -830,7 +832,7 @@ include __DIR__ . '/includes/header.php';
                                             <label class="txn-upload-button"><?= !empty($c['mproof']) ? 'Replace proof' : 'Upload proof' ?><input type="file" hidden data-mproof-upload data-feeid="<?= (int) $c['fee_id'] ?>" accept=".jpg,.jpeg,.png,.webp,.pdf, image/jpeg,image/png,image/webp,application/pdf"></label>
                                         <?php endif; ?>
                                     <?php endif; ?>
-                                    <span class="txn-badge <?= $paymentState === 'PAID' ? 'is-paid' : ($paymentState === 'PENDING' ? 'is-pending' : 'is-cancelled') ?>"><?= e($paymentState === 'PENDING' ? 'PENDING APPROVAL' : $paymentState) ?></span>
+                                    <?php if ($c['fee_id'] === null): ?><span class="txn-badge">Not billed</span><?php else: ?><span class="txn-badge <?= $paymentState === 'PAID' ? 'is-paid' : ($paymentState === 'PENDING' ? 'is-pending' : 'is-cancelled') ?>"><?= e($paymentState === 'PENDING' ? 'PENDING APPROVAL' : $paymentState) ?></span><?php endif; ?>
                                     <?php if ($role === 'ADMIN' && $c['fee_id'] !== null && $paymentState === 'PENDING' && !empty($c['mproof'])): ?>
                                         <div class="txn-proof-review">
                                             <button type="button" class="action-btn view-btn" data-proof-review="APPROVE" data-kind="MONTHLY_FEE" data-feeid="<?= (int) $c['fee_id'] ?>">Approve</button>

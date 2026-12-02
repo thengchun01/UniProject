@@ -4,6 +4,7 @@
 // JSON shape: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassFee.php';
 require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -44,8 +45,7 @@ function sync_monthly_fee_amount(PDO $db, int $lessonId, ?int $studentId = null,
             $q = $db->prepare("DELETE FROM monthly_fees WHERE student_id=? AND month=? AND COALESCE(recurrence_group,'')=? AND status='UNPAID' AND COALESCE(proof_path,'')=''");
             $q->execute([$sid,$row['month'],$row['grp']]);
         } elseif ($amount !== null) {
-            $q = $db->prepare("INSERT INTO monthly_fees (student_id,month,recurrence_group,amount,status) VALUES (?,?,?,?,'UNPAID') ON DUPLICATE KEY UPDATE amount=VALUES(amount)");
-            $q->execute([$sid,$row['month'],$row['grp'],$amount]);
+            ClassFee::save($db,(int)$sid,$row['month'],$row['grp'],$amount);
         }
     }
 }
@@ -96,7 +96,8 @@ try {
             $q = $db->prepare('INSERT INTO course_students (course_id,student_id) VALUES (?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)');
             $q->execute([$lesson['course_id'],$studentId]);
         }
-        sync_monthly_fee_amount($db,$lessonId,$studentId,round((float)$fee,2));
+        $existingAmount=ClassFee::existing($db,$studentId,substr($lesson['lesson_date'],0,7),(string)($lesson['recurrence_group'] ?? ''));
+        sync_monthly_fee_amount($db,$lessonId,$studentId,$existingAmount ?? round((float)$fee,2));
         $db->commit();
         echo json_encode(['success' => true, 'data' => ['lesson_id' => $lessonId, 'student_id' => $studentId]]);
         exit;

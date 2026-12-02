@@ -10,6 +10,7 @@
 // lesson detail panel).
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassFee.php';
 require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -94,12 +95,15 @@ function series_lesson_ids(PDO $db, string $group): array
 }
 
 // Use the same monthly charge for every occurrence of a recurring class.
-function series_sync_fee(PDO $db, string $group, int $sid, float $fee): void
+function series_sync_fee(PDO $db, string $group, int $sid, float $fee, ?string $monthScope = null, bool $preserveExisting = false): void
 {
     $months = $db->prepare("SELECT DISTINCT SUBSTR(l.lesson_date,1,7) FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.recurrence_group=? AND e.student_id=?");
     $months->execute([$group,$sid]);
-    $upsert = $db->prepare("INSERT INTO monthly_fees (student_id,month,recurrence_group,amount,status) VALUES (?,?,?,?,'UNPAID') ON DUPLICATE KEY UPDATE amount=VALUES(amount)");
-    foreach ($months->fetchAll(PDO::FETCH_COLUMN) as $month) $upsert->execute([$sid,$month,$group,$fee]);
+    foreach ($months->fetchAll(PDO::FETCH_COLUMN) as $month) {
+        if ($monthScope!==null && $month!==$monthScope) continue;
+        $amount=$preserveExisting ? (ClassFee::existing($db,$sid,$month,$group) ?? $fee) : $fee;
+        ClassFee::save($db,$sid,$month,$group,$amount);
+    }
 }
 
 function series_validate_occurrence(PDO $db, $manager, int $id, string $date, string $start, string $end, ?int $teacher, array $extraStudents = []): void
@@ -143,11 +147,12 @@ try {
         $feeMode = [];
         if ($group !== '') {
             $stm = $db->prepare(
-                'SELECT e.student_id, e.fee_amount FROM lesson_enrollments e
+                "SELECT e.student_id, COALESCE(mf.amount,e.fee_amount) AS fee_amount FROM lesson_enrollments e
                  INNER JOIN lessons l ON l.lesson_id = e.lesson_id
-                 WHERE l.recurrence_group = :g'
+                 LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')
+                 WHERE l.recurrence_group = :g AND LEFT(l.lesson_date,7)=:month"
             );
-            $stm->execute(['g' => $group]);
+            $stm->execute(['g' => $group,'month'=>$_POST['month'] ?? date('Y-m')]);
             foreach ($stm->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $sid = (int) $row['student_id'];
                 $enrolled[$sid] = true;
@@ -316,6 +321,8 @@ try {
         if ($sid <= 0 || series_user_role($db, $sid) !== 'STUDENT') {
             series_error('Choose a valid student.');
         }
+        $feeMonth = trim((string)($_POST['month'] ?? date('Y-m')));
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',$feeMonth)) series_error('Choose a valid billing month.');
         $feeRaw = $_POST['fee'] ?? 0;
         if (!is_numeric($feeRaw) || (float) $feeRaw < 0) {
             series_error('Fee must be 0 or more.');
@@ -335,10 +342,11 @@ try {
             $exists = $db->prepare("SELECT COUNT(*) FROM lesson_enrollments WHERE student_id=? AND lesson_id IN ($inList)");
             $exists->execute(array_merge([$sid],$lessonIds));
             if (!(int)$exists->fetchColumn()) throw new ClassConflictException('That student is not enrolled in this series.');
-            $stmt = $db->prepare("UPDATE lesson_enrollments SET fee_amount=? WHERE student_id=? AND lesson_id IN ($inList)");
-            $stmt->execute(array_merge([$fee,$sid],$lessonIds));
+            $q=$db->prepare('SELECT COUNT(*) FROM lesson_enrollments e JOIN lessons l ON l.lesson_id=e.lesson_id WHERE e.student_id=? AND l.recurrence_group=? AND LEFT(l.lesson_date,7)=?');
+            $q->execute([$sid,$group,$feeMonth]);
+            if (!(int)$q->fetchColumn()) throw new ClassConflictException('Student is not enrolled in the selected month.');
         }
-        series_sync_fee($db,$group,$sid,$fee);
+        series_sync_fee($db,$group,$sid,$fee,$action==='set_student_fee' ? $feeMonth : null,$action==='add_student');
         $db->commit();
         echo json_encode(['success'=>true,'data'=>['lessons'=>count($lessonIds)]]);
         exit;
