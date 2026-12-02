@@ -63,7 +63,6 @@ $teachers = [];
 $students = [];
 $courseOptions = [];
 $studentFilterName = null;
-$proofLogs = [];
 
 if ($txAvailable && is_database_connected()) {
     try {
@@ -489,19 +488,6 @@ if ($txAvailable && is_database_connected()) {
             return $c['month'] . '|' . $c['g'];
         }, $combos)));
 
-        if ($role === 'ADMIN') {
-            $logSql = 'SELECT pl.log_id, pl.kind, pl.lesson_id, pl.enrollment_id, pl.file_path, pl.action, pl.created_at, u.username AS performer
-                       FROM proof_logs pl LEFT JOIN users u ON u.user_id = pl.performed_by '
-                . ($lessonFilter > 0 ? 'WHERE pl.lesson_id = :lid ' : '')
-                . 'ORDER BY pl.created_at DESC, pl.log_id DESC LIMIT 50';
-            $stmt = $db->prepare($logSql);
-            if ($lessonFilter > 0) {
-                $stmt->execute(['lid' => $lessonFilter]);
-            } else {
-                $stmt->execute();
-            }
-            $proofLogs = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        }
     } catch (Throwable $e) {
         $loadError = 'Transaction data could not be loaded. Confirm database/psm_lessons.sql has been imported.';
         $rows = [];
@@ -867,7 +853,7 @@ include __DIR__ . '/includes/header.php';
     </div>
 
     <?php if ($role === 'ADMIN'): ?>
-    <div class="txn-commission">
+    <div class="txn-commission" style="grid-template-columns:minmax(0,1fr);">
         <div class="txn-panel">
             <h2>Commission defaults</h2>
             <p style="color:#666;font-size:13px;">This default applies to all lessons unless a custom commission is set for the lesson or series in Schedule.</p>
@@ -879,31 +865,6 @@ include __DIR__ . '/includes/header.php';
                 <input type="number" name="commission_value" min="0" step="0.01" value="<?= e(number_format((float) $defaultCommission[1], 2, '.', '')) ?>" required>
                 <button type="submit" class="primary-btn">Save default</button>
             </form>
-        </div>
-        <div class="txn-panel">
-            <h2>Transaction Log</h2>
-            <p style="color:#666;font-size:13px;">Every upload/delete with date<?= $lessonFilter > 0 ? ' for lesson #' . $lessonFilter : '' ?>.</p>
-            <?php if (empty($proofLogs)): ?>
-                <p style="color:#999;">No proof activity yet.</p>
-            <?php else: ?>
-    <div class="table-wrapper">
-                <table class="data-table modern-table txn-log-table">
-                    <thead><tr><th>Date</th><th>Type</th><th>Action</th><th>File / Lesson</th><th>By</th><th>Manage</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($proofLogs as $pl): ?>
-                            <tr>
-                                <td><?= e($pl['created_at']) ?></td>
-                                <td><?= e($pl['kind']) ?></td>
-                                <td><?= e($pl['action']) ?></td>
-                                <td><span style="font-size:12px;"><?= e($pl['file_path']) ?></span><?= $pl['lesson_id'] !== null ? '<br><span style="font-size:12px;color:#666;">lesson #' . (int) $pl['lesson_id'] . '</span>' : '' ?></td>
-                                <td><?= e($pl['performer'] ?? '—') ?></td>
-                                <td><button type="button" class="action-btn delete-btn txn-log-delete" data-log-delete="<?= (int) $pl['log_id'] ?>">Delete</button></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-            <?php endif; ?>
         </div>
     </div>
     <?php endif; ?>
@@ -940,7 +901,6 @@ include __DIR__ . '/includes/header.php';
     var apiProofUp = '<?= e(url_path('api/proof_upload.php')) ?>';
     var apiMfee = '<?= e(url_path('api/monthly_fees_save.php')) ?>';
     var apiProofDel = '<?= e(url_path('api/proof_delete.php')) ?>';
-    var apiProofLogDel = '<?= e(url_path('api/proof_log_delete.php')) ?>';
     var apiSeries = '<?= e(url_path('api/series_save.php')) ?>';
     var apiComm = '<?= e(url_path('api/commission_save.php')) ?>';
 
@@ -1131,34 +1091,6 @@ include __DIR__ . '/includes/header.php';
             }).catch(function (err) {
                 PSMModal.toast('Upload error: ' + err.message, 'error');
                 input.disabled = false;
-            });
-        });
-    });
-
-    document.querySelectorAll('[data-log-delete]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            PSMModal.confirm({
-                title: 'Delete Transaction Log Entry?',
-                message: 'This removes only the selected log entry. It will not delete the proof file or change the transaction. This action cannot be undone.',
-                danger: true,
-                confirmText: 'Delete Log Entry'
-            }).then(function (yes) {
-                if (!yes) return;
-                var fd = new FormData();
-                fd.append('log_id', b.getAttribute('data-log-delete'));
-                b.disabled = true;
-                postForm(apiProofLogDel, fd).then(function (d) {
-                    if (d && d.success) {
-                        PSMModal.toast('Transaction Log entry deleted.', 'success');
-                        setTimeout(function () { window.location.reload(); }, 350);
-                    } else {
-                        PSMModal.toast((d && d.error) || 'Failed to delete log entry.', 'error');
-                        b.disabled = false;
-                    }
-                }).catch(function (err) {
-                    PSMModal.toast('Network error: ' + err.message, 'error');
-                    b.disabled = false;
-                });
             });
         });
     });
