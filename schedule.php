@@ -1664,7 +1664,7 @@ include __DIR__ . '/includes/header.php';
         <h2 id="schedCopyClassesTitle">Copy class schedules</h2>
         <button type="button" class="sched-x-btn" data-copy-classes-close aria-label="Close">×</button>
     </div>
-    <p class="sched-dialog-help">Copy recurring class schedules, teachers, students, weekdays, and times into another month. Existing lessons are not duplicated. Payment statuses, proof files, monthly fee records, and transactions are not copied.</p>
+    <p class="sched-dialog-help">Copy or update recurring classes in another month. Matching scheduled lessons are updated when their details change. Completed lessons and payment history are protected. Existing monthly charges are preserved; payment records and proofs are not copied.</p>
     <form id="schedCopyClassesForm">
         <?php
         $copyCurrentYear = (int) date('Y');
@@ -2210,18 +2210,23 @@ include __DIR__ . '/includes/header.php';
                 .then(function (response) { return response.json(); })
                 .then(function (data) {
                     if (!data.success) throw new Error(data.error || 'Copy failed.');
-                    var created = (data.data && data.data.created) || 0;
-                    var skipped = (data.data && data.data.skipped) || 0;
+                    var result = data.data || {};
+                    var summary = 'Created ' + (result.created || 0) + ' · Updated ' + (result.updated || 0) + ' · Unchanged ' + (result.unchanged || 0) + ' · Protected ' + (result.protected || 0) + ' · Conflicts ' + (result.conflicts || 0) + ' · Retained extra lessons ' + (result.retained || 0);
                     msg.style.display = 'block';
                     msg.className = 'alert success';
-                    msg.textContent = 'Created ' + created + ' lesson(s).' + (skipped ? ' Skipped ' + skipped + ' existing or unavailable lesson slot(s).' : '');
+                    msg.textContent = summary;
+                    if (result.issues && result.issues.length) msg.textContent += ' — ' + result.issues.join(' ');
+                    submit.disabled = false;
+                    submit.textContent = 'Copy schedules';
                     var params = new URLSearchParams(window.location.search);
                     params.set('month', target);
                     params.set('week', '');
                     params.delete('lesson_id');
-                    window.setTimeout(function () {
-                        window.location.href = window.location.pathname + '?' + params.toString() + '#schedGrid';
-                    }, 900);
+                    var link = document.createElement('a');
+                    link.href = window.location.pathname + '?' + params.toString() + '#schedGrid';
+                    link.textContent = ' View destination schedule';
+                    msg.appendChild(link);
+
                 })
                 .catch(function (error) {
                     msg.style.display = 'block';

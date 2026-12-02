@@ -95,6 +95,7 @@ try {
          LEFT JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7) AND mf.recurrence_group=l.recurrence_group
          WHERE l.recurrence_group = :group_id
            AND l.lesson_date BETWEEN :from_date AND :to_date
+           AND l.status <> 'CANCELLED'
          GROUP BY l.recurrence_group, e.student_id"
     );
     foreach (array_keys($groups) as $group) {
@@ -108,75 +109,117 @@ try {
         }
     }
 
-    // Find target-month dates already present so rerunning a copy is safe.
-    $existingStmt = $db->prepare(
-        'SELECT lesson_date, start_time, end_time FROM lessons
-         WHERE recurrence_group = :group_id AND lesson_date BETWEEN :from_date AND :to_date'
-    );
-    $created = 0;
-    $skipped = 0;
+    // Exact slots match first; remaining occurrences are matched within their
+    // calendar week when the source weekday/time has changed. Never delete
+    // unmatched target lessons or rewrite completed/cancelled history.
+    $existingStmt = $db->prepare('SELECT * FROM lessons WHERE recurrence_group=? AND lesson_date BETWEEN ? AND ? ORDER BY lesson_date,start_time,lesson_id FOR UPDATE');
+    $enrollStmt = $db->prepare('SELECT * FROM lesson_enrollments WHERE lesson_id=? FOR UPDATE');
+    $billingStmt = $db->prepare('SELECT student_id,amount,status,proof_path FROM monthly_fees WHERE recurrence_group=? AND month=? FOR UPDATE');
+    $updateStmt = $db->prepare('UPDATE lessons SET lesson_date=?,start_time=?,end_time=?,teacher_id=?,title=?,course_id=?,commission_type=?,commission_value=? WHERE lesson_id=?');
+    $removeStmt = $db->prepare('DELETE FROM lesson_enrollments WHERE lesson_id=? AND student_id=?');
+    $rosterLink = $db->prepare('INSERT INTO course_students (course_id,student_id) VALUES (?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)');
+    $created = $updated = $unchanged = $protected = $conflicts = $retained = 0;
+    $issues = [];
     $db->beginTransaction();
     foreach ($groups as $groupId => $groupData) {
-        $existingStmt->execute([
-            'group_id' => $groupId,
-            'from_date' => $targetStart,
-            'to_date' => $targetEnd,
-        ]);
-        $existing = [];
-        foreach ($existingStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
-            $existing[substr((string) $row['lesson_date'], 0, 10) . '|' . substr((string) $row['start_time'], 0, 5) . '|' . substr((string) $row['end_time'], 0, 5)] = true;
-        }
-
-        for ($day = 1; $day <= (int) date('t', strtotime($targetStart)); $day++) {
-            $date = sprintf('%s-%02d', $targetMonth, $day);
-            $weekday = (int) date('N', strtotime($date));
+        $existingStmt->execute([$groupId,$targetStart,$targetEnd]);
+        $existing = $existingStmt->fetchAll(PDO::FETCH_ASSOC);
+        $billingStmt->execute([$groupId,$targetMonth]);
+        $billing = [];
+        foreach ($billingStmt->fetchAll(PDO::FETCH_ASSOC) as $bill) $billing[(int)$bill['student_id']] = $bill;
+        $desired = [];
+        for ($day=1;$day<=(int)date('t',strtotime($targetStart));$day++) {
+            $date=sprintf('%s-%02d',$targetMonth,$day);
             foreach ($groupData['patterns'] as $pattern) {
-                if ($pattern['weekday'] !== $weekday) {
-                    continue;
+                if ($pattern['weekday']===(int)date('N',strtotime($date))) $desired[]=$pattern+['lesson_date'=>$date];
+            }
+        }
+        $matches=[]; $used=[];
+        foreach ($desired as $i=>$pattern) {
+            foreach ($existing as $j=>$row) {
+                if (isset($used[$j])) continue;
+                if ($row['lesson_date']===$pattern['lesson_date'] && substr($row['start_time'],0,5)===$pattern['start_time'] && substr($row['end_time'],0,5)===$pattern['end_time']) {
+                    $matches[$i]=$j; $used[$j]=true; break;
                 }
-                $key = $date . '|' . $pattern['start_time'] . '|' . $pattern['end_time'];
-                if (isset($existing[$key])) {
-                    $skipped++;
-                    continue;
+            }
+        }
+        // Only pair an unambiguous changed occurrence within the same week.
+        // If several unmatched lessons share a week, leave them untouched.
+        foreach ($desired as $i=>$pattern) {
+            if (isset($matches[$i])) continue;
+            $week=date('o-W',strtotime($pattern['lesson_date']));
+            $candidates=[]; $pending=0;
+            foreach ($desired as $k=>$other) if (!isset($matches[$k]) && date('o-W',strtotime($other['lesson_date']))===$week) $pending++;
+            foreach ($existing as $j=>$row) if (!isset($used[$j]) && date('o-W',strtotime($row['lesson_date']))===$week) $candidates[]=$j;
+            if (count($candidates)===1 && $pending===1) { $matches[$i]=$candidates[0]; $used[$candidates[0]]=true; }
+        }
+        $retained+=count($existing)-count($used);
+        foreach ($desired as $i=>$pattern) {
+            $date=$pattern['lesson_date'];
+            $row=isset($matches[$i]) ? $existing[$matches[$i]] : null;
+            $old=[];
+            if ($row) {
+                $enrollStmt->execute([$row['lesson_id']]);
+                foreach ($enrollStmt->fetchAll(PDO::FETCH_ASSOC) as $en) $old[(int)$en['student_id']]=$en;
+            }
+            $fees=[];
+            foreach ($groupData['students'] as $sid=>$fee) $fees[$sid]=(float)($billing[$sid]['amount'] ?? $fee);
+            $changed=!$row;
+            if ($row) {
+                foreach (['lesson_date','start_time','end_time','teacher_id','title','course_id','commission_type','commission_value'] as $field) {
+                    $left=$row[$field]; $right=$pattern[$field];
+                    if (in_array($field,['start_time','end_time'],true)) $left=substr($left,0,5);
+                    if ($field==='commission_value' && $left!==null && $right!==null) { $left=(float)$left; $right=(float)$right; }
+                    if (($left===null)!==($right===null) || (string)$left!==(string)$right) $changed=true;
                 }
-                [$ok, $error] = $lessonsManager->checkSlot($date, $pattern['start_time'], $pattern['end_time']);
-                if (!$ok) {
-                    $skipped++;
-                    continue;
+                if (count($old)!==count($fees)) $changed=true;
+                foreach ($fees as $sid=>$fee) if (!isset($old[$sid]) || abs((float)$old[$sid]['fee_amount']-$fee)>0.005) $changed=true;
+                if (!$changed) { $unchanged++; continue; }
+                $locked=$row['status']!=='SCHEDULED' || strtotime($row['lesson_date'].' '.$row['start_time'])<=time()
+                    || $row['commission_status']!=='UNPAID' || !empty($row['commission_proof_path']);
+                foreach ($old as $sid=>$en) {
+                    if ($en['payment_status']!=='UNPAID' || !empty($en['proof_path'])) $locked=true;
+                    // Removing a billed student would orphan their transaction.
+                    if (!isset($fees[$sid]) && isset($billing[$sid])) $locked=true;
                 }
-                try {
-                    ClassService::assertAvailable($db,$lessonsManager,$date,$pattern['start_time'],$pattern['end_time'],$pattern['teacher_id'],array_keys($groupData['students']));
-                } catch (ClassConflictException $e) {
-                    $skipped++;
-                    continue;
+                foreach ($billing as $bill) if ($bill['status']!=='UNPAID' || !empty($bill['proof_path'])) $locked=true;
+                if ($locked) { $protected++; $issues[]=$date.': existing lesson or payment history protected.'; continue; }
+            } else {
+                // Do not add a second occurrence when matching is ambiguous.
+                $ambiguous=false;
+                foreach ($existing as $j=>$other) if (!isset($used[$j]) && date('o-W',strtotime($other['lesson_date']))===date('o-W',strtotime($date))) $ambiguous=true;
+                if ($ambiguous) { $protected++; $issues[]=$date.': ambiguous existing class; review manually.'; continue; }
+            }
+            try {
+                ClassService::assertAvailable($db,$lessonsManager,$date,$pattern['start_time'],$pattern['end_time'],$pattern['teacher_id'],array_keys($fees),$row ? [(int)$row['lesson_id']] : []);
+            } catch (ClassConflictException $e) {
+                $conflicts++; $issues[]=$e->getMessage(); continue;
+            }
+            if ($row) {
+                $lessonId=(int)$row['lesson_id'];
+                $updateStmt->execute([$date,$pattern['start_time'],$pattern['end_time'],$pattern['teacher_id'],$pattern['title'],$pattern['course_id'],$pattern['commission_type'],$pattern['commission_value'],$lessonId]);
+                foreach ($old as $sid=>$en) if (!isset($fees[$sid])) $removeStmt->execute([$lessonId,$sid]);
+                $updated++;
+            } else {
+                $lessonId=$lessonsManager->createLesson($pattern+['status'=>'SCHEDULED','recurrence_group'=>$groupId]);
+                if ($pattern['course_id']!==null) {
+                    $q=$db->prepare('UPDATE lessons SET course_id=? WHERE lesson_id=?');
+                    $q->execute([$pattern['course_id'],$lessonId]);
                 }
-                $lessonId = $lessonsManager->createLesson([
-                    'teacher_id' => $pattern['teacher_id'],
-                    'title' => $pattern['title'],
-                    'lesson_date' => $date,
-                    'start_time' => $pattern['start_time'],
-                    'end_time' => $pattern['end_time'],
-                    'status' => 'SCHEDULED',
-                    'recurrence_group' => $groupId,
-                    'commission_type' => $pattern['commission_type'],
-                    'commission_value' => $pattern['commission_value'],
-                    'created_by' => $pattern['created_by'],
-                ]);
-                if ($pattern['course_id'] !== null) {
-                    $courseLink = $db->prepare('UPDATE lessons SET course_id = :course_id WHERE lesson_id = :lesson_id');
-                    $courseLink->execute(['course_id' => $pattern['course_id'], 'lesson_id' => $lessonId]);
-                }
-                foreach ($groupData['students'] as $studentId => $fee) {
-                    $lessonsManager->addEnrollment($lessonId, (int) $studentId, (float) $fee);
-                }
-                $existing[$key] = true;
                 $created++;
+            }
+            foreach ($fees as $sid=>$fee) {
+                $lessonsManager->addEnrollment($lessonId,(int)$sid,$fee);
+                if ($pattern['course_id']!==null) $rosterLink->execute([$pattern['course_id'],$sid]);
             }
         }
     }
     $db->commit();
-
-    echo json_encode(['success' => true, 'data' => ['created' => $created, 'skipped' => $skipped]]);
+    echo json_encode(['success'=>true,'data'=>[
+        'created'=>$created,'updated'=>$updated,'unchanged'=>$unchanged,
+        'protected'=>$protected,'conflicts'=>$conflicts,'retained'=>$retained,
+        'skipped'=>$unchanged+$protected+$conflicts,'issues'=>array_slice(array_values(array_unique($issues)),0,10)
+    ]]);
 } catch (Throwable $e) {
     if ($db->inTransaction()) {
         $db->rollBack();
