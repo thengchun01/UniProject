@@ -46,13 +46,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $durationValues = array_values(array_unique(array_filter(array_map(static function ($value) {
                 $value = trim((string) $value);
                 return preg_match('/^\\d{1,3}$/', $value) ? (int) $value : 0;
-            }, $durationValues), static fn($value) => $value >= 1 && $value <= 480)));
+            }, $durationValues), static fn($value) => $value >= 15 && $value <= 480 && $value % 15 === 0)));
             sort($durationValues);
             $duration = implode(', ', $durationValues);
             $feeRaw = trim((string)($_POST['minimum_fee'] ?? '0'));
             $description = trim((string)($_POST['description'] ?? ''));
             if ($name === '' || mb_strlen($name) > 120) throw new RuntimeException('Enter a course name (maximum 120 characters).');
-            if (!$durationValues) throw new RuntimeException('Add at least one valid lesson duration (1–480 minutes).');
+            if (!$durationValues) throw new RuntimeException('Add at least one valid lesson duration (15–480 minutes, in 15-minute increments).');
             if (!is_numeric($feeRaw) || (float)$feeRaw < 0) throw new RuntimeException('Minimum monthly fee must be zero or more.');
             if ($action === 'create') {
                 $stmt = $db->prepare('INSERT INTO courses (course_name,class_mode,age_range,duration_options,minimum_fee,description) VALUES (:n,:m,:a,:d,:f,:x)');
@@ -242,7 +242,7 @@ include __DIR__ . '/includes/header.php';
             <div class="course-duration-field">
                 <span>Available lesson durations (minutes)</span>
                 <div class="course-duration-inputs">
-                    <input type="number" name="duration_options[]" min="1" max="480" step="1" placeholder="e.g. 30" required>
+                    <input type="number" name="duration_options[]" min="15" max="480" step="15" placeholder="e.g. 30" required>
                 </div>
                 <button type="button" class="course-add-duration">＋ Add another duration</button>
             </div>
@@ -296,7 +296,7 @@ include __DIR__ . '/includes/header.php';
                             <span>Available lesson durations (minutes)</span>
                             <div class="course-duration-inputs">
                                 <?php foreach (course_duration_inputs($course['duration_options'] ?? '') as $durationInput): ?>
-                                    <input type="number" name="duration_options[]" min="1" max="480" step="1" placeholder="e.g. 30" required value="<?= e((string) $durationInput) ?>">
+                                    <input type="number" name="duration_options[]" min="15" max="480" step="15" placeholder="e.g. 30" required value="<?= e((string) $durationInput) ?>">
                                 <?php endforeach; ?>
                             </div>
                             <button type="button" class="course-add-duration">＋ Add another duration</button>
@@ -321,9 +321,9 @@ include __DIR__ . '/includes/header.php';
             var input = document.createElement('input');
             input.type = 'number';
             input.name = 'duration_options[]';
-            input.min = '1';
+            input.min = '15';
             input.max = '480';
-            input.step = '1';
+            input.step = '15';
             input.placeholder = 'e.g. 45';
             input.required = true;
             list.appendChild(input);

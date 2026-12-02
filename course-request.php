@@ -43,7 +43,7 @@ function course_request_duration_options(?string $value): array {
         $amount = (float) $match[1];
         $unit = strtolower($match[2] ?? '');
         $minutes = (int) round(in_array($unit, ['hour', 'hours', 'hr', 'hrs', 'h'], true) ? $amount * 60 : $amount);
-        if ($minutes <= 0 || $minutes > 480) continue;
+        if ($minutes <= 0 || $minutes > 480 || $minutes % 15 !== 0) continue;
 
         $display = $minutes . ' min';
         if (!in_array($minutes, array_column($options, 'minutes'), true)) {
@@ -116,8 +116,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
             throw new RuntimeException('This lesson would finish after midnight. Please choose an earlier start time.');
         }
         $timeEnd = sprintf('%02d:%02d', intdiv($endTotalMinutes, 60), $endTotalMinutes % 60);
+        if ($lessonsManager === null) throw new RuntimeException('The scheduling service is temporarily unavailable.');
+        $weekStart = new DateTimeImmutable('monday this week');
+        foreach ($days as $day) {
+            $slotDate = $weekStart->modify('+' . array_search($day, $allowedDays, true) . ' days')->format('Y-m-d');
+            [$validSlot, $slotError] = $lessonsManager->checkSlot($slotDate,$timeStart,$timeEnd);
+            if (!$validSlot) throw new RuntimeException($day . ': ' . $slotError);
+        }
         $durationLabel = $duration . ' min';
-        if ($startDate !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) || $startDate < date('Y-m-d'))) {
+        if ($startDate !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) || !checkdate((int)substr($startDate,5,2),(int)substr($startDate,8,2),(int)substr($startDate,0,4)) || $startDate < date('Y-m-d'))) {
             throw new RuntimeException('Please choose a start date from today onwards.');
         }
         if (mb_strlen($age) > 30 || mb_strlen($notes) > 3000) {
