@@ -30,7 +30,15 @@ if ($sectionId <= 0) {
 
 try {
     $userId = (int) $_SESSION['user_id'];
+    $db = db();
+    $db->beginTransaction();
+    $lock = $db->prepare('SELECT user_id FROM users WHERE user_id=? FOR UPDATE');
+    $lock->execute([$userId]);
+    if (!$lock->fetchColumn()) throw new RuntimeException('User not found.');
 
+    $q = $db->prepare('SELECT section_id FROM tutorial_section WHERE section_id=?');
+    $q->execute([$sectionId]);
+    if (!$q->fetchColumn()) throw new RuntimeException('Tutorial section not found.');
     // Mark completed via Tutorial class
     $isNewCompletion = $tutorialManager->markCompleted($userId, $sectionId);
 
@@ -63,6 +71,7 @@ try {
         ]);
     }
 
+    $db->commit();
     echo json_encode([
         'success' => true,
         'new_completion' => $isNewCompletion,
@@ -74,6 +83,7 @@ try {
     ]);
 
 } catch (Throwable $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Server error: ' . $e->getMessage()]);
 }

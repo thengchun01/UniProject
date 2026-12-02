@@ -4,6 +4,7 @@
 // JSON shape: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -26,36 +27,26 @@ if ($lessonsManager === null) {
 }
 
 
-// Keep monthly transaction amounts synchronized with enrollment fees. A monthly
-// record represents the sum of this student's fees for the same month/group.
-function sync_monthly_fee_amount(PDO $db, int $lessonId, ?int $studentId = null): void
+// A monthly class charge is not multiplied by the number of occurrences.
+function sync_monthly_fee_amount(PDO $db, int $lessonId, ?int $studentId = null, ?float $amount = null): void
 {
-    $stmt = $db->prepare('SELECT lesson_date, recurrence_group FROM lessons WHERE lesson_id = :id LIMIT 1');
-    $stmt->execute(['id' => $lessonId]);
-    $lesson = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$lesson) return;
-
-    $month = substr((string) $lesson['lesson_date'], 0, 7);
-    $group = (string) ($lesson['recurrence_group'] ?? '');
-    $studentsSql = 'SELECT DISTINCT e.student_id FROM lesson_enrollments e INNER JOIN lessons l ON l.lesson_id = e.lesson_id WHERE SUBSTR(l.lesson_date, 1, 7) = :month AND COALESCE(l.recurrence_group, \'\') = :grp';
-    $params = ['month' => $month, 'grp' => $group];
-    if ($studentId !== null) {
-        $studentsSql .= ' AND e.student_id = :sid';
-        $params['sid'] = $studentId;
-    } else {
-        $studentsSql .= ' AND e.lesson_id = :lid';
-        $params['lid'] = $lessonId;
-    }
-    $stmt = $db->prepare($studentsSql);
-    $stmt->execute($params);
-    $studentIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-    $amountSql = 'SELECT COALESCE(SUM(e.fee_amount), 0) FROM lesson_enrollments e INNER JOIN lessons l ON l.lesson_id = e.lesson_id WHERE e.student_id = :sid AND SUBSTR(l.lesson_date, 1, 7) = :month AND COALESCE(l.recurrence_group, \'\') = :grp';
-    $amountStmt = $db->prepare($amountSql);
-    $updateStmt = $db->prepare('UPDATE monthly_fees SET amount = :amount WHERE student_id = :sid AND month = :month AND COALESCE(recurrence_group, \'\') = :grp');
-    foreach ($studentIds as $sid) {
-        $amountStmt->execute(['sid' => (int) $sid, 'month' => $month, 'grp' => $group]);
-        $updateStmt->execute(['amount' => round((float) $amountStmt->fetchColumn(), 2), 'sid' => (int) $sid, 'month' => $month, 'grp' => $group]);
+    $q = $db->prepare("SELECT SUBSTR(lesson_date,1,7) AS month,COALESCE(recurrence_group,'') AS grp FROM lessons WHERE lesson_id=?");
+    $q->execute([$lessonId]);
+    $row = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return;
+    $q = $db->prepare('SELECT student_id FROM lesson_enrollments WHERE lesson_id=?');
+    $q->execute([$lessonId]);
+    $ids = $studentId === null ? $q->fetchAll(PDO::FETCH_COLUMN) : [$studentId];
+    foreach ($ids as $sid) {
+        $q = $db->prepare("SELECT COUNT(*) FROM lesson_enrollments e JOIN lessons l ON l.lesson_id=e.lesson_id WHERE e.student_id=? AND SUBSTR(l.lesson_date,1,7)=? AND COALESCE(l.recurrence_group,'')=?");
+        $q->execute([$sid,$row['month'],$row['grp']]);
+        if (!(int)$q->fetchColumn()) {
+            $q = $db->prepare("DELETE FROM monthly_fees WHERE student_id=? AND month=? AND COALESCE(recurrence_group,'')=? AND status='UNPAID' AND COALESCE(proof_path,'')=''");
+            $q->execute([$sid,$row['month'],$row['grp']]);
+        } elseif ($amount !== null) {
+            $q = $db->prepare("INSERT INTO monthly_fees (student_id,month,recurrence_group,amount,status) VALUES (?,?,?,?,'UNPAID') ON DUPLICATE KEY UPDATE amount=VALUES(amount)");
+            $q->execute([$sid,$row['month'],$row['grp'],$amount]);
+        }
     }
 }
 
@@ -97,7 +88,16 @@ try {
         if ($lessonsManager->getLesson($lessonId) === null) {
             enroll_error('Lesson not found.');
         }
-        $lessonsManager->addEnrollment($lessonId, $studentId, round((float) $fee, 2));
+        $db->beginTransaction();
+        $lesson = $lessonsManager->getLesson($lessonId);
+        if ($lesson['status'] !== 'CANCELLED') ClassService::assertAvailable($db,$lessonsManager,$lesson['lesson_date'],substr($lesson['start_time'],0,5),substr($lesson['end_time'],0,5),$lesson['teacher_id'] === null ? null : (int)$lesson['teacher_id'],[$studentId],[$lessonId]);
+        $lessonsManager->addEnrollment($lessonId,$studentId,round((float)$fee,2));
+        if ($lesson['course_id'] !== null) {
+            $q = $db->prepare('INSERT INTO course_students (course_id,student_id) VALUES (?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)');
+            $q->execute([$lesson['course_id'],$studentId]);
+        }
+        sync_monthly_fee_amount($db,$lessonId,$studentId,round((float)$fee,2));
+        $db->commit();
         echo json_encode(['success' => true, 'data' => ['lesson_id' => $lessonId, 'student_id' => $studentId]]);
         exit;
     }
@@ -112,9 +112,11 @@ try {
         $lookup->execute(['id' => $enrollmentId]);
         $enrollment = $lookup->fetch(PDO::FETCH_ASSOC);
         if (!$enrollment) enroll_error('Enrollment not found.');
+        $db->beginTransaction();
         $stmt = $db->prepare('UPDATE lesson_enrollments SET fee_amount = :fee WHERE enrollment_id = :id');
         $stmt->execute(['fee' => round((float) $fee, 2), 'id' => $enrollmentId]);
-        sync_monthly_fee_amount($db, (int) $enrollment['lesson_id'], (int) $enrollment['student_id']);
+        sync_monthly_fee_amount($db,(int)$enrollment['lesson_id'],(int)$enrollment['student_id'],round((float)$fee,2));
+        $db->commit();
         echo json_encode(['success' => true, 'data' => ['enrollment_id' => $enrollmentId]]);
         exit;
     }
@@ -131,9 +133,11 @@ try {
         if ((int) $stmt->fetchColumn() === 0) {
             enroll_error('This lesson has no enrolled students.');
         }
+        $db->beginTransaction();
         $stmt = $db->prepare('UPDATE lesson_enrollments SET fee_amount = :fee WHERE lesson_id = :id');
         $stmt->execute(['fee' => round((float) $fee, 2), 'id' => $lessonId]);
-        sync_monthly_fee_amount($db, $lessonId);
+        sync_monthly_fee_amount($db,$lessonId,null,round((float)$fee,2));
+        $db->commit();
         echo json_encode(['success' => true, 'data' => ['lesson_id' => $lessonId]]);
         exit;
     }
@@ -156,11 +160,19 @@ try {
             enroll_error('Invalid enrollment.');
         }
         // Delete physical fee proof file scoped to uploads/proofs (log row keeps the path).
-        $stmt = $db->prepare('SELECT proof_path FROM lesson_enrollments WHERE enrollment_id = :id');
-        $stmt->execute(['id' => $enrollmentId]);
-        $path = $stmt->fetchColumn();
+        $db->beginTransaction();
+        $stmt = $db->prepare('SELECT e.*,l.lesson_date,l.recurrence_group FROM lesson_enrollments e JOIN lessons l ON l.lesson_id=e.lesson_id WHERE e.enrollment_id=? FOR UPDATE');
+        $stmt->execute([$enrollmentId]);
+        $enrollment = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$enrollment) throw new ClassConflictException('Enrollment not found.');
+        $q = $db->prepare("SELECT fee_id FROM monthly_fees WHERE student_id=? AND month=? AND COALESCE(recurrence_group,'')=? AND (status <> 'UNPAID' OR COALESCE(proof_path,'') <> '') LIMIT 1 FOR UPDATE");
+        $q->execute([$enrollment['student_id'],substr($enrollment['lesson_date'],0,7),$enrollment['recurrence_group'] ?? '']);
+        if ($q->fetchColumn() || $enrollment['payment_status'] !== 'UNPAID' || !empty($enrollment['proof_path'])) throw new ClassConflictException('Resolve payment history before removing this enrollment.');
+        $path = $enrollment['proof_path'];
         $stmt = $db->prepare('DELETE FROM lesson_enrollments WHERE enrollment_id = :id');
         $stmt->execute(['id' => $enrollmentId]);
+        sync_monthly_fee_amount($db,(int)$enrollment['lesson_id'],(int)$enrollment['student_id']);
+        $db->commit();
         if (is_string($path) && $path !== '') {
             $proofDir = realpath(__DIR__ . '/../uploads/proofs');
             $full = realpath(__DIR__ . '/../' . $path);
@@ -174,5 +186,6 @@ try {
 
     enroll_error('Unknown action.');
 } catch (Throwable $e) {
-    enroll_error('Unable to update enrollment.', 500);
+    if ($db->inTransaction()) $db->rollBack();
+    enroll_error($e instanceof ClassConflictException ? $e->getMessage() : 'Unable to update enrollment.', $e instanceof ClassConflictException ? 400 : 500);
 }

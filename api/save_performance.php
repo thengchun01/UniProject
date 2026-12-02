@@ -67,6 +67,21 @@ try {
     $expectedNotes = (int) ($summary['expected_notes'] ?? $input['expected_notes'] ?? 0);
     $avgTimingMs = $timingValues ? (int) round(array_sum($timingValues) / count($timingValues)) : 0;
 
+    $db = db();
+    $db->beginTransaction();
+    $lock = $db->prepare('SELECT user_id FROM users WHERE user_id=? FOR UPDATE');
+    $lock->execute([(int)$_SESSION['user_id']]);
+    if (!$lock->fetchColumn()) throw new RuntimeException('User not found.');
+    if (!empty($input['session_id'])) {
+        $q = $db->prepare("SELECT attribute FROM user_activity_log WHERE user_id=? AND activity_type='PIANO_PLAY' AND JSON_VALID(attribute) AND JSON_UNQUOTE(JSON_EXTRACT(attribute,'$.client_session_id'))=? LIMIT 1");
+        $q->execute([(int)$_SESSION['user_id'],$clientSessionId]);
+        $previous = $q->fetchColumn();
+        if ($previous !== false) {
+            $saved = json_decode($previous,true);
+            $db->commit();
+            api_response(['success'=>true,'session_id'=>(int)$saved['related_session_id'],'message'=>'Performance session already saved.']);
+        }
+    }
     $stmt = db()->prepare(
         'INSERT INTO performance_session (
             user_id,
@@ -96,6 +111,7 @@ try {
             'mode_key' => 'piano:play',
             'shortcut_url' => 'piano.php?mode=play',
             'related_session_id' => $sessionId,
+            'client_session_id' => $clientSessionId,
             'score' => $score,
             'accuracy' => $accuracy,
             'duration_seconds' => $durationSeconds,
@@ -139,12 +155,14 @@ try {
         ]);
     }
 
+    $db->commit();
     api_response([
         'success' => true,
         'session_id' => $sessionId,
         'message' => 'Performance session saved to PSM.',
     ]);
 } catch (Throwable $exception) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     api_response(['success' => false, 'message' => 'Unable to save performance session.'], 500);
 }
 ?>

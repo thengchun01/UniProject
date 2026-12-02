@@ -98,7 +98,7 @@ include __DIR__ . '/includes/header.php';
                     <?php foreach ($studioStats['recent'] as $session): ?>
                         <div class="workspace-list-item">
                             <span class="workspace-session-icon">🎹</span>
-                            <span class="workspace-list-main"><strong><?= e(date('d M Y · H:i', strtotime($session['datetime']))) ?></strong><small><?= number_format((float) $session['accuracy'], 1) ?>% accuracy · <?= e($session['averageSpeed']) ?> average timing</small></span>
+                            <span class="workspace-list-main"><strong><?= e(date('d M Y · H:i', strtotime($session['datetime']))) ?></strong><small><?= number_format((float) $session['accuracy'], 1) ?>% accuracy · <?= e($session['averageSpeed']) ?> notes/sec</small></span>
                         </div>
                     <?php endforeach; ?>
                 </div>

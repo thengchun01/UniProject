@@ -44,7 +44,7 @@ try {
         'INSERT INTO user_progress (user_id, section_id, is_completed, completed_at, last_accessed)
          VALUES (:user_id, :section_id, :is_completed, :completed_at, CURRENT_TIMESTAMP)
          ON DUPLICATE KEY UPDATE
-            is_completed = VALUES(is_completed),
+            is_completed = GREATEST(COALESCE(user_progress.is_completed,0), VALUES(is_completed)),
             completed_at = IF(VALUES(is_completed) = 1, COALESCE(user_progress.completed_at, CURRENT_TIMESTAMP), user_progress.completed_at),
             last_accessed = CURRENT_TIMESTAMP'
     );

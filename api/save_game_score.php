@@ -33,6 +33,11 @@ if ($gameKey === '' || $score < 0) {
 
 try {
     $userId = (int) $_SESSION['user_id'];
+    $db = db();
+    $db->beginTransaction();
+    $lock = $db->prepare('SELECT user_id FROM users WHERE user_id=? FOR UPDATE');
+    $lock->execute([$userId]);
+    if (!$lock->fetchColumn()) throw new RuntimeException('User not found.');
 
     // Log game activity
     $gameManager->logGameActivity($userId, $gameKey, ucwords(str_replace('_', ' ', $gameKey)), $score, $accuracy, $duration);
@@ -47,6 +52,7 @@ try {
     }
     $result = $userManager->addExperience($userId, $xpGained);
 
+    $db->commit();
     echo json_encode([
         'success' => true,
         'new_high_score' => $isNewHighScore,
@@ -58,6 +64,7 @@ try {
     ]);
 
 } catch (Throwable $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Server error: ' . $e->getMessage()]);
 }
