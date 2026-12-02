@@ -1663,33 +1663,34 @@ include __DIR__ . '/includes/header.php';
     <p class="sched-dialog-help">Copy recurring class schedules, teachers, students, weekdays, and times into another month. Existing lessons are not duplicated. Payment statuses, proof files, monthly fee records, and transactions are not copied.</p>
     <form id="schedCopyClassesForm">
         <?php
-        $copyMonthOptions = [];
-        $copyBaseTs = strtotime($month . '-01');
-        for ($offset = -12; $offset <= 18; $offset++) {
-            $optionValue = date('Y-m', strtotime(($offset >= 0 ? '+' : '') . $offset . ' months', $copyBaseTs));
-            $copyMonthOptions[$optionValue] = date('F Y', strtotime($optionValue . '-01'));
-        }
-        $copySourceDefault = date('Y-m', strtotime($month . '-01 -1 month'));
+        $copyCurrentYear = (int) date('Y');
+        $copyCurrentMonth = date('m');
+        $copyYears = range(min($copyCurrentYear, (int) substr($month, 0, 4)) - 2, max($copyCurrentYear, (int) substr($month, 0, 4)) + 5);
         ?>
         <div class="sched-copy-months">
-            <div class="form-field sched-copy-month-field">
-                <label for="schedCopySourceMonth">Copy from</label>
-                <select id="schedCopySourceMonth" name="source_month" size="5" required aria-label="Scroll to choose the month to copy from">
-                    <?php foreach ($copyMonthOptions as $optionValue => $optionLabel): ?>
-                        <option value="<?= e($optionValue) ?>" <?= $optionValue === $copySourceDefault ? 'selected' : '' ?>><?= e($optionLabel) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <small>Scroll up for earlier months, down for later months.</small>
-            </div>
-            <div class="sched-copy-month-field">
-                <label for="schedCopyTargetMonth">Copy to</label>
-                <select id="schedCopyTargetMonth" name="target_month" size="5" required aria-label="Scroll to choose the destination month">
-                    <?php foreach ($copyMonthOptions as $optionValue => $optionLabel): ?>
-                        <option value="<?= e($optionValue) ?>" <?= $optionValue === $month ? 'selected' : '' ?>><?= e($optionLabel) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <small>Choose the destination month.</small>
-            </div>
+            <?php foreach (['Source' => 'Copy from', 'Target' => 'Copy to'] as $copySide => $copyLabel): ?>
+                <div class="form-field sched-copy-month-field">
+                    <label><?= e($copyLabel) ?></label>
+                    <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;">
+                        <div>
+                            <label for="schedCopy<?= $copySide ?>Month">Month</label>
+                            <select id="schedCopy<?= $copySide ?>Month" size="5" required style="width:100%;">
+                                <?php for ($m = 1; $m <= 12; $m++): $value = sprintf('%02d', $m); ?>
+                                    <option value="<?= $value ?>" <?= $value === $copyCurrentMonth ? 'selected' : '' ?>><?= e(date('F', mktime(12, 0, 0, $m, 1))) ?></option>
+                                <?php endfor; ?>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="schedCopy<?= $copySide ?>Year">Year</label>
+                            <select id="schedCopy<?= $copySide ?>Year" size="5" required style="width:100%;">
+                                <?php foreach ($copyYears as $year): ?>
+                                    <option value="<?= $year ?>" <?= $year === $copyCurrentYear ? 'selected' : '' ?>><?= $year ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         </div>
         <p id="schedCopyClassesMsg" class="alert" style="display:none;"></p>
         <div class="sched-dialog-actions">
@@ -2173,7 +2174,11 @@ include __DIR__ . '/includes/header.php';
     var copyClassesForm = document.getElementById('schedCopyClassesForm');
     var copyClassesButton = document.getElementById('schedOpenCopyDialog');
     if (copyClassesButton && copyClassesDialog) {
-        copyClassesButton.addEventListener('click', function () { copyClassesDialog.showModal(); });
+        copyClassesButton.addEventListener('click', function () {
+            copyClassesForm.reset();
+            document.getElementById('schedCopyClassesMsg').style.display = 'none';
+            copyClassesDialog.showModal();
+        });
     }
     document.querySelectorAll('[data-copy-classes-close]').forEach(function (button) {
         button.addEventListener('click', function () { if (copyClassesDialog) copyClassesDialog.close(); });
@@ -2181,8 +2186,8 @@ include __DIR__ . '/includes/header.php';
     if (copyClassesForm) {
         copyClassesForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
-            var source = document.getElementById('schedCopySourceMonth').value;
-            var target = document.getElementById('schedCopyTargetMonth').value;
+            var source = document.getElementById('schedCopySourceYear').value + '-' + document.getElementById('schedCopySourceMonth').value;
+            var target = document.getElementById('schedCopyTargetYear').value + '-' + document.getElementById('schedCopyTargetMonth').value;
             var msg = document.getElementById('schedCopyClassesMsg');
             var submit = document.getElementById('schedCopyClassesSubmit');
             if (!source || !target || source === target) {
@@ -2194,6 +2199,8 @@ include __DIR__ . '/includes/header.php';
             submit.disabled = true;
             submit.textContent = 'Copying…';
             var fd = new FormData(copyClassesForm);
+            fd.set('source_month', source);
+            fd.set('target_month', target);
             fetch('<?= e(url_path('api/classes_copy.php')) ?>', {method: 'POST', body: fd})
                 .then(function (response) { return response.json(); })
                 .then(function (data) {
