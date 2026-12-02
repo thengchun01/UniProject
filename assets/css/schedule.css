@@ -3133,26 +3133,35 @@ html[data-theme="dark"] .sched-cal-head select { color-scheme:dark; }
 .sched-clock-card p { margin:0; color:var(--text-color,#111); font-size:12px; }
 .sched-clock-zone { font-size:10px; color:var(--text-muted,#666); }
 .sched-wrap > .sched-series-panel,.sched-wrap > .sched-main-stage,.sched-wrap > .sched-workspace-grid { width:100%; min-width:0; box-sizing:border-box; }
-/* Explicit placement overrides the old page-level grid coordinates.
-   Use available container width rather than the browser viewport. */
+
+/* Calendar + integrated upcoming-class hero. Align each region consistently. */
 .sched-wrap { container-type:inline-size; }
-.sched-overview { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.7fr); }
+.sched-overview { grid-template-columns:minmax(260px,.85fr) minmax(0,1.65fr); }
 .sched-overview > .sched-controls-deck { grid-column:1; grid-row:1; }
-.sched-overview > .sched-next-card { grid-column:2; grid-row:1; }
-.sched-overview > .sched-clock-card { grid-column:3; grid-row:1; }
+.sched-overview > .sched-next-card { grid-column:2; grid-row:1; grid-template-columns:minmax(0,1fr) minmax(155px,.8fr); grid-template-rows:1fr auto; align-items:center; gap:8px 18px; padding:16px; }
+.sched-overview .sched-next-content { grid-column:1; grid-row:1; align-self:center; gap:8px; text-align:left; overflow-wrap:anywhere; }
+.sched-overview .sched-next-heading { gap:4px; }
+.sched-overview .sched-next-heading h2 { font-size:19px; }
+.sched-overview .sched-next-countdown { order:3; align-self:flex-start; }
+.sched-overview .sched-next-open { grid-column:1; grid-row:2; justify-self:start; align-self:start; }
+.sched-overview .sched-clock-card { grid-column:2; grid-row:1 / span 2; align-self:stretch; border-left:1px solid var(--border-color,#ddd); padding:4px 0 4px 14px; gap:5px; min-width:0; }
+.sched-clock-card h3 { margin:0; font-size:12px; font-weight:650; color:var(--text-muted,#666); text-align:center; }
+.sched-clock-face { width:clamp(110px,15cqw,156px); }
+.sched-clock-reading time { font-size:clamp(20px,2.5cqw,29px); }
+.sched-clock-lesson-arc { fill:none; stroke:var(--primary-color,#7c3aed); stroke-width:7; stroke-linecap:butt; }
+.sched-next-card.is-live .sched-clock-lesson-arc { stroke:#16a34a; }
+.sched-clock-legend { display:flex; justify-content:center; align-items:center; gap:5px; font-size:10px; color:var(--text-muted,#666); line-height:1.4; text-align:center; }
+.sched-clock-legend > span:first-child { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:var(--primary-color,#7c3aed); }
+.sched-next-card.is-live .sched-clock-legend > span:first-child { background:#16a34a; }
 .sched-overview .sched-cal-head { flex-wrap:wrap; }
-.sched-overview .sched-next-content { overflow-wrap:anywhere; }
-.sched-overview .sched-clock-reading time { font-size:clamp(18px,2vw,26px); }
-@container (max-width:720px) {
-    .sched-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .sched-overview > .sched-clock-card { grid-column:1 / -1; grid-row:2; display:grid; grid-template-columns:auto minmax(0,1fr); text-align:left; column-gap:12px; }
-    .sched-clock-card h2,.sched-clock-reading,.sched-clock-card p,.sched-clock-zone { grid-column:2; }
-    .sched-clock-face { grid-column:1; grid-row:1 / span 4; width:68px; }
-    .sched-clock-reading { justify-content:start; }
-}
-@container (max-width:480px) {
+@container (max-width:760px) {
     .sched-overview { grid-template-columns:minmax(0,1fr); }
     .sched-overview > .sched-controls-deck { grid-column:1; grid-row:1; }
     .sched-overview > .sched-next-card { grid-column:1; grid-row:2; }
-    .sched-overview > .sched-clock-card { grid-column:1; grid-row:3; }
+}
+@container (max-width:400px) {
+    .sched-overview > .sched-next-card { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto; }
+    .sched-overview .sched-next-content { grid-column:1; grid-row:1; }
+    .sched-overview .sched-next-open { grid-column:1; grid-row:2; }
+    .sched-overview .sched-clock-card { grid-column:1; grid-row:3; border-left:0; border-top:1px solid var(--border-color,#ddd); padding:12px 0 0; }
 }

@@ -851,7 +851,6 @@ include __DIR__ . '/includes/header.php';
 
     <!-- Next/current class: role-scoped independently from the calendar filters. -->
     <section class="sched-next-card<?= $nextClassState === 'in-progress' ? ' is-live' : '' ?>" aria-labelledby="schedNextTitle">
-        <div class="sched-next-icon" aria-hidden="true"><?= $nextClassState === 'in-progress' ? '▶' : '♫' ?></div>
         <div class="sched-next-content">
             <div class="sched-next-heading">
                 <p class="sched-next-eyebrow"><?= $nextClassState === 'in-progress' ? 'Happening now' : 'Coming up next' ?></p>
@@ -888,13 +887,21 @@ include __DIR__ . '/includes/header.php';
         <?php if ($nextClass !== null): ?>
             <a class="sched-next-open" href="<?= e(url_path('schedule.php?' . sched_qs(['lesson_id' => (int) $nextClass['lesson_id'], 'month' => substr((string) $nextClass['lesson_date'], 0, 7), 'week' => date('Y-m-d', strtotime(substr((string) $nextClass['lesson_date'], 0, 10) . ' -' . ((int) date('N', strtotime(substr((string) $nextClass['lesson_date'], 0, 10))) - 1) . ' days'))]))) ?>#schedGrid">View class <span aria-hidden="true">→</span></a>
         <?php endif; ?>
-    </section>
-
-        <section class="sched-panel sched-clock-card" aria-labelledby="schedClockTitle">
-            <h2 id="schedClockTitle">Local time</h2>
+        <div class="sched-clock-card" aria-labelledby="schedClockTitle">
+            <h3 id="schedClockTitle">Local time</h3>
             <div class="sched-clock-face" aria-hidden="true">
                 <svg viewBox="0 0 120 120" role="presentation">
                     <circle class="sched-clock-ring" cx="60" cy="60" r="55"/>
+                    <?php if ($nextClass !== null):
+                        $arcStart = strtotime($nextClass['lesson_date'].' '.$nextClass['start_time']);
+                        $arcEnd = strtotime($nextClass['lesson_date'].' '.$nextClass['end_time']);
+                        $arcMinutes = max(0, min(720, ($arcEnd-$arcStart)/60));
+                        $arcStartMinutes = ((int)date('G',$arcStart)%12)*60+(int)date('i',$arcStart);
+                        $arcLength = $arcMinutes/720*100;
+                        $arcRotation = $arcStartMinutes/720*360-90;
+                    ?>
+                        <circle class="sched-clock-lesson-arc" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray="<?= e((string)$arcLength) ?> <?= e((string)(100-$arcLength)) ?>" transform="rotate(<?= e((string)$arcRotation) ?> 60 60)"/>
+                    <?php endif; ?>
                     <?php for ($tick=0;$tick<60;$tick++): ?>
                         <line class="sched-clock-tick<?= $tick%5===0 ? ' is-hour' : '' ?>" x1="60" y1="<?= $tick%5===0 ? 10 : 12 ?>" x2="60" y2="<?= $tick%5===0 ? 17 : 15 ?>" transform="rotate(<?= $tick*6 ?> 60 60)"/>
                     <?php endfor; ?>
@@ -907,7 +914,12 @@ include __DIR__ . '/includes/header.php';
             <div class="sched-clock-reading"><time id="schedClockTime"><?= e(date('g:i:s')) ?></time><span id="schedClockPeriod"><?= e(date('A')) ?></span></div>
             <p id="schedClockDate"><?= e(date('l, j F Y')) ?></p>
             <span class="sched-clock-zone" id="schedClockZone"><?= e(date_default_timezone_get()) ?></span>
-        </section>
+            <?php if ($nextClass !== null): ?>
+                <div class="sched-clock-legend"><span aria-hidden="true"></span><span><?= e(date('D, j M', $arcStart)) ?> · <?= e(date('g:i A',$arcStart)) ?>–<?= e(date('g:i A',$arcEnd)) ?></span></div>
+            <?php endif; ?>
+        </div>
+    </section>
+
     </div>
 
     <!-- Classes this month -->
