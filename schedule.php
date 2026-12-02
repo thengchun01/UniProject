@@ -794,47 +794,7 @@ include __DIR__ . '/includes/header.php';
         <div class="alert error"><?= e($loadError) ?></div>
     <?php endif; ?>
 
-    <!-- Next/current class: role-scoped independently from the calendar filters. -->
-    <section class="sched-next-card<?= $nextClassState === 'in-progress' ? ' is-live' : '' ?>" aria-labelledby="schedNextTitle">
-        <div class="sched-next-icon" aria-hidden="true"><?= $nextClassState === 'in-progress' ? '▶' : '♫' ?></div>
-        <div class="sched-next-content">
-            <div class="sched-next-heading">
-                <p class="sched-next-eyebrow"><?= $nextClassState === 'in-progress' ? 'Happening now' : 'Coming up next' ?></p>
-                <h2 id="schedNextTitle"><?= $nextClass !== null ? e(trim((string) ($nextClass['course_name'] ?? '')) !== '' ? (string) $nextClass['course_name'] : (string) ($nextClass['title'] ?? 'Lesson')) : 'No upcoming class' ?></h2>
-            </div>
-            <?php if ($nextClass !== null): ?>
-                <?php
-                $nextDateTime = substr((string) $nextClass['lesson_date'], 0, 10) . ' ' . substr((string) ($nextClassState === 'in-progress' ? $nextClass['end_time'] : $nextClass['start_time']), 0, 8);
-                $nextTimestamp = strtotime($nextDateTime);
-                ?>
-                <div class="sched-next-countdown<?= $nextClassState === 'in-progress' ? ' is-live' : '' ?>" id="schedNextCountdown" data-target-timestamp="<?= (int) $nextTimestamp ?>" data-countdown-mode="<?= $nextClassState === 'in-progress' ? 'ends' : 'starts' ?>">
-                    <span class="sched-countdown-label"><?= $nextClassState === 'in-progress' ? 'Time remaining' : 'Starts in' ?></span>
-                    <strong class="sched-countdown-value" aria-live="off">Calculating…</strong>
-                </div>
-                <p class="sched-next-time">
-                    <span aria-hidden="true">◷</span>
-                    <?= e(date('D, j M Y', strtotime(substr((string) $nextClass['lesson_date'], 0, 10) . 'T12:00:00'))) ?>
-                    <span class="sched-next-time-divider">·</span>
-                    <?= e(date('g:i A', strtotime(substr((string) $nextClass['start_time'], 0, 5)))) ?>–<?= e(date('g:i A', strtotime(substr((string) $nextClass['end_time'], 0, 5)))) ?>
-                </p>
-                <div class="sched-next-meta">
-                    <?php if ($role !== 'STUDENT'): ?>
-                        <span><strong>Students</strong> <?= $nextClassStudents !== [] ? e(implode(', ', $nextClassStudents)) : 'No students enrolled' ?></span>
-                    <?php endif; ?>
-                    <?php if ($role !== 'TEACHER'): ?>
-                        <span><strong>Teacher</strong> <?= !empty($nextClass['teacher_name']) ? e($nextClass['teacher_name']) : 'Not assigned' ?></span>
-                    <?php endif; ?>
-
-                </div>
-            <?php else: ?>
-                <p class="sched-next-empty">There are no scheduled classes in the next 60 days.</p>
-            <?php endif; ?>
-        </div>
-        <?php if ($nextClass !== null): ?>
-            <a class="sched-next-open" href="<?= e(url_path('schedule.php?' . sched_qs(['lesson_id' => (int) $nextClass['lesson_id'], 'month' => substr((string) $nextClass['lesson_date'], 0, 7), 'week' => date('Y-m-d', strtotime(substr((string) $nextClass['lesson_date'], 0, 10) . ' -' . ((int) date('N', strtotime(substr((string) $nextClass['lesson_date'], 0, 10))) - 1) . ' days'))]))) ?>#schedGrid">View class <span aria-hidden="true">→</span></a>
-        <?php endif; ?>
-    </section>
-
+    <div class="sched-overview">
     <!-- Month calendar; class filtering is kept with the class table below. -->
     <div class="sched-controls-deck">
         <div class="sched-panel sched-cal-panel">
@@ -888,6 +848,67 @@ include __DIR__ . '/includes/header.php';
         </div>
 
     </div><!-- /.sched-controls-deck -->
+
+    <!-- Next/current class: role-scoped independently from the calendar filters. -->
+    <section class="sched-next-card<?= $nextClassState === 'in-progress' ? ' is-live' : '' ?>" aria-labelledby="schedNextTitle">
+        <div class="sched-next-icon" aria-hidden="true"><?= $nextClassState === 'in-progress' ? '▶' : '♫' ?></div>
+        <div class="sched-next-content">
+            <div class="sched-next-heading">
+                <p class="sched-next-eyebrow"><?= $nextClassState === 'in-progress' ? 'Happening now' : 'Coming up next' ?></p>
+                <h2 id="schedNextTitle"><?= $nextClass !== null ? e(trim((string) ($nextClass['course_name'] ?? '')) !== '' ? (string) $nextClass['course_name'] : (string) ($nextClass['title'] ?? 'Lesson')) : 'No upcoming class' ?></h2>
+            </div>
+            <?php if ($nextClass !== null): ?>
+                <?php
+                $nextDateTime = substr((string) $nextClass['lesson_date'], 0, 10) . ' ' . substr((string) ($nextClassState === 'in-progress' ? $nextClass['end_time'] : $nextClass['start_time']), 0, 8);
+                $nextTimestamp = strtotime($nextDateTime);
+                ?>
+                <div class="sched-next-countdown<?= $nextClassState === 'in-progress' ? ' is-live' : '' ?>" id="schedNextCountdown" data-target-timestamp="<?= (int) $nextTimestamp ?>" data-countdown-mode="<?= $nextClassState === 'in-progress' ? 'ends' : 'starts' ?>">
+                    <span class="sched-countdown-label"><?= $nextClassState === 'in-progress' ? 'Time remaining' : 'Starts in' ?></span>
+                    <strong class="sched-countdown-value" aria-live="off">Calculating…</strong>
+                </div>
+                <p class="sched-next-time">
+                    <span aria-hidden="true">◷</span>
+                    <?= e(date('D, j M Y', strtotime(substr((string) $nextClass['lesson_date'], 0, 10) . 'T12:00:00'))) ?>
+                    <span class="sched-next-time-divider">·</span>
+                    <?= e(date('g:i A', strtotime(substr((string) $nextClass['start_time'], 0, 5)))) ?>–<?= e(date('g:i A', strtotime(substr((string) $nextClass['end_time'], 0, 5)))) ?>
+                </p>
+                <div class="sched-next-meta">
+                    <?php if ($role !== 'STUDENT'): ?>
+                        <span><strong>Students</strong> <?= $nextClassStudents !== [] ? e(implode(', ', $nextClassStudents)) : 'No students enrolled' ?></span>
+                    <?php endif; ?>
+                    <?php if ($role !== 'TEACHER'): ?>
+                        <span><strong>Teacher</strong> <?= !empty($nextClass['teacher_name']) ? e($nextClass['teacher_name']) : 'Not assigned' ?></span>
+                    <?php endif; ?>
+
+                </div>
+            <?php else: ?>
+                <p class="sched-next-empty">There are no scheduled classes in the next 60 days.</p>
+            <?php endif; ?>
+        </div>
+        <?php if ($nextClass !== null): ?>
+            <a class="sched-next-open" href="<?= e(url_path('schedule.php?' . sched_qs(['lesson_id' => (int) $nextClass['lesson_id'], 'month' => substr((string) $nextClass['lesson_date'], 0, 7), 'week' => date('Y-m-d', strtotime(substr((string) $nextClass['lesson_date'], 0, 10) . ' -' . ((int) date('N', strtotime(substr((string) $nextClass['lesson_date'], 0, 10))) - 1) . ' days'))]))) ?>#schedGrid">View class <span aria-hidden="true">→</span></a>
+        <?php endif; ?>
+    </section>
+
+        <section class="sched-panel sched-clock-card" aria-labelledby="schedClockTitle">
+            <h2 id="schedClockTitle">Local time</h2>
+            <div class="sched-clock-face" aria-hidden="true">
+                <svg viewBox="0 0 120 120" role="presentation">
+                    <circle class="sched-clock-ring" cx="60" cy="60" r="55"/>
+                    <?php for ($tick=0;$tick<60;$tick++): ?>
+                        <line class="sched-clock-tick<?= $tick%5===0 ? ' is-hour' : '' ?>" x1="60" y1="<?= $tick%5===0 ? 10 : 12 ?>" x2="60" y2="<?= $tick%5===0 ? 17 : 15 ?>" transform="rotate(<?= $tick*6 ?> 60 60)"/>
+                    <?php endfor; ?>
+                    <line id="schedClockHour" class="sched-clock-hand hour" x1="60" y1="64" x2="60" y2="33"/>
+                    <line id="schedClockMinute" class="sched-clock-hand minute" x1="60" y1="67" x2="60" y2="21"/>
+                    <line id="schedClockSecond" class="sched-clock-hand second" x1="60" y1="70" x2="60" y2="16"/>
+                    <circle class="sched-clock-center" cx="60" cy="60" r="3"/>
+                </svg>
+            </div>
+            <div class="sched-clock-reading"><time id="schedClockTime"><?= e(date('g:i:s')) ?></time><span id="schedClockPeriod"><?= e(date('A')) ?></span></div>
+            <p id="schedClockDate"><?= e(date('l, j F Y')) ?></p>
+            <span class="sched-clock-zone" id="schedClockZone"><?= e(date_default_timezone_get()) ?></span>
+        </section>
+    </div>
 
     <!-- Classes this month -->
     <div class="sched-panel sched-series-panel">
@@ -3674,3 +3695,27 @@ include __DIR__ . '/includes/header.php';
 })();
 </script>
 <?php include __DIR__ . '/includes/footer.php'; ?>
+
+<script>
+(function () {
+    var clock = document.getElementById('schedClockTime');
+    if (!clock) return;
+    var zone = <?= json_encode(date_default_timezone_get(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var formatter = new Intl.DateTimeFormat('en-GB', {timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+    var dateFormatter = new Intl.DateTimeFormat('en-GB', {timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+    function updateClock() {
+        var now = new Date(), parts = {};
+        formatter.formatToParts(now).forEach(function (part) { parts[part.type] = part.value; });
+        var h = Number(parts.hour), m = Number(parts.minute), sec = Number(parts.second);
+        clock.textContent = (h % 12 || 12) + ':' + parts.minute + ':' + parts.second;
+        clock.dateTime = now.toISOString();
+        document.getElementById('schedClockPeriod').textContent = h < 12 ? 'AM' : 'PM';
+        document.getElementById('schedClockDate').textContent = dateFormatter.format(now);
+        document.getElementById('schedClockHour').setAttribute('transform', 'rotate(' + (h % 12 * 30 + m / 2 + sec / 120) + ' 60 60)');
+        document.getElementById('schedClockMinute').setAttribute('transform', 'rotate(' + (m * 6 + sec / 10) + ' 60 60)');
+        document.getElementById('schedClockSecond').setAttribute('transform', 'rotate(' + sec * 6 + ' 60 60)');
+    }
+    updateClock();
+    window.setInterval(updateClock, 1000);
+})();
+</script>

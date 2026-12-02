@@ -3117,3 +3117,39 @@ html[data-theme="dark"] .sched-cal-head select { color-scheme:dark; }
     .sched-next-open { grid-column:2; justify-self:start; }
     .sched-cal-panel { max-width:none; }
 }
+
+/* Three independent overview cards. Full-width class list and timetable below. */
+.sched-wrap { display:flex; flex-direction:column; gap:12px; }
+.sched-overview { width:100%; min-width:0; display:grid; grid-template-columns:minmax(280px,1fr) minmax(260px,1.15fr) minmax(180px,.65fr); gap:12px; align-items:stretch; }
+.sched-overview > * { min-width:0; width:100%; box-sizing:border-box; }
+.sched-overview .sched-controls-deck { display:flex; align-self:stretch; }
+.sched-overview .sched-cal-panel { width:100%; max-width:none; justify-content:center; }
+.sched-overview .sched-next-card { display:grid; grid-template-columns:34px minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; align-self:stretch; height:auto; gap:10px; padding:14px; }
+.sched-overview .sched-next-icon { grid-row:1; grid-column:1; }
+.sched-overview .sched-next-content { display:flex; flex-direction:column; align-items:flex-start; gap:7px; grid-row:1 / span 2; grid-column:2; }
+.sched-overview .sched-next-heading { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.sched-overview .sched-next-heading h2 { font-size:17px; }
+.sched-overview .sched-next-countdown { order:3; margin:3px 0 0; justify-self:auto; padding:7px 9px; }
+.sched-overview .sched-countdown-value { font-size:15px; }
+.sched-overview .sched-next-time,.sched-overview .sched-next-meta,.sched-overview .sched-next-empty { margin:0; }
+.sched-overview .sched-next-meta { display:flex; flex-direction:column; gap:5px; }
+.sched-overview .sched-next-open { grid-column:2; grid-row:3; justify-self:start; align-self:end; }
+.sched-clock-card { display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:5px; padding:12px; }
+.sched-clock-card h2 { align-self:flex-start; margin:0; font-size:12px; font-weight:650; color:var(--text-muted,#666); }
+.sched-clock-face { width:clamp(90px,10vw,120px); aspect-ratio:1; }
+.sched-clock-face svg { display:block; width:100%; height:100%; }
+.sched-clock-ring { fill:none; stroke:var(--border-color,#ddd); stroke-width:1.5; }
+.sched-clock-tick { stroke:var(--text-muted,#888); stroke-width:.8; opacity:.5; }
+.sched-clock-tick.is-hour { stroke:var(--text-color,#222); stroke-width:1.8; opacity:1; }
+.sched-clock-hand { stroke:var(--text-color,#222); stroke-linecap:round; stroke-width:3; }
+.sched-clock-hand.minute { stroke-width:2; }
+.sched-clock-hand.second { stroke:var(--primary-color,#7c3aed); stroke-width:1.2; }
+.sched-clock-center { fill:var(--primary-color,#7c3aed); }
+.sched-clock-reading { display:flex; align-items:baseline; justify-content:center; gap:5px; color:var(--text-color,#111); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sched-clock-reading time { font-size:clamp(20px,2.2vw,28px); font-weight:700; letter-spacing:-.04em; }
+.sched-clock-reading span { font-size:11px; font-weight:650; }
+.sched-clock-card p { margin:0; color:var(--text-color,#111); font-size:12px; }
+.sched-clock-zone { font-size:10px; color:var(--text-muted,#666); }
+.sched-wrap > .sched-series-panel,.sched-wrap > .sched-main-stage,.sched-wrap > .sched-workspace-grid { width:100%; min-width:0; box-sizing:border-box; }
+@media(max-width:1050px) { .sched-overview { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .sched-overview .sched-clock-card { grid-column:1 / -1; display:grid; grid-template-columns:auto auto 1fr; text-align:left; column-gap:12px; align-items:center; justify-content:start; } .sched-clock-card h2 { grid-column:2; } .sched-clock-face { grid-column:1; grid-row:1 / span 3; width:68px; } .sched-clock-reading { grid-column:2; justify-content:start; } .sched-clock-card p,.sched-clock-zone { grid-column:3; } }
+@media(max-width:640px) { .sched-overview { grid-template-columns:minmax(0,1fr); } .sched-overview .sched-clock-card { grid-column:auto; } .sched-overview .sched-next-card { min-height:0; } }
