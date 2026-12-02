@@ -666,3 +666,23 @@ html[data-theme="dark"] .txn-wrap .modern-table tbody td[colspan] {
     .txn-month-controls .txn-month-row { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }
 @media(max-width:380px) { .txn-month-controls .txn-month-row { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+/* One compact status row for student payment and teacher commission. */
+.txn-status-row { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; vertical-align:middle; }
+.txn-status-label { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:4px 8px; border:1px solid transparent; border-radius:6px; font:600 11px/1.2 inherit; font-family:inherit; font-size:11px; font-weight:650; text-decoration:none; box-sizing:border-box; }
+.txn-status-row.is-unpaid .txn-status-label { background:#fee2e2; color:#991b1b; border-color:#fca5a5; }
+.txn-status-row.is-pending .txn-status-label { background:#fef3c7; color:#92400e; border-color:#fcd34d; }
+.txn-status-row.is-paid .txn-status-label { background:#dcfce7; color:#166534; border-color:#86efac; }
+.txn-status-row .txn-status-label.is-neutral,.txn-status-label.is-neutral { color:var(--text-muted,#666); background:var(--surface-color,#fff); border-color:var(--border-color,#ddd); }
+.txn-status-label.is-clickable { cursor:pointer; }
+.txn-status-label.is-clickable:hover { filter:brightness(.94); }
+.txn-status-action { display:inline-flex; align-items:center; justify-content:center; width:27px; height:28px; padding:0; border-radius:6px; border:1px solid var(--border-color,#ddd); background:var(--surface-color,#fff); font-size:17px; font-weight:650; line-height:1; cursor:pointer; }
+.txn-status-action.is-approve { color:#15803d; }
+.txn-status-action.is-cancel { color:#dc2626; }
+.txn-status-action.is-approve:hover { background:#dcfce7; border-color:#86efac; }
+.txn-status-action.is-cancel:hover { background:#fee2e2; border-color:#fca5a5; }
+html[data-theme="dark"] .txn-status-row.is-unpaid .txn-status-label { background:#4b2028; color:#fecaca; border-color:#82404a; }
+html[data-theme="dark"] .txn-status-row.is-pending .txn-status-label { background:#493719; color:#fde68a; border-color:#806227; }
+html[data-theme="dark"] .txn-status-row.is-paid .txn-status-label { background:#183b2a; color:#bbf7d0; border-color:#397653; }
+html[data-theme="dark"] .txn-status-action.is-approve { color:#86efac; }
+html[data-theme="dark"] .txn-status-action.is-cancel { color:#fca5a5; }

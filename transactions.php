@@ -554,6 +554,42 @@ if ($txAvailable && is_database_connected()) {
     }
 }
 
+// Shared status control for both monthly payments and commission proofs.
+function txn_proof_control(string $kind, int $id, string $state, ?string $proof, bool $canUpload, bool $canReview): void
+{
+    $state = in_array($state,['UNPAID','PENDING','PAID'],true) ? $state : 'UNPAID';
+    $label = $state==='PAID' ? 'Completed' : ($state==='PENDING' ? 'Pending' : 'Unpaid');
+    $class = $state==='PAID' ? 'is-paid' : ($state==='PENDING' ? 'is-pending' : 'is-unpaid');
+    $target = $kind==='MONTHLY_FEE' ? 'data-feeid' : 'data-lesson';
+    $attrs = ' data-kind="'.e($kind).'" '.$target.'="'.$id.'"';
+    ?>
+    <div class="txn-status-row <?= e($class) ?>">
+        <?php if (!$id): ?>
+            <span class="txn-status-label is-neutral">Not billed</span>
+        <?php elseif ($state==='UNPAID' && $canUpload): ?>
+            <button type="button" class="txn-status-label is-clickable" data-status-upload title="Upload proof" aria-label="Unpaid — upload proof">Unpaid <span aria-hidden="true">↑</span></button>
+            <?php if ($kind==='MONTHLY_FEE'): ?>
+                <input type="file" hidden data-mproof-upload data-feeid="<?= $id ?>" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+            <?php else: ?>
+                <input type="file" hidden data-txn-upload="COMMISSION" data-lesson="<?= $id ?>" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+            <?php endif; ?>
+        <?php elseif ($proof && $state!=='UNPAID'): ?>
+            <a class="txn-status-label is-clickable" href="<?= e(url_path($proof)) ?>" target="_blank" rel="noopener" title="Open proof"><?= e($label) ?> <span aria-hidden="true">↗</span></a>
+        <?php else: ?>
+            <span class="txn-status-label"><?= e($label) ?></span>
+        <?php endif; ?>
+        <?php if ($id && $state==='PENDING' && $proof && $canReview): ?>
+            <button type="button" class="txn-status-action is-approve" data-proof-review="APPROVE"<?= $attrs ?> title="Approve proof" aria-label="Approve proof">✓</button>
+        <?php endif; ?>
+        <?php if ($id && $state==='PENDING' && ($canReview || $canUpload)): ?>
+            <button type="button" class="txn-status-action is-cancel" data-proof-review="<?= $canReview ? 'REJECT' : 'WITHDRAW' ?>"<?= $attrs ?> title="Cancel pending proof" aria-label="Cancel pending proof">×</button>
+        <?php elseif ($id && $state==='PAID' && $canReview): ?>
+            <button type="button" class="txn-status-action is-cancel" data-proof-review="REVOKE"<?= $attrs ?> title="Cancel completed payment" aria-label="Cancel completed payment">×</button>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+
 function txn_qs(array $overrides): string
 {
     global $months;
@@ -785,31 +821,11 @@ include __DIR__ . '/includes/header.php';
                                 <span class="txn-commission-note <?= ($c['commission_type_label'] ?? 'Percentage') === 'Fixed' ? 'is-fixed' : 'is-percentage' ?>"><?= e($c['commission_type_label'] ?? 'Percentage') ?></span>
                             </td>
                             <td>
-                                <div class="txn-proof-cell">
                                 <?php
-                                $commissionProofStatus = 'UNPAID';
-                                if (!empty($c['proof_lesson_id']) && isset($c['lessons'][$c['proof_lesson_id']])) {
-                                    $commissionProofStatus = strtoupper((string) ($c['lessons'][$c['proof_lesson_id']]['cstatus'] ?? 'UNPAID'));
-                                }
+                                $commissionId=(int)($c['proof_lesson_id'] ?? 0);
+                                $commissionProofStatus=strtoupper((string)($c['lessons'][$commissionId]['cstatus'] ?? 'UNPAID'));
+                                txn_proof_control('COMMISSION',$commissionId,$commissionProofStatus,$c['cproof'] ?? null,$role==='ADMIN',$role==='TEACHER');
                                 ?>
-                                <?php if (!empty($c['cproof'])): ?>
-                                    <div class="txn-file-pill">
-                                        <a href="<?= e(url_path($c['cproof'])) ?>" target="_blank" rel="noopener" title="Open commission proof">Commission proof</a>
-                                    </div>
-                                <?php endif; ?>
-                                <?php if ($role === 'ADMIN' && !empty($c['proof_lesson_id']) && (empty($c['cproof']) || $commissionProofStatus === 'UNPAID')): ?>
-                                    <label class="txn-upload-button"><?= !empty($c['cproof']) ? 'Replace proof' : 'Upload proof' ?><input type="file" hidden data-txn-upload="COMMISSION" data-lesson="<?= (int) $c['proof_lesson_id'] ?>" accept=".jpg,.jpeg,.png,.webp,.pdf, image/jpeg,image/png,image/webp,application/pdf"></label>
-                                <?php endif; ?>
-                                <?php if (!empty($c['proof_lesson_id'])): ?>
-                                    <span class="txn-badge <?= $commissionProofStatus === 'PAID' ? 'is-paid' : ($commissionProofStatus === 'PENDING' ? 'is-pending' : 'is-cancelled') ?>"><?= e($commissionProofStatus === 'PENDING' ? 'PENDING APPROVAL' : $commissionProofStatus) ?></span>
-                                    <?php if ($role === 'TEACHER' && $commissionProofStatus === 'PENDING' && !empty($c['cproof'])): ?>
-                                        <div class="txn-proof-review">
-                                            <button type="button" class="action-btn view-btn" data-proof-review="APPROVE" data-kind="COMMISSION" data-lesson="<?= (int) $c['proof_lesson_id'] ?>">Approve</button>
-                                            <button type="button" class="action-btn delete-btn" data-proof-review="REJECT" data-kind="COMMISSION" data-lesson="<?= (int) $c['proof_lesson_id'] ?>">Reject</button>
-                                        </div>
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                                </div>
                             </td>
                             <td><?= e($c['sname']) ?> <span style="color:#666;font-size:12px;">#<?= (int) $c['sid'] ?></span></td>
                             <?php endif; ?>
@@ -824,26 +840,11 @@ include __DIR__ . '/includes/header.php';
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <div class="txn-payment-cell">
-                                    <?php $paymentState = strtoupper((string) ($c['mstatus'] ?? 'UNPAID')); ?>
-                                    <?php if (!empty($c['mproof'])): ?>
-                                        <div class="txn-file-pill">
-                                            <a href="<?= e(url_path($c['mproof'])) ?>" target="_blank" rel="noopener" title="Open payment proof">Payment proof</a>
-                                        </div>
-                                    <?php endif; ?>
-                                    <?php if ($c['fee_id'] !== null && in_array($role, ['ADMIN', 'STUDENT'], true) && ($role !== 'STUDENT' || $paymentState !== 'PAID')): ?>
-                                        <?php if (empty($c['mproof']) || $paymentState === 'UNPAID'): ?>
-                                            <label class="txn-upload-button"><?= !empty($c['mproof']) ? 'Replace proof' : 'Upload proof' ?><input type="file" hidden data-mproof-upload data-feeid="<?= (int) $c['fee_id'] ?>" accept=".jpg,.jpeg,.png,.webp,.pdf, image/jpeg,image/png,image/webp,application/pdf"></label>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
-                                    <?php if ($c['fee_id'] === null): ?><span class="txn-badge">Not billed</span><?php else: ?><span class="txn-badge <?= $paymentState === 'PAID' ? 'is-paid' : ($paymentState === 'PENDING' ? 'is-pending' : 'is-cancelled') ?>"><?= e($paymentState === 'PENDING' ? 'PENDING APPROVAL' : $paymentState) ?></span><?php endif; ?>
-                                    <?php if ($role === 'ADMIN' && $c['fee_id'] !== null && $paymentState === 'PENDING' && !empty($c['mproof'])): ?>
-                                        <div class="txn-proof-review">
-                                            <button type="button" class="action-btn view-btn" data-proof-review="APPROVE" data-kind="MONTHLY_FEE" data-feeid="<?= (int) $c['fee_id'] ?>">Approve</button>
-                                            <button type="button" class="action-btn delete-btn" data-proof-review="REJECT" data-kind="MONTHLY_FEE" data-feeid="<?= (int) $c['fee_id'] ?>">Reject</button>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
+                                <?php if ($role==='TEACHER'): ?>
+                                    <span class="txn-status-label is-neutral">—</span>
+                                <?php else:
+                                    txn_proof_control('MONTHLY_FEE',(int)($c['fee_id'] ?? 0),strtoupper((string)($c['mstatus'] ?? 'UNPAID')),$c['mproof'] ?? null,in_array($role,['ADMIN','STUDENT'],true),$role==='ADMIN');
+                                endif; ?>
                             </td>
 
                             <?php if ($role === 'ADMIN'): ?>
@@ -1057,38 +1058,34 @@ include __DIR__ . '/includes/header.php';
         });
     });
 
+    document.querySelectorAll('[data-status-upload]').forEach(function (button) {
+        button.addEventListener('click',function () {
+            var input=button.parentElement.querySelector('input[type=file]');
+            if (input && !input.disabled) { input.value=''; input.click(); }
+        });
+    });
     document.querySelectorAll('[data-proof-review]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var action = b.getAttribute('data-proof-review');
-            var kind = b.getAttribute('data-kind');
-            var message = action === 'APPROVE'
-                ? 'Approve this proof and mark the transaction as paid?'
-                : 'Reject this proof? The transaction will return to unpaid and the proof must be uploaded again.';
+        b.addEventListener('click',function () {
+            var action=b.getAttribute('data-proof-review'), kind=b.getAttribute('data-kind');
+            var approve=action==='APPROVE';
+            var title=approve?'Approve proof?':action==='REVOKE'?'Cancel completed transaction?':'Cancel pending proof?';
             PSMModal.confirm({
-                title: action === 'APPROVE' ? 'Approve proof?' : 'Reject proof?',
-                message: message,
-                danger: action === 'REJECT',
-                confirmText: action === 'APPROVE' ? 'Approve proof' : 'Reject proof'
+                title:title,
+                message:approve?'Confirm this proof and mark the transaction completed.':'Return this transaction to Unpaid and clear the attached proof? The class and fee records will remain unchanged.',
+                danger:!approve,confirmText:approve?'Approve':'Cancel proof'
             }).then(function (yes) {
                 if (!yes) return;
-                var fd = new FormData();
-                fd.append('action', action);
-                fd.append('kind', kind);
-                if (kind === 'MONTHLY_FEE') fd.append('fee_id', b.getAttribute('data-feeid'));
-                if (kind === 'COMMISSION') fd.append('lesson_id', b.getAttribute('data-lesson'));
-                b.disabled = true;
-                postForm('<?= e(url_path('api/proof_review.php')) ?>', fd).then(function (d) {
+                var fd=new FormData();
+                fd.append('action',action); fd.append('kind',kind);
+                if (kind==='MONTHLY_FEE') fd.append('fee_id',b.getAttribute('data-feeid'));
+                else fd.append('lesson_id',b.getAttribute('data-lesson'));
+                b.disabled=true;
+                postForm('<?= e(url_path('api/proof_review.php')) ?>',fd).then(function(d){
                     if (d && d.success) {
-                        PSMModal.toast(action === 'APPROVE' ? 'Proof approved.' : 'Proof rejected.', 'success');
-                        setTimeout(function () { window.location.reload(); }, 400);
-                    } else {
-                        PSMModal.toast((d && d.error) || 'Unable to review proof.', 'error');
-                        b.disabled = false;
-                    }
-                }).catch(function (err) {
-                    PSMModal.toast('Network error: ' + err.message, 'error');
-                    b.disabled = false;
-                });
+                        PSMModal.toast(approve?'Proof approved.':'Transaction returned to Unpaid.','success');
+                        setTimeout(function(){window.location.reload();},350);
+                    } else { PSMModal.toast((d&&d.error)||'Unable to update proof.','error'); b.disabled=false; }
+                }).catch(function(err){PSMModal.toast('Network error: '+err.message,'error'); b.disabled=false;});
             });
         });
     });

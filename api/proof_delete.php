@@ -68,7 +68,7 @@ try {
             proof_del_error('No proof to delete.');
         }
         $path = $lesson['commission_proof_path'];
-        $stmt = $db->prepare('UPDATE lessons SET commission_proof_path = NULL WHERE lesson_id = :lid');
+        $stmt = $db->prepare('UPDATE lessons SET commission_proof_path = NULL, commission_status = 'UNPAID' WHERE lesson_id = :lid');
         $stmt->execute(['lid' => $lessonId]);
     }
 

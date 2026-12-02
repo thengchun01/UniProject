@@ -28,80 +28,55 @@ $action = strtoupper(trim((string) ($_POST['action'] ?? '')));
 $kind = strtoupper(trim((string) ($_POST['kind'] ?? '')));
 $feeId = (int) ($_POST['fee_id'] ?? 0);
 $lessonId = (int) ($_POST['lesson_id'] ?? 0);
-if (!in_array($action, ['APPROVE', 'REJECT'], true)) {
-    proof_review_error('Choose approve or reject.');
-}
+if (!in_array($action,['APPROVE','REJECT','WITHDRAW','REVOKE'],true)) proof_review_error('Invalid proof action.');
 
-$db = db();
+$db=db();
 try {
-    if ($kind === 'MONTHLY_FEE') {
-        if ($role !== 'ADMIN') {
-            proof_review_error('Only an admin may review student payment proofs.', 403);
-        }
-        if ($feeId <= 0) {
-            proof_review_error('Invalid monthly transaction.');
-        }
-        $stmt = $db->prepare('SELECT fee_id, proof_path, status FROM monthly_fees WHERE fee_id = :id LIMIT 1');
-        $stmt->execute(['id' => $feeId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            proof_review_error('Monthly transaction not found.');
-        }
-        if (empty($row['proof_path']) || strtoupper((string) $row['status']) !== 'PENDING') {
-            proof_review_error('This transaction has no proof awaiting approval.');
-        }
-
-        $path = (string) $row['proof_path'];
-        if ($action === 'APPROVE') {
-            $stmt = $db->prepare("UPDATE monthly_fees SET status = 'PAID' WHERE fee_id = :id AND status = 'PENDING'");
-            $stmt->execute(['id' => $feeId]);
-        } else {
-            $stmt = $db->prepare("UPDATE monthly_fees SET status = 'UNPAID', proof_path = NULL WHERE fee_id = :id AND status = 'PENDING'");
-            $stmt->execute(['id' => $feeId]);
-        }
-        $lessonsManager->logProof('FEE', null, null, $path, $action, (int) $user['user_id']);
-    } elseif ($kind === 'COMMISSION') {
-        if ($role !== 'TEACHER') {
-            proof_review_error('Only a teacher may review commission proofs.', 403);
-        }
-        if ($lessonId <= 0) {
-            proof_review_error('Invalid lesson.');
-        }
-        $stmt = $db->prepare('SELECT lesson_id, teacher_id, commission_proof_path, commission_status FROM lessons WHERE lesson_id = :id LIMIT 1');
-        $stmt->execute(['id' => $lessonId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            proof_review_error('Lesson not found.');
-        }
-        if ((int) ($row['teacher_id'] ?? 0) !== (int) $user['user_id']) {
-            proof_review_error('You can review commission proof only for your own lessons.', 403);
-        }
-        if (empty($row['commission_proof_path']) || strtoupper((string) $row['commission_status']) !== 'PENDING') {
-            proof_review_error('This commission has no proof awaiting approval.');
-        }
-
-        $path = (string) $row['commission_proof_path'];
-        if ($action === 'APPROVE') {
-            $stmt = $db->prepare("UPDATE lessons SET commission_status = 'PAID' WHERE lesson_id = :id AND commission_status = 'PENDING'");
-            $stmt->execute(['id' => $lessonId]);
-        } else {
-            $stmt = $db->prepare("UPDATE lessons SET commission_status = 'UNPAID', commission_proof_path = NULL WHERE lesson_id = :id AND commission_status = 'PENDING'");
-            $stmt->execute(['id' => $lessonId]);
-        }
-        $lessonsManager->logProof('COMMISSION', $lessonId, null, $path, $action, (int) $user['user_id']);
-    } else {
-        proof_review_error('Invalid proof type.');
+    $db->beginTransaction();
+    if ($kind==='MONTHLY_FEE' && $feeId>0) {
+        $q=$db->prepare('SELECT student_id,proof_path,status FROM monthly_fees WHERE fee_id=? FOR UPDATE');
+        $q->execute([$feeId]);
+        $row=$q->fetch(PDO::FETCH_ASSOC);
+        if (!$row) throw new RuntimeException('Monthly transaction not found.');
+        $reviewer=$role==='ADMIN';
+        $uploader=$role==='ADMIN' || ($role==='STUDENT' && (int)$row['student_id']===(int)$user['user_id']);
+        $state=$row['status']; $path=$row['proof_path'];
+        $sql=$action==='APPROVE' ? "UPDATE monthly_fees SET status='PAID' WHERE fee_id=?" : "UPDATE monthly_fees SET status='UNPAID',proof_path=NULL WHERE fee_id=?";
+        $id=$feeId;
+    } elseif ($kind==='COMMISSION' && $lessonId>0) {
+        $q=$db->prepare('SELECT teacher_id,commission_proof_path AS proof_path,commission_status AS status FROM lessons WHERE lesson_id=? FOR UPDATE');
+        $q->execute([$lessonId]);
+        $row=$q->fetch(PDO::FETCH_ASSOC);
+        if (!$row) throw new RuntimeException('Lesson not found.');
+        $reviewer=$role==='TEACHER' && (int)$row['teacher_id']===(int)$user['user_id'];
+        $uploader=$role==='ADMIN';
+        $state=$row['status']; $path=$row['proof_path'];
+        $sql=$action==='APPROVE' ? "UPDATE lessons SET commission_status='PAID' WHERE lesson_id=?" : "UPDATE lessons SET commission_status='UNPAID',commission_proof_path=NULL WHERE lesson_id=?";
+        $id=$lessonId;
+    } else throw new RuntimeException('Invalid proof target.');
+    if ($action==='WITHDRAW' ? !$uploader : !$reviewer) {
+        $db->rollBack();
+        proof_review_error('You do not have permission for this proof action.',403);
     }
-
-    if ($action === 'REJECT') {
-        $proofDir = realpath(__DIR__ . '/../uploads/proofs');
-        $full = realpath(__DIR__ . '/../' . $path);
-        if ($proofDir !== false && $full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
-            @unlink($full);
-        }
+    $expected=$action==='REVOKE' ? 'PAID' : 'PENDING';
+    if ($state!==$expected) throw new RuntimeException('The transaction status has changed. Refresh and try again.');
+    if ($action==='APPROVE' && empty($path)) throw new RuntimeException('No proof awaiting approval.');
+    $q=$db->prepare($sql); $q->execute([$id]);
+    if (!empty($path)) {
+        $logAction=in_array($action,['APPROVE','REJECT'],true) ? $action : 'DELETE';
+        $lessonsManager->logProof($kind==='MONTHLY_FEE'?'FEE':'COMMISSION',$kind==='COMMISSION'?$lessonId:null,null,$path,$logAction,(int)$user['user_id']);
     }
-
-    echo json_encode(['success' => true, 'data' => ['action' => $action, 'kind' => $kind]]);
+    $db->commit();
+    if ($action!=='APPROVE' && !empty($path)) {
+        $proofDir=realpath(__DIR__.'/../uploads/proofs');
+        $full=realpath(__DIR__.'/../'.$path);
+        if ($proofDir!==false && $full!==false && strpos($full,$proofDir.DIRECTORY_SEPARATOR)===0 && is_file($full)) @unlink($full);
+    }
+    echo json_encode(['success'=>true,'data'=>['action'=>$action,'kind'=>$kind]]);
+} catch (RuntimeException $e) {
+    if ($db->inTransaction()) $db->rollBack();
+    proof_review_error($e instanceof PDOException ? 'Unable to update proof.' : $e->getMessage());
 } catch (Throwable $e) {
-    proof_review_error('Unable to review proof.', 500);
+    if ($db->inTransaction()) $db->rollBack();
+    proof_review_error('Unable to update proof.',500);
 }
