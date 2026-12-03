@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__.'/includes/studio-lock.php';
 
 // Flatten all songs+pieces into a single list for easy search/sort
 $songList = [];
@@ -265,8 +266,16 @@ include __DIR__ . '/includes/header.php';
         bySong.forEach(song => {
             const playable = song.pieces.some(p => p.has_data);
             const unlocked=song.pieces[0].unlocked;
+            const progressionLocked=<?= (!$studio['ready'] || $studio['percent']<40)?'true':'false' ?>;
             const tr = document.createElement('div');
-            tr.className = 'songs-row';
+            tr.className = 'songs-row'+(progressionLocked?' studio-locked':(!unlocked&&playable?' studio-token-locked':''));
+            if(progressionLocked){
+                tr.dataset.studioLock='';
+                tr.dataset.lockTitle='Songs locked';
+                tr.dataset.lockMessage=<?= json_encode((StudioProgress::uid()?'':'Log in or create an account to save progress. ').studio_milestone_message(40,$studio['percent']),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+                tr.dataset.lockUrl=<?= json_encode(url_path(StudioProgress::uid()?'tutorial.php':'account.php?mode=login')) ?>;
+                tr.dataset.lockAction=<?= json_encode(StudioProgress::uid()?'Continue tutorials':'Log in') ?>;
+            }
             tr.innerHTML = `
                 <span class="col-song">${escHtml(song.name)}${song.pieces.length > 1 ? `<span class="songs-var-marker" title="${song.pieces.length} versions — select to choose">*</span>` : ''}</span>
                 <span class="col-diff">${song.diffs.map(d => {
@@ -274,14 +283,16 @@ include __DIR__ . '/includes/header.php';
                     return `<span class="diff-badge" style="color:${c};border-color:${c};">${escHtml(d)}</span>`;
                 }).join('')}</span>
                 <span class="col-action">
-                    ${playable
+                    ${progressionLocked
+                        ? `<button type="button" class="btn-play-row studio-lock-label" aria-label="Locked — view requirements"><?= psm_icon('lock') ?> Locked</button>`
+                        : playable
                         ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `<?= psm_icon('lock') ?> 20 tokens`}</button>`
                         : `<span class="btn-play-row disabled">No Data</span>`}
                 </span>
             `;
 
             // Row click opens the version picker (except dead rows).
-            if (playable) {
+            if (playable && !progressionLocked) {
                 tr.addEventListener('click', async () => { if(unlocked) openPicker(song.name,tr.querySelector('.btn-play-row')); else await unlockSong(song.pieces[0].song_id,song.name); });
                 tr.style.cursor = 'pointer';
             }
@@ -293,7 +304,7 @@ include __DIR__ . '/includes/header.php';
     async function unlockSong(id,name) {
         const progress=<?= (int)$studio['percent'] ?>;
         if(progress<40){PSMModal.alert({title:'Songs locked',message:'Complete 40% of tutorials first. Current progress: '+progress+'%.'});return;}
-        if(!await PSMModal.confirm({title:'Unlock '+name+'?',message:'Spend 20 Music Tokens to permanently unlock all versions.',confirmText:'Unlock'}))return;
+        if(!await PSMModal.confirm({title:'Unlock '+name+'?',message:'Spend 20 Music Tokens to permanently unlock all versions. Current balance: <?= (int)$studio['tokens'] ?> tokens.',confirmText:'Unlock'}))return;
         try {const r=await fetch(BASE_URL+'api/studio_unlock.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'song',key:String(id)})});const d=await r.json();if(!d.success)throw Error(d.message);location.reload();}catch(e){PSMModal.toast(e.message,'error');}
     }
     function escHtml(str) {

@@ -2178,3 +2178,34 @@ html[data-theme="dark"] body {
 .sched-week-icon .psm-icon { width:18px; height:18px; }
 .txn-status-action .psm-icon { width:15px; height:15px; }
 .btn .psm-icon,.btn-play-row .psm-icon,.locked-badge .psm-icon { vertical-align:-.13em; }
+
+/* Shared theme-aware modal surfaces, including nested controls and toasts. */
+.psm-modal-card,.psm-toast { background:var(--surface-color); color:var(--text-color); border-color:var(--border-color); }
+.psm-modal-card { max-height:calc(100dvh - 32px); overflow-y:auto; }
+.psm-modal-card .psm-modal-input-wrap,.psm-modal-card .psm-modal-choice { background:var(--surface-color); color:var(--text-color); }
+.psm-modal-card .psm-modal-prefix { background:var(--bg-color); color:var(--text-muted); }
+.psm-modal-card .psm-modal-close:hover,.psm-modal-card .psm-modal-cancel:hover,.psm-modal-card .psm-modal-choice:hover { background:var(--bg-color); color:var(--text-color); }
+.psm-modal-card .psm-modal-cancel { color:var(--text-color); }
+.psm-modal-card .psm-modal-text { white-space:pre-line; overflow-wrap:anywhere; }
+.psm-modal-card .psm-modal-confirm:not(.is-danger-btn) { background:#7c3aed; color:#fff; }
+.psm-modal-card .psm-modal-confirm.is-danger-btn { background:#b91c1c!important; }
+.psm-modal-card button:focus-visible,.psm-modal-card input:focus-visible,.psm-modal-choice:focus-within { outline:2px solid #a78bfa; outline-offset:2px; }
+html[data-theme="dark"] .psm-modal-overlay { background:rgba(0,0,0,.68); }
+html[data-theme="dark"] .psm-modal-card { box-shadow:0 20px 48px rgba(0,0,0,.45); }
+html[data-theme="dark"] .psm-modal-card .psm-modal-choice.is-selected { background:#35274d; border-color:#a78bfa; }
+html[data-theme="dark"] .psm-modal-card .psm-modal-choice.is-ok.is-selected { background:#203a30; border-color:#6ee7b7; }
+html[data-theme="dark"] .psm-modal-card .psm-modal-choice.is-warn.is-selected { background:#44351f; border-color:#fcd34d; }
+html[data-theme="dark"] .psm-modal-card .psm-modal-choice.is-bad.is-selected { background:#45282e; border-color:#fca5a5; }
+html[data-theme="dark"] .psm-choice-badge { background:#393342; color:#e4deec; }
+html[data-theme="dark"] .psm-choice-badge.is-ok { background:#203a30; color:#bbf7d0; }
+html[data-theme="dark"] .psm-choice-badge.is-warn { background:#44351f; color:#fde68a; }
+html[data-theme="dark"] .psm-choice-badge.is-bad { background:#45282e; color:#fecaca; }
+/* Progression gates: muted full surface, clear label, still an operable explanation. */
+.studio-locked { cursor:pointer!important; color:var(--text-muted)!important; background:color-mix(in srgb,var(--surface-color) 65%,var(--bg-color))!important; border-color:var(--border-color)!important; filter:saturate(.18); opacity:1!important; pointer-events:auto!important; box-shadow:none!important; }
+.studio-locked:hover { filter:saturate(.35); transform:none!important; box-shadow:none!important; border-color:var(--text-muted)!important; }
+.studio-locked:focus-visible,.studio-token-locked:focus-visible { outline:2px solid #a78bfa; outline-offset:2px; }
+.studio-locked :is(strong,h2,small,p) { color:var(--text-muted)!important; }
+.studio-lock-label { display:inline-flex; align-items:center; gap:5px; color:var(--text-muted); font-size:12px; font-weight:600; }
+.studio-locked .studio-lock-label { color:var(--text-color)!important; }
+.workspace-shortcuts .studio-locked .studio-lock-label { display:inline-flex; align-self:flex-start; font-size:11px; margin-top:4px; background:none; width:auto; height:auto; }
+.workspace-shortcuts .studio-locked > span:first-child .psm-icon { color:var(--text-muted); }

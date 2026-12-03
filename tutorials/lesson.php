@@ -1,5 +1,6 @@
 <?php 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__.'/../includes/studio-lock.php';
 
 $topicId = (int)($_GET['id'] ?? 0);
 $sectionId = (int)($_GET['section'] ?? 0);
@@ -82,7 +83,7 @@ include __DIR__ . '/../includes/header.php';
                     $secLocked=!StudioProgress::sectionAllowed(db(),StudioProgress::uid(),(int)$sec['section_id']);
                 ?>
                 <li>
-                    <a <?= $secLocked ? 'aria-disabled="true" style="opacity:.55;pointer-events:none;"' : 'href="?id='.$topicId.'&amp;section='.$sec['section_id'].'"' ?> class="<?= $isActive ? 'active' : '' ?>">
+                    <a href="?id=<?= $topicId ?>&amp;section=<?= (int)$sec['section_id'] ?>" class="<?= $isActive ? 'active' : '' ?><?= $secLocked?' studio-locked':'' ?>" <?= $secLocked?studio_lock_attrs('Part '.($index+1).' locked','Complete the preceding tutorial parts before opening this part.'):'' ?>>
                         <div class="section-status <?= $secCompleted ? 'completed' : '' ?>">
                             <?= $secCompleted ? '✓' : ($secLocked ? psm_icon('lock') : ($index + 1)) ?>
                         </div>

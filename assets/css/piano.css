@@ -1832,3 +1832,8 @@ html[data-theme="dark"] .piano-hero .section-title,
 html[data-theme="dark"] .game-end-card h3 {
     color: var(--studio-text);
 }
+
+.game-menu-card.studio-locked { background:var(--studio-panel-2)!important; color:var(--studio-muted)!important; border-color:var(--studio-border)!important; }
+.game-menu-card.studio-locked > span,.game-menu-card.studio-locked > small { color:var(--studio-muted); }
+.game-menu-card .studio-lock-label { margin-top:12px; }
+.game-menu-card.studio-token-locked .studio-lock-label { color:var(--studio-accent); }

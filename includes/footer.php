@@ -22,6 +22,7 @@
 <button id="scroll-top-btn" type="button" aria-label="Back to top" title="Back to top">↑</button>
 
 <script src="<?php echo e(url_path('assets/js/psm-modal.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/psm-modal.js')); ?>"></script>
+<script src="<?= e(url_path('assets/js/studio-lock.js').'?v='.filemtime(__DIR__.'/../assets/js/studio-lock.js')) ?>"></script>
 <script src="<?php echo e(url_path('assets/js/main.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/main.js')); ?>"></script>
 <script src="<?php echo e(url_path('assets/js/midi-manager.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/midi-manager.js')); ?>"></script>
 <script src="<?php echo e(url_path('assets/js/piano-core.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/piano-core.js')); ?>"></script>

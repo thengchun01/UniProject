@@ -1,5 +1,6 @@
 <?php include 'includes/header.php'; ?>
 <?php
+require_once __DIR__.'/includes/studio-lock.php';
 $currentUserObj = null;
 $userProgressMap = [];
 $studio=StudioProgress::snapshot();
@@ -71,20 +72,23 @@ if (isset($tutorialManager)) {
             <?php foreach ($tutorials as $index => $tut): ?>
                 <?php
                     $isDisabled = $index>0 && array_filter(array_slice($tutorials,0,$index),fn($t)=>$t['completed_count']<$t['section_count']);
-                    $disabledMsg = $isDisabled ? 'Complete previous lesson' : '';
+                    $disabledMsg = $isDisabled ? 'Complete previous lessons' : '';
+                    $teacherLocked=false;
                     
                     // Check if teacher has disabled this tutorial
                     if ($currentUserObj && isset($classroomManager)) {
                         if ($classroomManager->isTutorialDisabledForStudent($currentUserObj, $tut['tutorial_id'])) {
                             $isDisabled = true;
                             $disabledMsg = 'Disabled by Teacher';
+                            $teacherLocked=true;
                         }
                     }
                     
                     $allDone = ($tut['completed_count'] > 0 && $tut['completed_count'] >= $tut['section_count']);
                 ?>
-                <a class="tutorial-card <?= $isDisabled ? 'locked' : '' ?>" 
-                   href="<?= $isDisabled ? '#' : 'tutorials/lesson.php?id=' . $tut['tutorial_id'] ?>">
+                <a class="tutorial-card <?= $isDisabled ? 'locked studio-locked' : '' ?>"
+                   href="<?= $isDisabled ? e(url_path('tutorial.php')) : 'tutorials/lesson.php?id=' . $tut['tutorial_id'] ?>"
+                   <?= $isDisabled ? studio_lock_attrs('Lesson '.($index+1).' locked',$teacherLocked?'Your teacher has disabled this lesson. Ask your teacher about access.':'Complete all earlier lessons and their parts to unlock this lesson.', $teacherLocked) : '' ?>>
                     <span class="card-number">Lesson <?= $index + 1 ?></span>
                     <h2><?= e($tut['title']) ?></h2>
                     <p><?= e($tut['content']) ?></p>

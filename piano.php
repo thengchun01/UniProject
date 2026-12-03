@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__.'/includes/studio-lock.php';
 $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
 $studio=StudioProgress::snapshot();
 if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
@@ -26,7 +27,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
             <?php if($studio['percent']===100): ?>
             <label for="global-midi-upload" class="btn secondary">Import MIDI</label>
             <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
-            <?php else: ?><a class="btn secondary" href="<?= e(url_path('tutorial.php')) ?>" title="Complete all tutorials to import MIDI"><?= psm_icon('lock') ?> Import MIDI · 100%</a><?php endif; ?>
+            <?php else: ?><a class="btn secondary studio-locked" href="<?= e(url_path('tutorial.php')) ?>" <?= studio_lock_attrs('MIDI import locked',studio_milestone_message(100,$studio['percent'])) ?>><?= psm_icon('lock') ?> Import MIDI · 100%</a><?php endif; ?>
             <button class="btn secondary danger" id="btn-reset" type="button">Reset</button>
             <button class="btn primary" id="btn-midi" type="button">
                 <span class="status-dot"></span>

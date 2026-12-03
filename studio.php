@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__.'/includes/studio-lock.php';
 
 $user = current_user();
 $role = $user ? normalize_role($user['role'] ?? 'GUEST') : 'GUEST';
@@ -86,9 +87,9 @@ include __DIR__ . '/includes/header.php';
             <div class="workspace-panel-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Learning tools</h2></div></div>
             <div class="workspace-shortcuts studio-shortcuts">
                 <a href="<?= e(url_path('tutorial.php')) ?>"><span><?= psm_icon('book') ?></span><strong>Tutorials</strong><small>Build your piano foundations step by step</small></a>
-                <a href="<?= e(url_path('songs.php')) ?>"><span><?= psm_icon('music') ?></span><strong>Songs</strong><small>Explore songs and practise pieces</small></a>
+                <a href="<?= e(url_path('songs.php')) ?>" class="<?= $studio['percent']<40?'studio-locked':'' ?>" <?= $studio['percent']<40?studio_lock_attrs('Songs locked',studio_milestone_message(40,$studio['percent'])):'' ?>><span><?= psm_icon('music') ?></span><strong>Songs</strong><small><?= $studio['percent']<40?'Requires 40% tutorial completion':'Explore songs and practise pieces' ?></small><?php if($studio['percent']<40): ?><span class="studio-lock-label"><?= psm_icon('lock') ?> Locked</span><?php endif; ?></a>
                 <a href="<?= e(url_path('piano.php')) ?>"><span><?= psm_icon('piano') ?></span><strong>Virtual piano</strong><small>Play notes and analyse your sessions</small></a>
-                <a href="<?= e(url_path('game.php')) ?>"><span><?= psm_icon('game') ?></span><strong>Games</strong><small>Train note recognition and key knowledge</small></a>
+                <a href="<?= e(url_path('game.php')) ?>" class="<?= $studio['percent']<70?'studio-locked':'' ?>" <?= $studio['percent']<70?studio_lock_attrs('Games locked',studio_milestone_message(70,$studio['percent'])):'' ?>><span><?= psm_icon('game') ?></span><strong>Games</strong><small><?= $studio['percent']<70?'Requires 70% tutorial completion':'Train note recognition and key knowledge' ?></small><?php if($studio['percent']<70): ?><span class="studio-lock-label"><?= psm_icon('lock') ?> Locked</span><?php endif; ?></a>
             </div>
         </section>
 

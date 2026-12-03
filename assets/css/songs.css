@@ -512,3 +512,10 @@ html[data-theme="dark"] #midi-upload-form select {
 html[data-theme="dark"] .songs-picker-sub,
 html[data-theme="dark"] .songs-piece-meta,
 html[data-theme="dark"] .songs-upload-hint { color: var(--text-muted); }
+
+.songs-row.studio-locked { cursor:pointer; }
+.songs-row.studio-locked .col-song { color:var(--text-muted); }
+.songs-row.studio-locked .diff-badge { color:var(--text-muted)!important; border-color:var(--border-color)!important; }
+.songs-row.studio-locked .btn-play-row { background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-color)!important; transform:none; box-shadow:none; }
+.songs-row.studio-locked .btn-play-row:focus-visible { outline:2px solid #a78bfa; outline-offset:2px; }
+html[data-theme="dark"] .songs-picker,html[data-theme="dark"] .songs-picker-close { background:var(--surface-color); color:var(--text-color); }
