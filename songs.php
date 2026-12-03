@@ -27,6 +27,7 @@ if (is_database_connected()) {
 $user = current_user();
 $role = normalize_role($user['role'] ?? 'GUEST');
 $studio=StudioProgress::snapshot();
+$songGate=$studio['gates']['song'];$songBlocked=!$studio['ready']||!$songGate['allowed'];
 $canUpload = in_array($role, ['ADMIN', 'TEACHER'], true);
 $songOptions = [];
 if ($canUpload && is_database_connected()) {
@@ -58,11 +59,12 @@ include __DIR__ . '/includes/header.php';
 <section class="songs-page" id="songs-page">
 
     <!-- ── Hero ──────────────────────────────────────── -->
-    <header class="songs-hero">
+    <header class="songs-hero<?= $songBlocked?' studio-hero-gated':'' ?>">
+        <?php if($songBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($songGate,'Songs locked') ?></div><?php endif; ?>
         <div>
             <p class="eyebrow">Practice Library</p>
             <h1 class="section-title">Song Collection</h1>
-            <p><?= $studio['tokens'] ?> Music Tokens · <?= $studio['percent'] ?>% tutorials · Songs open at 40%</p>
+            <p><?= $studio['tokens'] ?> Music Tokens · <?= $songBlocked?'Unlock after '.e(StudioProgress::gateLabel($songGate)):'Song library available' ?></p>
             <?php if(!$studio['ready']): ?><p>Run database/studio_progression.sql first.</p><?php endif; ?>
         </div>
         <a href="<?= BASE_URL ?>piano.php" class="btn primary-btn">Open Piano Studio</a>
@@ -145,7 +147,9 @@ include __DIR__ . '/includes/header.php';
             </form>
         </section>
         <?php endif; ?>
-        <div class="songs-list" id="songs-list">
+        <div class="studio-gated-region<?= $songBlocked?' is-gated':'' ?>">
+        <?php if($songBlocked): ?><?= studio_gate_overlay($songGate,'Song library locked') ?><?php endif; ?>
+        <div class="songs-list" id="songs-list" <?= $songBlocked?'inert':'' ?>>
             <div class="songs-list-header">
                 <span class="col-song">Song</span>
                 <span class="col-diff">Difficulty</span>
@@ -157,6 +161,7 @@ include __DIR__ . '/includes/header.php';
             <div class="songs-no-results" id="songs-no-results" hidden>
                 <p>No songs match your search.</p>
             </div>
+        </div>
         </div>
 
     <?php endif; ?>
@@ -266,13 +271,13 @@ include __DIR__ . '/includes/header.php';
         bySong.forEach(song => {
             const playable = song.pieces.some(p => p.has_data);
             const unlocked=song.pieces[0].unlocked;
-            const progressionLocked=<?= (!$studio['ready'] || $studio['percent']<40)?'true':'false' ?>;
+            const progressionLocked=<?= $songBlocked?'true':'false' ?>;
             const tr = document.createElement('div');
             tr.className = 'songs-row'+(progressionLocked?' studio-locked':(!unlocked&&playable?' studio-token-locked':''));
             if(progressionLocked){
                 tr.dataset.studioLock='';
                 tr.dataset.lockTitle='Songs locked';
-                tr.dataset.lockMessage=<?= json_encode((StudioProgress::uid()?'':'Log in or create an account to save progress. ').studio_milestone_message(40,$studio['percent']),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+                tr.dataset.lockMessage=<?= json_encode((StudioProgress::uid()?'':'Log in or create an account to save progress. ').studio_gate_message($songGate),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
                 tr.dataset.lockUrl=<?= json_encode(url_path(StudioProgress::uid()?'tutorial.php':'account.php?mode=login')) ?>;
                 tr.dataset.lockAction=<?= json_encode(StudioProgress::uid()?'Continue tutorials':'Log in') ?>;
             }
@@ -286,7 +291,7 @@ include __DIR__ . '/includes/header.php';
                     ${progressionLocked
                         ? `<button type="button" class="btn-play-row studio-lock-label" aria-label="Locked — view requirements"><?= psm_icon('lock') ?> Locked</button>`
                         : playable
-                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `<?= psm_icon('lock') ?> 20 tokens`}</button>`
+                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `Unlock · 20 tokens`}</button>`
                         : `<span class="btn-play-row disabled">No Data</span>`}
                 </span>
             `;
@@ -302,8 +307,7 @@ include __DIR__ . '/includes/header.php';
     }
 
     async function unlockSong(id,name) {
-        const progress=<?= (int)$studio['percent'] ?>;
-        if(progress<40){PSMModal.alert({title:'Songs locked',message:'Complete 40% of tutorials first. Current progress: '+progress+'%.'});return;}
+        if(<?= $songBlocked?'true':'false' ?>){PSMModal.alert({title:'Songs locked',message:<?= json_encode(studio_gate_message($songGate),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>});return;}
         if(!await PSMModal.confirm({title:'Unlock '+name+'?',message:'Spend 20 Music Tokens to permanently unlock all versions. Current balance: <?= (int)$studio['tokens'] ?> tokens.',confirmText:'Unlock'}))return;
         try {const r=await fetch(BASE_URL+'api/studio_unlock.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'song',key:String(id)})});const d=await r.json();if(!d.success)throw Error(d.message);location.reload();}catch(e){PSMModal.toast(e.message,'error');}
     }

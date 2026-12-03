@@ -10,6 +10,33 @@ final class StudioProgress {
     public static function percent(PDO $db,int $uid): int {
         $rows=self::sections($db,$uid); return count($rows)?(int)floor(100*count(array_filter($rows,fn($r)=>(int)$r['done']===1))/count($rows)):0;
     }
+    // Find the complete-topic boundary nearest the original target.
+    // On an exact tie prefer the later boundary; no empty curriculum unlocks content.
+    public static function milestones(PDO $db,int $uid): array {
+        $rows=self::sections($db,$uid);
+        $topics=$db->query('SELECT tutorial_id,title,order_index FROM tutorial_topic ORDER BY order_index,tutorial_id')->fetchAll(PDO::FETCH_ASSOC);
+        $counts=[];$done=[];
+        foreach($rows as $r){$id=(int)$r['tutorial_id'];$counts[$id]=($counts[$id]??0)+1;$done[$id]=($done[$id]??0)+((int)$r['done']===1?1:0);}
+        $total=count($rows);$boundaries=[];$cum=0;$complete=true;
+        foreach($topics as $t){
+            $id=(int)$t['tutorial_id'];$n=$counts[$id]??0;if(!$n)continue;
+            $cum+=$n;$complete=$complete&&($done[$id]??0)===$n;
+            $boundaries[]=['id'=>$id,'number'=>(int)$t['order_index'],'title'=>$t['title'],'sections'=>$cum,'percent'=>100*$cum/$total,'allowed'=>$uid>0&&$complete];
+        }
+        $result=[];
+        foreach(['song'=>40,'game'=>70,'midi'=>100] as $key=>$target){
+            $best=null;$distance=INF;
+            foreach($boundaries as $b){$d=abs($b['percent']-$target);if($d<=$distance){$best=$b;$distance=$d;}}
+            $result[$key]=$best??['id'=>0,'number'=>0,'title'=>'Tutorial curriculum unavailable','sections'=>0,'percent'=>0,'allowed'=>false];
+        }
+        return $result;
+    }
+    public static function gateAllowed(PDO $db,int $uid,string $key): bool {
+        return !empty(self::milestones($db,$uid)[$key]['allowed']);
+    }
+    public static function gateLabel(array $gate): string {
+        return !empty($gate['id'])?'Lesson '.$gate['number'].' — '.$gate['title']:'the required tutorials';
+    }
     public static function sectionAllowed(PDO $db,int $uid,int $sid): bool {
         $previous=true;
         foreach(self::sections($db,$uid) as $r){
@@ -29,13 +56,13 @@ final class StudioProgress {
         $q=$db->prepare('SELECT 1 FROM studio_unlocks WHERE user_id=? AND item_type=? AND item_key=?');$q->execute([$uid,$type,$key]);return (bool)$q->fetchColumn();
     }
     public static function songAllowed(PDO $db,int $uid,int $song): bool {
-        if(!$uid||self::percent($db,$uid)<40)return false;
+        if(!$uid||!self::gateAllowed($db,$uid,'song'))return false;
         $q=$db->prepare('SELECT song_name FROM song WHERE song_id=?');$q->execute([$song]);$name=$q->fetchColumn();
         return $name!==false && (strcasecmp(trim($name),'Mary Had a Little Lamb')===0||self::unlocked($db,$uid,'song',(string)$song));
     }
     public static function gameAllowed(PDO $db,int $uid,string $game): bool {
         global $classroomManager,$userManager;
-        if(!$uid||!in_array($game,self::GAMES,true)||self::percent($db,$uid)<70)return false;
+        if(!$uid||!in_array($game,self::GAMES,true)||!self::gateAllowed($db,$uid,'game'))return false;
         if(isset($classroomManager,$userManager)&&$classroomManager->isGameDisabledForStudent($userManager->getUser($uid),$game))return false;
         return self::unlocked($db,$uid,'game',$game);
     }
@@ -43,7 +70,8 @@ final class StudioProgress {
         $q=$db->prepare('SELECT song_id FROM midi_file WHERE midi_id=?');$q->execute([$piece]);return (int)$q->fetchColumn();
     }
     public static function snapshot(): array {
-        try { $uid=self::uid(); return ['percent'=>self::percent(db(),$uid),'tokens'=>self::balance(db(),$uid),'ready'=>true]; }
-        catch(Throwable $e){return ['percent'=>0,'tokens'=>0,'ready'=>false];}
+        $uid=self::uid();$gates=[];$percent=0;
+        try {$gates=self::milestones(db(),$uid);$percent=self::percent(db(),$uid);return ['percent'=>$percent,'tokens'=>self::balance(db(),$uid),'ready'=>true,'gates'=>$gates];}
+        catch(Throwable $e){$fallback=['id'=>0,'number'=>0,'title'=>'Tutorial curriculum unavailable','allowed'=>false];return ['percent'=>$percent,'tokens'=>0,'ready'=>false,'gates'=>array_replace(['song'=>$fallback,'game'=>$fallback,'midi'=>$fallback],$gates)];}
     }
 }

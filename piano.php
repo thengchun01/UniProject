@@ -24,10 +24,10 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
         </nav>
 
         <div class="piano-actions">
-            <?php if($studio['percent']===100): ?>
+            <?php if($studio['ready'] && $studio['gates']['midi']['allowed']): ?>
             <label for="global-midi-upload" class="btn secondary">Import MIDI</label>
             <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
-            <?php else: ?><a class="btn secondary studio-locked" href="<?= e(url_path('tutorial.php')) ?>" <?= studio_lock_attrs('MIDI import locked',studio_milestone_message(100,$studio['percent'])) ?>><?= psm_icon('lock') ?> Import MIDI · 100%</a><?php endif; ?>
+            <?php else: ?><a class="btn secondary studio-locked" href="<?= e(url_path('tutorial.php')) ?>" <?= studio_lock_attrs('MIDI import locked',studio_gate_message($studio['gates']['midi'])) ?>><?= psm_icon('lock') ?> Import MIDI · All lessons</a><?php endif; ?>
             <button class="btn secondary danger" id="btn-reset" type="button">Reset</button>
             <button class="btn primary" id="btn-midi" type="button">
                 <span class="status-dot"></span>

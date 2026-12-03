@@ -83,6 +83,8 @@ if ($currentUser && $navRole === 'ADMIN') {
     $workspaceLinks['manage'][] = ['label' => 'Users', 'path' => 'admin/users.php', 'pages' => ['users.php']];
 }
 $isDiscoverHome = $navPage === 'index.php';
+require_once __DIR__.'/studio-lock.php';
+$navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
 ?>
 <nav class="topnav<?= $isDiscoverHome ? ' topnav-home' : '' ?>">
     <a class="logo" href="<?= e(url_path($workspace === 'manage' ? 'manage.php' : ($workspace === 'studio' ? 'studio.php' : 'index.php'))) ?>">
@@ -95,7 +97,12 @@ $isDiscoverHome = $navPage === 'index.php';
     <div class="nav-main" id="navMain">
         <div class="nav-links" id="navLinks">
             <?php foreach ($workspaceLinks[$workspace] as $navItem): ?>
-                <a href="<?= e(url_path($navItem['path'])) ?>" <?= in_array($navPage, $navItem['pages'], true) ? 'class="active"' : '' ?>><?= e($navItem['label']) ?></a>
+                <?php
+                $navGateKey=$navItem['path']==='songs.php'?'song':($navItem['path']==='game.php'?'game':null);
+                $navGate=$navStudio&&$navGateKey?$navStudio['gates'][$navGateKey]:null;
+                $navLocked=$navGate!==null&&(!$navStudio['ready']||!$navGate['allowed']);
+                ?>
+                <a href="<?= e(url_path($navItem['path'])) ?>" class="<?= in_array($navPage,$navItem['pages'],true)?'active ':'' ?><?= $navLocked?'studio-nav-locked':'' ?>" <?= $navLocked?studio_gate_attrs($navGate,$navItem['label'].' locked'):'' ?>><?= e($navItem['label']) ?><?php if($navLocked): ?> <?= psm_icon('lock') ?><?php endif; ?></a>
             <?php endforeach; ?>
          </div>
     </div>

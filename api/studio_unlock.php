@@ -7,15 +7,15 @@ try {
  $type=(string)($data['type']??'');$key=(string)($data['key']??'');$uid=StudioProgress::uid();$db=db();
  $db->beginTransaction();$q=$db->prepare('SELECT user_id FROM users WHERE user_id=? FOR UPDATE');$q->execute([$uid]);
  if(!$q->fetchColumn())throw new RuntimeException('Account not found.');
- $percent=StudioProgress::percent($db,$uid);
+ $gates=StudioProgress::milestones($db,$uid);
  if($type==='song'){
-  if($percent<40)throw new RuntimeException('Complete 40% of tutorials first.');
+  if(!$gates['song']['allowed'])throw new RuntimeException('Complete '.StudioProgress::gateLabel($gates['song']).' and previous lessons first.');
   $q=$db->prepare('SELECT song_name FROM song WHERE song_id=?');$q->execute([(int)$key]);$name=$q->fetchColumn();
   if(!$name)throw new RuntimeException('Song not found.');
   $key=(string)(int)$key;$cost=StudioProgress::SONG_COST;
   if(StudioProgress::songAllowed($db,$uid,(int)$key))$cost=0;
  }elseif($type==='game'){
-  if($percent<70)throw new RuntimeException('Complete 70% of tutorials first.');
+  if(!$gates['game']['allowed'])throw new RuntimeException('Complete '.StudioProgress::gateLabel($gates['game']).' and previous lessons first.');
   if(!in_array($key,StudioProgress::GAMES,true))throw new RuntimeException('Game not found.');
   if(isset($classroomManager,$userManager)&&$classroomManager->isGameDisabledForStudent($userManager->getUser($uid),$key))throw new RuntimeException('Disabled by teacher.');
   $cost=StudioProgress::GAME_COST;

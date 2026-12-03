@@ -55,7 +55,7 @@ include __DIR__ . '/includes/header.php';
     <?php if ($user): ?>
         <section class="workspace-progress-panel">
             <p><strong><?= $studio['tokens'] ?> Music Tokens</strong> · <?= $studio['percent'] ?>% tutorials completed</p>
-            <p>Milestones: Songs 40% · Games 70% · MIDI import 100%</p>
+            <p class="studio-milestone-summary">Songs: <?= e(StudioProgress::gateLabel($studio['gates']['song'])) ?> · Games: <?= e(StudioProgress::gateLabel($studio['gates']['game'])) ?> · MIDI: All lessons</p>
             <?php if(!$studio['ready']): ?><p>Import database/studio_progression.sql to enable rewards.</p><?php endif; ?>
             <div class="workspace-progress-top">
                 <div><p class="eyebrow">YOUR JOURNEY</p><h2>Level <?= $level ?> <span>· <?= number_format($xp) ?> XP</span></h2></div>
@@ -87,9 +87,11 @@ include __DIR__ . '/includes/header.php';
             <div class="workspace-panel-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Learning tools</h2></div></div>
             <div class="workspace-shortcuts studio-shortcuts">
                 <a href="<?= e(url_path('tutorial.php')) ?>"><span><?= psm_icon('book') ?></span><strong>Tutorials</strong><small>Build your piano foundations step by step</small></a>
-                <a href="<?= e(url_path('songs.php')) ?>" class="<?= $studio['percent']<40?'studio-locked':'' ?>" <?= $studio['percent']<40?studio_lock_attrs('Songs locked',studio_milestone_message(40,$studio['percent'])):'' ?>><span><?= psm_icon('music') ?></span><strong>Songs</strong><small><?= $studio['percent']<40?'Requires 40% tutorial completion':'Explore songs and practise pieces' ?></small><?php if($studio['percent']<40): ?><span class="studio-lock-label"><?= psm_icon('lock') ?> Locked</span><?php endif; ?></a>
+                <?php $gate=$studio['gates']['song'];$locked=!$studio['ready']||!$gate['allowed']; ?>
+                <a href="<?= e(url_path('songs.php')) ?>" class="<?= $locked?'studio-locked studio-gate-card':'' ?>" <?= $locked?studio_gate_attrs($gate,'Songs locked'):'' ?>><span><?= psm_icon('music') ?></span><strong>Songs</strong><small>Explore songs and practise pieces</small><?php if($locked): ?><span class="studio-card-cover"><span><?= psm_icon('lock') ?></span><strong>Locked</strong><small>Complete Lesson <?= (int)$gate['number'] ?></small></span><?php endif; ?></a>
                 <a href="<?= e(url_path('piano.php')) ?>"><span><?= psm_icon('piano') ?></span><strong>Virtual piano</strong><small>Play notes and analyse your sessions</small></a>
-                <a href="<?= e(url_path('game.php')) ?>" class="<?= $studio['percent']<70?'studio-locked':'' ?>" <?= $studio['percent']<70?studio_lock_attrs('Games locked',studio_milestone_message(70,$studio['percent'])):'' ?>><span><?= psm_icon('game') ?></span><strong>Games</strong><small><?= $studio['percent']<70?'Requires 70% tutorial completion':'Train note recognition and key knowledge' ?></small><?php if($studio['percent']<70): ?><span class="studio-lock-label"><?= psm_icon('lock') ?> Locked</span><?php endif; ?></a>
+                <?php $gate=$studio['gates']['game'];$locked=!$studio['ready']||!$gate['allowed']; ?>
+                <a href="<?= e(url_path('game.php')) ?>" class="<?= $locked?'studio-locked studio-gate-card':'' ?>" <?= $locked?studio_gate_attrs($gate,'Games locked'):'' ?>><span><?= psm_icon('game') ?></span><strong>Games</strong><small>Train note recognition and key knowledge</small><?php if($locked): ?><span class="studio-card-cover"><span><?= psm_icon('lock') ?></span><strong>Locked</strong><small>Complete Lesson <?= (int)$gate['number'] ?></small></span><?php endif; ?></a>
             </div>
         </section>
 
