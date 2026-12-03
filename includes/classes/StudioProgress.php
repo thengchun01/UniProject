@@ -3,6 +3,13 @@ final class StudioProgress {
     const SONG_COST=20, GAME_COST=40, SECTION_REWARD=10;
     const GAMES=['recognition','identify','car_race'];
     public static function uid(): int { return (int)($_SESSION['user_id'] ?? 0); }
+    // Session-scoped preview: verify the active account and its current role.
+    // Never create purchases or mark sections completed to simulate access.
+    public static function adminPreview(int $uid): bool {
+        if($uid<=0||$uid!==self::uid()||(int)($_SESSION['studio_admin_unlock_uid']??0)!==$uid)return false;
+        $user=current_user();
+        return $user && (int)$user['user_id']===$uid && normalize_role($user['role']??'')==='ADMIN';
+    }
     public static function sections(PDO $db,int $uid): array {
         $q=$db->prepare('SELECT s.section_id,s.tutorial_id,COALESCE(MAX(p.is_completed),0) AS done FROM tutorial_section s JOIN tutorial_topic t ON t.tutorial_id=s.tutorial_id LEFT JOIN user_progress p ON p.section_id=s.section_id AND p.user_id=? GROUP BY s.section_id,s.tutorial_id,t.order_index,s.order_index ORDER BY t.order_index,s.tutorial_id,s.order_index,s.section_id');
         $q->execute([$uid]); return $q->fetchAll(PDO::FETCH_ASSOC);
@@ -13,6 +20,7 @@ final class StudioProgress {
     // Find the complete-topic boundary nearest the original target.
     // On an exact tie prefer the later boundary; no empty curriculum unlocks content.
     public static function milestones(PDO $db,int $uid): array {
+        $preview=self::adminPreview($uid);
         $rows=self::sections($db,$uid);
         $topics=$db->query('SELECT tutorial_id,title,order_index FROM tutorial_topic ORDER BY order_index,tutorial_id')->fetchAll(PDO::FETCH_ASSOC);
         $counts=[];$done=[];
@@ -21,7 +29,7 @@ final class StudioProgress {
         foreach($topics as $t){
             $id=(int)$t['tutorial_id'];$n=$counts[$id]??0;if(!$n)continue;
             $cum+=$n;$complete=$complete&&($done[$id]??0)===$n;
-            $boundaries[]=['id'=>$id,'number'=>(int)$t['order_index'],'title'=>$t['title'],'sections'=>$cum,'percent'=>100*$cum/$total,'allowed'=>$uid>0&&$complete];
+            $boundaries[]=['id'=>$id,'number'=>(int)$t['order_index'],'title'=>$t['title'],'sections'=>$cum,'percent'=>100*$cum/$total,'allowed'=>$uid>0&&($complete||$preview)];
         }
         $result=[];
         foreach(['song'=>40,'game'=>70,'midi'=>100] as $key=>$target){
@@ -29,6 +37,7 @@ final class StudioProgress {
             foreach($boundaries as $b){$d=abs($b['percent']-$target);if($d<=$distance){$best=$b;$distance=$d;}}
             $result[$key]=$best??['id'=>0,'number'=>0,'title'=>'Tutorial curriculum unavailable','sections'=>0,'percent'=>0,'allowed'=>false];
         }
+        if($preview){foreach($result as &$gate)$gate['allowed']=true;unset($gate);}
         return $result;
     }
     public static function gateAllowed(PDO $db,int $uid,string $key): bool {
@@ -38,9 +47,9 @@ final class StudioProgress {
         return !empty($gate['id'])?'Lesson '.$gate['number'].' — '.$gate['title']:'the required tutorials';
     }
     public static function sectionAllowed(PDO $db,int $uid,int $sid): bool {
-        $previous=true;
+        $previous=true;$preview=self::adminPreview($uid);
         foreach(self::sections($db,$uid) as $r){
-            if((int)$r['section_id']===$sid) return $previous || (int)$r['done']===1;
+            if((int)$r['section_id']===$sid) return $preview || $previous || (int)$r['done']===1;
             if(!(int)$r['done']) $previous=false;
         }
         return false;
@@ -58,13 +67,13 @@ final class StudioProgress {
     public static function songAllowed(PDO $db,int $uid,int $song): bool {
         if(!$uid||!self::gateAllowed($db,$uid,'song'))return false;
         $q=$db->prepare('SELECT song_name FROM song WHERE song_id=?');$q->execute([$song]);$name=$q->fetchColumn();
-        return $name!==false && (strcasecmp(trim($name),'Mary Had a Little Lamb')===0||self::unlocked($db,$uid,'song',(string)$song));
+        return $name!==false && (self::adminPreview($uid)||strcasecmp(trim($name),'Mary Had a Little Lamb')===0||self::unlocked($db,$uid,'song',(string)$song));
     }
     public static function gameAllowed(PDO $db,int $uid,string $game): bool {
         global $classroomManager,$userManager;
         if(!$uid||!in_array($game,self::GAMES,true)||!self::gateAllowed($db,$uid,'game'))return false;
         if(isset($classroomManager,$userManager)&&$classroomManager->isGameDisabledForStudent($userManager->getUser($uid),$game))return false;
-        return self::unlocked($db,$uid,'game',$game);
+        return self::adminPreview($uid)||self::unlocked($db,$uid,'game',$game);
     }
     public static function pieceSong(PDO $db,int $piece): int {
         $q=$db->prepare('SELECT song_id FROM midi_file WHERE midi_id=?');$q->execute([$piece]);return (int)$q->fetchColumn();

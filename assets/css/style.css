@@ -2237,3 +2237,9 @@ html[data-theme="dark"] .psm-choice-badge.is-bad { background:#45282e; color:#fe
 .studio-milestone-summary { font-size:12px; color:var(--text-muted); }
 .studio-token-locked .btn-play-row { border:1px solid var(--primary-color); background:transparent; color:var(--primary-color)!important; }
 html[data-theme="dark"] .studio-token-locked .btn-play-row { color:#c4b5fd!important; }
+
+/* Admin-only Studio preview toggle, scoped to the dashboard. */
+.studio-heading-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.studio-preview-form { margin:0; }
+.studio-preview-toggle[aria-pressed="true"] { border-color:var(--primary-color); color:var(--text-color); }
+.studio-preview-notice { padding:12px 16px; margin:0 0 16px; border:1px solid var(--border-color); border-radius:10px; background:var(--surface-color); color:var(--text-color); font-size:13px; line-height:1.5; }

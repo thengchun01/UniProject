@@ -5,6 +5,18 @@ require_once __DIR__.'/includes/studio-lock.php';
 $user = current_user();
 $role = $user ? normalize_role($user['role'] ?? 'GUEST') : 'GUEST';
 $userId = (int) ($user['user_id'] ?? 0);
+if($role==='ADMIN'){
+    if(empty($_SESSION['studio_preview_csrf']))$_SESSION['studio_preview_csrf']=bin2hex(random_bytes(32));
+    if($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['studio_preview'])){
+        if(!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['studio_preview_csrf'],$_POST['csrf'])){
+            http_response_code(403);exit('Invalid request. Refresh Studio and try again.');
+        }
+        if($_POST['studio_preview']==='enable')$_SESSION['studio_admin_unlock_uid']=$userId;
+        else unset($_SESSION['studio_admin_unlock_uid']);
+        redirect_to('studio.php');
+    }
+}
+$adminPreview=StudioProgress::adminPreview($userId);
 $studioStats = ['completed' => 0, 'total' => 0, 'sessions' => 0, 'accuracy' => 0, 'recent' => []];
 $studioError = null;
 
@@ -47,9 +59,20 @@ include __DIR__ . '/includes/header.php';
             <h1><?= $user ? 'Keep making progress' : 'Your piano learning studio' ?></h1>
             <p>Learn the fundamentals, practise songs, play the piano and build confidence through games.</p>
         </div>
-        <a class="btn primary-btn" href="<?= e(url_path('tutorial.php')) ?>">Continue learning</a>
+        <div class="studio-heading-actions">
+            <?php if($role==='ADMIN'): ?>
+                <form method="post" class="studio-preview-form">
+                    <input type="hidden" name="csrf" value="<?= e($_SESSION['studio_preview_csrf']) ?>">
+                    <button type="submit" name="studio_preview" value="<?= $adminPreview?'disable':'enable' ?>" class="btn secondary-btn studio-preview-toggle" aria-pressed="<?= $adminPreview?'true':'false' ?>"><?= psm_icon($adminPreview?'lock':'check') ?> <?= $adminPreview?'Restore locks':'Unlock all' ?></button>
+                </form>
+            <?php endif; ?>
+            <a class="btn primary-btn" href="<?= e(url_path('tutorial.php')) ?>">Continue learning</a>
+        </div>
     </div>
 
+    <?php if($adminPreview): ?>
+        <p class="studio-preview-notice"><?= psm_icon('check') ?> <strong>Admin preview active.</strong> All Studio content is accessible for this session without purchases. Your actual tutorial progress and balance are unchanged by the toggle.</p>
+    <?php endif; ?>
     <?php if ($studioError): ?><div class="alert error"><?= e($studioError) ?></div><?php endif; ?>
 
     <?php if ($user): ?>

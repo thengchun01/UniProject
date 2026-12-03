@@ -71,7 +71,7 @@ if (isset($tutorialManager)) {
         <div class="tutorial-list">
             <?php foreach ($tutorials as $index => $tut): ?>
                 <?php
-                    $isDisabled = $index>0 && array_filter(array_slice($tutorials,0,$index),fn($t)=>$t['completed_count']<$t['section_count']);
+                    $isDisabled = !StudioProgress::adminPreview(StudioProgress::uid()) && $index>0 && array_filter(array_slice($tutorials,0,$index),fn($t)=>$t['completed_count']<$t['section_count']);
                     $disabledMsg = $isDisabled ? 'Complete previous lessons' : '';
                     $teacherLocked=false;
                     

@@ -18,7 +18,7 @@ try {
   if(!$gates['game']['allowed'])throw new RuntimeException('Complete '.StudioProgress::gateLabel($gates['game']).' and previous lessons first.');
   if(!in_array($key,StudioProgress::GAMES,true))throw new RuntimeException('Game not found.');
   if(isset($classroomManager,$userManager)&&$classroomManager->isGameDisabledForStudent($userManager->getUser($uid),$key))throw new RuntimeException('Disabled by teacher.');
-  $cost=StudioProgress::GAME_COST;
+  $cost=StudioProgress::gameAllowed($db,$uid,$key)?0:StudioProgress::GAME_COST;
  }else throw new RuntimeException('Unknown item.');
  if(!StudioProgress::unlocked($db,$uid,$type,$key)&&$cost>0){
   if(StudioProgress::balance($db,$uid)<$cost)throw new RuntimeException('Not enough Music Tokens.');
