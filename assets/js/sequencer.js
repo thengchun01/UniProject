@@ -13,6 +13,7 @@ const blankTrack=()=>({name:"Piano",program:0,mute:false,notes:[]});
 const blank=()=>({name:"Untitled",bpm:120,bars:8,tracks:[blankTrack()]});
 let project=blank(),trackIndex=0,selected=null,undo=[],redo=[],savedId=null,dirty=false;
 let zoom=64,step=.25,position=0,playing=false,context=null,voices=[],started=0,playFrom=0,raf=0,drag=null;
+let scheduleTimer=null,playRequest=0,suppressGridClick=false,master=null;
 const nameOf=n=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][n%12]+(Math.floor(n/12)-1);
 const current=()=>project.tracks[trackIndex];
 const allNotes=()=>project.tracks.reduce((s,t)=>s+t.notes.length,0);
@@ -36,7 +37,7 @@ function draft(){try{localStorage.setItem(prefix+":draft",JSON.stringify({projec
 function checkpoint(){stop();undo.push(clone(project));if(undo.length>40)undo.shift();redo=[];dirty=true;}
 function changed(){dirty=true;render();draft();}
 function restore(p){project=p;trackIndex=clamp(trackIndex,0,project.tracks.length-1);selected=null;position=0;changed();}
-function load(p,id=null){const v=normalize(p);checkpoint();project=v;trackIndex=0;selected=null;savedId=id;position=0;dirty=false;render();draft();scrollPitch();}
+function load(p,id=null){const v=normalize(p);checkpoint();project=v;trackIndex=0;selected=null;savedId=id;position=0;dirty=false;render();draft();$("roll").scrollLeft=0;scrollPitch();}
 function snap(v){return Math.round(v/step)*step;}
 function option(el,val,label){const o=document.createElement("option");o.value=val;o.textContent=label;el.append(o);}
 function refreshSaved(){const v=$("saved").value;$("saved").replaceChildren();option($("saved"),"","Choose project");saved().forEach(p=>option($("saved"),p.id,p.project.name));$("saved").value=savedId||v;}
@@ -65,24 +66,72 @@ function render(){
 }
 function drawPosition(){ $("playhead").style.left=position*zoom+"px";$("position").textContent=(Math.floor(position/4)+1)+"."+(Math.floor(position%4)+1); }
 function scrollPitch(){const notes=project.tracks.flatMap(t=>t.notes);const m=notes.length?notes.reduce((s,n)=>s+n.midi,0)/notes.length:64;$("roll").scrollTop=Math.max(0,(127-m)*ROW-$("roll").clientHeight/2);}
-async function audio(){if(!context){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error("Web Audio is not supported.");context=new C();}if(context.state==="suspended")await context.resume();return context;}
+async function audio(){
+ if(!context||context.state==="closed"){
+   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error("Web Audio is not supported.");
+   context=new C();master=context.createGain();master.gain.value=Number($("volume").value)/100;
+   const limiter=context.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;
+   master.connect(limiter);limiter.connect(context.destination);
+ }
+ if(context.state!=="running")await context.resume();
+ if(context.state!=="running")throw Error("Audio is not running. Press Play again and check browser sound permissions.");
+ return context;
+}
 function sound(n,when,duration,volume=.12){
- const osc=context.createOscillator(),gain=context.createGain();osc.type="triangle";osc.frequency.value=440*Math.pow(2,(n.midi-69)/12);gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(volume*n.velocity,when+.012);gain.gain.exponentialRampToValueAtTime(.001,when+Math.max(.04,duration));osc.connect(gain);gain.connect(context.destination);osc.start(when);osc.stop(when+Math.max(.05,duration)+.02);voices.push(osc);osc.onended=()=>{osc.disconnect();gain.disconnect();voices=voices.filter(v=>v!==osc);};
+ if(!context||!master)return;
+ when=Math.max(context.currentTime,when);duration=Math.max(.04,duration);
+ const osc=context.createOscillator(),gain=context.createGain();osc.type="triangle";osc.frequency.value=440*Math.pow(2,(n.midi-69)/12);
+ gain.gain.setValueAtTime(0,when);
+ gain.gain.linearRampToValueAtTime(Math.max(.0011,volume*n.velocity),when+.008);
+ gain.gain.exponentialRampToValueAtTime(.001,when+duration);
+ osc.connect(gain);gain.connect(master);osc.start(when);osc.stop(when+duration+.02);
+ voices.push(osc);osc.onended=()=>{osc.disconnect();gain.disconnect();voices=voices.filter(v=>v!==osc);};
 }
 async function audition(midi){try{await audio();if(!playing&&!panel.hidden)sound({midi,velocity:.65},context.currentTime+.01,.19,.14);}catch(e){status(e.message);}}
-function stop(reset=false){playing=false;cancelAnimationFrame(raf);voices.splice(0).forEach(v=>{try{v.stop();}catch{}});$("play").textContent="Play";if(reset)position=0;drawPosition();}
+function stop(reset=false){
+ playRequest++;playing=false;clearInterval(scheduleTimer);scheduleTimer=null;cancelAnimationFrame(raf);
+ voices.splice(0).forEach(v=>{try{v.stop();}catch{}});
+ $("play").textContent="Play";if(reset)position=0;drawPosition();
+}
 async function play(){
- if(playing){stop();return;}
+ if(playing){stop();status("Paused. Press Play to resume or Stop to return to the beginning.");return;}
+ stop();const request=playRequest;
  try{
- await audio();if(panel.hidden)return;stop();
- const notes=project.tracks.filter(t=>!t.mute).flatMap(t=>t.notes);if(!notes.length){status("Add or unmute notes first.");return;}
- const end=Math.max(...notes.map(n=>n.beat+n.duration));if(position>=end)position=0;
- const spb=60/project.bpm;playFrom=position;started=context.currentTime+.05;
- notes.forEach(n=>{if(n.beat+n.duration<=playFrom)return;const b=Math.max(n.beat,playFrom);sound(n,started+(b-playFrom)*spb,(n.beat+n.duration-b)*spb,.075);});
- playing=true;$("play").textContent="Pause";
- function tick(){if(!playing)return;position=Math.max(playFrom,playFrom+(context.currentTime-started)/spb);if(position>=end){stop(true);return;}drawPosition();const roll=$("roll"),x=position*zoom;if(x>roll.scrollLeft+roll.clientWidth-90)roll.scrollLeft=Math.max(0,x-100);raf=requestAnimationFrame(tick);}
- tick();
- }catch(e){stop();status(e.message);}
+   await audio();if(panel.hidden||request!==playRequest)return;
+   const notes=project.tracks.filter(t=>!t.mute).flatMap(t=>t.notes).filter(n=>Number.isFinite(n.beat)&&Number.isFinite(n.duration)&&n.duration>0).sort((a,b)=>a.beat-b.beat);
+   if(!notes.length){status("Add or unmute notes first.");return;}
+   const end=Math.max(...notes.map(n=>n.beat+n.duration));
+   if(position>=end)position=0;
+   const spb=60/project.bpm;playFrom=position;started=context.currentTime+.07;
+   const queue=notes.filter(n=>n.beat+n.duration>playFrom);
+   let next=0;playing=true;$("play").textContent="Pause";
+   status("Playing "+notes.length+" notes · "+project.bpm.toFixed(1)+" BPM");
+   // Schedule just the next 150 ms, not thousands of future audio nodes.
+   function schedule(){
+      if(!playing||request!==playRequest)return;
+      try{
+        const now=context.currentTime,horizon=now+.15;
+        while(next<queue.length){
+          const n=queue[next],begin=started+(Math.max(n.beat,playFrom)-playFrom)*spb;
+          if(begin>horizon)break;
+          next++;
+          const finish=started+(n.beat+n.duration-playFrom)*spb;
+          if(finish<=now)continue;
+          const when=Math.max(now+.002,begin);
+          sound(n,when,Math.max(.04,finish-when),.18);
+        }
+      }catch(e){stop();status("Playback failed: "+e.message);}
+   }
+   function tick(){
+     if(!playing||request!==playRequest)return;
+     position=Math.max(playFrom,playFrom+(context.currentTime-started)/spb);
+     if(position>=end){stop(true);status("Playback finished.");return;}
+     drawPosition();const roll=$("roll"),x=position*zoom;
+     if(x>roll.scrollLeft+roll.clientWidth-90||x<roll.scrollLeft)roll.scrollLeft=Math.max(0,x-100);
+     raf=requestAnimationFrame(tick);
+   }
+   schedule();if(!playing)return;scheduleTimer=setInterval(schedule,25);tick();
+ }catch(e){if(request===playRequest){stop();status("Playback failed: "+e.message);}}
 }
 function add(n){if(allNotes()>=MAX_NOTES){status("Note limit reached.");return;}checkpoint();n.id=uid();current().notes.push(n);selected=n.id;project.bars=Math.max(project.bars,Math.ceil((n.beat+n.duration)/4));changed();audition(n.midi);}
 function noteFromFields(){const beat=clamp(num($("beat").value,0),0,MAX_BEATS-.03125);return {midi:clamp(Math.round(num($("pitch").value,60)),0,127),beat,duration:clamp(num($("duration").value,1),.03125,MAX_BEATS-beat),velocity:clamp(num($("velocity").value,90),1,127)/127};}
@@ -99,12 +148,13 @@ $("new").onclick=async()=>{if(await replaceOkay())load(blank());};
 $("save").onclick=()=>{try{const list=saved();const id=savedId||uid();const item={id,project:clone(project)};const i=list.findIndex(p=>p.id===id);if(i>=0)list[i]=item;else{if(list.length>=20)throw Error("Maximum 20 saved projects. Delete one first.");list.push(item);}localStorage.setItem(prefix+":projects",JSON.stringify(list));savedId=id;dirty=false;refreshSaved();draft();status("Project saved on this browser.");}catch(e){status("Save failed: "+e.message);}};
 $("open").onclick=async()=>{const p=saved().find(x=>x.id===$("saved").value);if(!p){status("Choose a saved project.");return;}if(await replaceOkay())try{load(p.project,p.id);}catch(e){status(e.message);}};
 $("delete-project").onclick=async()=>{const id=$("saved").value;if(!id)return;if(!await PSMModal.confirm({title:"Delete saved project?",message:"This removes its saved copy from this browser.",danger:true}))return;try{localStorage.setItem(prefix+":projects",JSON.stringify(saved().filter(p=>p.id!==id)));if(savedId===id)savedId=null;refreshSaved();draft();}catch(e){status(e.message);}};
-$("import").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file||!await replaceOkay())return;try{if(file.size>8*1024*1024)throw Error("MIDI file is too large (8 MB maximum).");const C=midiCtor(),m=new C(await file.arrayBuffer());const ppq=m.header.ppq||480;const tracks=m.tracks.filter(t=>t.notes.length).map(t=>({name:t.name||t.instrument.name,program:t.instrument.number,notes:t.notes.map(n=>({midi:n.midi,beat:n.ticks/ppq,duration:n.durationTicks/ppq,velocity:n.velocity}))}));load({name:file.name.replace(/\.midi?$/i,""),bpm:m.header.tempos?.[0]?.bpm||120,bars:8,tracks:tracks.length?tracks:[blankTrack()]});status("Imported as a note-only arrangement using the first tempo and a 4/4 grid.");}catch(err){status("Import failed: "+err.message);}};
+$("import").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file||!await replaceOkay())return;try{if(file.size>8*1024*1024)throw Error("MIDI file is too large (8 MB maximum).");const C=midiCtor(),m=new C(await file.arrayBuffer());const ppq=m.header.ppq||480;const tracks=m.tracks.filter(t=>t.notes.length).map(t=>({name:t.name||t.instrument.name,program:t.instrument.number,notes:t.notes.map(n=>({midi:n.midi,beat:n.ticks/ppq,duration:n.durationTicks/ppq,velocity:n.velocity}))}));load({name:file.name.replace(/\.midi?$/i,""),bpm:m.header.tempos?.[0]?.bpm||120,bars:8,tracks:tracks.length?tracks:[blankTrack()]});status("Imported "+allNotes()+" notes across "+project.tracks.length+" tracks · "+project.bpm.toFixed(1)+" BPM. Press Play to listen.");}catch(err){status("Import failed: "+err.message);}};
 $("copy").onclick=async()=>{if(await replaceOkay())window.dispatchEvent(new CustomEvent("psm:sequencer-copy-request"));};
 window.addEventListener("psm:sequencer-copy-response",e=>{try{const p=e.detail;if(!p?.tracks?.some(t=>t.notes.length)){status("Load a song in Practice first.");return;}load({...p,bars:8});status("Copied loaded song. Original library piece is unchanged.");}catch(err){status(err.message);}});
 $("export").onclick=()=>{try{const file=midiFile(),url=URL.createObjectURL(file),a=document.createElement("a");a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status("MIDI exported.");}catch(e){status(e.message);}};
 $("practice").onclick=()=>{try{stop();window.dispatchEvent(new CustomEvent("psm:sequencer-practice",{detail:{file:midiFile()}}));}catch(e){status(e.message);}};
-$("play").onclick=play;$("stop").onclick=()=>stop(true);
+$("play").onclick=play;$("stop").onclick=()=>{stop(true);$("roll").scrollLeft=0;status("Stopped.");};
+$("volume").oninput=()=>{if(master)master.gain.setTargetAtTime(Number($("volume").value)/100,context.currentTime,.015);};
 $("undo").onclick=()=>{if(!undo.length)return;stop();redo.push(clone(project));restore(undo.pop());};
 $("redo").onclick=()=>{if(!redo.length)return;stop();undo.push(clone(project));restore(redo.pop());};
 $("name").onchange=e=>{checkpoint();project.name=e.target.value.trim().slice(0,80)||"Untitled";changed();};
@@ -125,16 +175,16 @@ $("apply-note").onclick=()=>{const n=current().notes.find(x=>x.id===selected);if
 $("delete-note").onclick=removeNote;
 $("ruler").onclick=e=>{stop();position=clamp(snap((e.clientX-$("ruler").getBoundingClientRect().left)/zoom),0,project.bars*4);drawPosition();};
 $("lanes").addEventListener("pointerdown",e=>{
- if(e.button!==0)return;const b=e.target.closest(".seq-note");
+ if(e.button!==0)return;suppressGridClick=false;const b=e.target.closest(".seq-note");
  if(b&&Number(b.dataset.track)===trackIndex){
    const n=current().notes.find(x=>x.id===b.dataset.note);if(!n)return;e.preventDefault();stop();selected=n.id;
-   drag={n,b,old:clone(n),before:clone(project),x:e.clientX,y:e.clientY,resize:e.target.classList.contains("seq-note-edge"),moved:false};
+   drag={n,b,old:clone(n),before:clone(project),x:e.clientX,y:e.clientY,resize:e.target.classList.contains("seq-note-edge"),selectOnly:e.shiftKey,moved:false};
    b.setPointerCapture(e.pointerId);return;
  }
  if(e.pointerType==="touch")return; // touch scroll is preserved; tap draws via click below
 });
 $("lanes").addEventListener("click",e=>{
- if(e.target.closest(".seq-note")||drag)return;const r=$("lanes").getBoundingClientRect(),beat=clamp(snap((e.clientX-r.left)/zoom),0,project.bars*4-step),midi=clamp(127-Math.floor((e.clientY-r.top)/ROW),0,127);
+ if(suppressGridClick){suppressGridClick=false;return;}if(e.target.closest(".seq-note")||drag)return;const r=$("lanes").getBoundingClientRect(),beat=clamp(snap((e.clientX-r.left)/zoom),0,project.bars*4-step),midi=clamp(127-Math.floor((e.clientY-r.top)/ROW),0,127);
  add({midi,beat,duration:Math.min(Number($("length").value),MAX_BEATS-beat),velocity:90/127});
 });
 $("lanes").addEventListener("pointermove",e=>{
@@ -143,8 +193,18 @@ $("lanes").addEventListener("pointermove",e=>{
  else{d.n.beat=clamp(snap(d.old.beat+dx/zoom),0,MAX_BEATS-d.n.duration);d.n.midi=clamp(d.old.midi-Math.round(dy/ROW),0,127);}
  d.b.style.left=d.n.beat*zoom+"px";d.b.style.top=(127-d.n.midi)*ROW+1+"px";d.b.style.width=Math.max(3,d.n.duration*zoom-1)+"px";
 });
-function finishDrag(cancel){if(!drag)return;const d=drag;drag=null;if(cancel)Object.assign(d.n,d.old);else if(d.moved){undo.push(d.before);if(undo.length>40)undo.shift();redo=[];project.bars=Math.max(project.bars,Math.ceil((d.n.beat+d.n.duration)/4));dirty=true;draft();}render();if(!cancel)audition(d.n.midi);}
-$("lanes").addEventListener("pointerup",()=>finishDrag(false));$("lanes").addEventListener("pointercancel",()=>finishDrag(true));
+function finishDrag(cancel){
+ if(!drag)return;const d=drag;drag=null;suppressGridClick=true;
+ if(cancel){Object.assign(d.n,d.old);render();return;}
+ if(!d.moved){
+   // Shift-click selects for the inspector; ordinary left-click deletes.
+   if(d.selectOnly){selected=d.n.id;render();audition(d.n.midi);return;}
+   selected=d.n.id;removeNote();status("Note deleted. Undo to restore it.");return;
+ }
+ undo.push(d.before);if(undo.length>40)undo.shift();redo=[];
+ project.bars=Math.max(project.bars,Math.ceil((d.n.beat+d.n.duration)/4));dirty=true;render();draft();audition(d.n.midi);
+}
+$("lanes").addEventListener("pointerup",()=>finishDrag(false));$("lanes").addEventListener("pointercancel",()=>finishDrag(true));$("lanes").addEventListener("lostpointercapture",()=>{if(drag)finishDrag(true);});
 window.addEventListener("keydown",e=>{if(panel.hidden||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.key==="Delete"){e.preventDefault();removeNote();}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();(e.shiftKey?$("redo"):$("undo")).click();}});
 window.addEventListener("psm:piano-mode",e=>{if(e.detail.mode!=="sequencer")stop();else requestAnimationFrame(()=>{render();if(!$("roll").dataset.positioned){scrollPitch();$("roll").dataset.positioned="1";}});});
 window.addEventListener("pagehide",()=>{stop();draft();});

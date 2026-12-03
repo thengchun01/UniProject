@@ -21,6 +21,7 @@
             <button type="button" class="btn primary" id="seq-play"><?= psm_icon('play') ?> Play</button>
             <button type="button" class="btn secondary" id="seq-stop">Stop</button>
             <span id="seq-position" class="seq-time" aria-live="off">1.1</span>
+            <label>Volume <input type="range" id="seq-volume" min="0" max="100" value="85" aria-label="Sequencer volume"></label>
         </div>
         <label>BPM <input type="number" id="seq-bpm" min="30" max="300" value="120"></label>
         <label>Snap <select id="seq-snap"><option value="0.25">1/16</option><option value="0.5">1/8</option><option value="1">1/4</option><option value="2">1/2</option><option value="0.3333333333333333">Triplet</option></select></label>
@@ -45,7 +46,7 @@
             <div class="seq-keys" id="seq-keys"></div><div class="seq-lanes" id="seq-lanes"><div id="seq-notes"></div><div id="seq-playhead" class="seq-playhead"></div></div>
         </div>
     </div>
-    <p class="seq-muted seq-instructions">Click to draw. Drag notes to move; drag the right edge to resize. Select a note to edit its exact values or delete it. Other tracks appear as faint notes.</p>
+    <p class="seq-muted seq-instructions">Left-click an empty cell to draw; left-click an existing note to delete. Drag to move or resize at the right edge. Shift-click to select for detailed editing. Use the Track selector to edit faint notes belonging to other tracks.</p>
     <div class="seq-inspector">
         <label>Note <select id="seq-selected"><option value="">Select a note</option></select></label>
         <label>Pitch <input type="number" id="seq-pitch" min="0" max="127" value="60"></label>

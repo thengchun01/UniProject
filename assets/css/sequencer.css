@@ -28,3 +28,5 @@
 .seq-playhead{position:absolute;top:0;bottom:0;width:2px;background:#e11d48;z-index:2;pointer-events:none}
 .seq-instructions{margin:7px 0 12px}
 @media(max-width:640px){.seq-panel{padding:10px}.seq-heading{align-items:flex-start}.seq-project,.seq-toolbar,.seq-trackbar,.seq-inspector{gap:8px}.seq-panel input[type=text]{width:120px}}
+
+.seq-panel input[type=range]{width:90px;min-height:20px;padding:0;accent-color:var(--studio-accent);cursor:pointer}
