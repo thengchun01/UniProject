@@ -55,7 +55,7 @@
         <button type="button" class="btn secondary" id="seq-add-note">Add note</button>
         <button type="button" class="btn secondary" id="seq-apply-note">Apply</button>
         <button type="button" class="btn secondary danger" id="seq-delete-note">Delete note</button>
-        <button type="button" class="btn primary" id="seq-practice">Open in Practice</button>
+        <button type="button" class="btn primary" id="seq-practice">Load into Piano</button>
     </div>
     <p class="seq-muted" id="seq-status" role="status">4/4 grid · Synthesized instrument previews · MIDI export preserves instrument programs.</p>
 </section>

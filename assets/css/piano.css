@@ -1943,3 +1943,17 @@ html[data-theme="dark"] .studio-page-hero .studio-hero-copy .eyebrow { color:#c4
 .falling-note-dot{width:8px;height:8px;border-radius:2px;background:#8b5cf6}
 .falling-note-dot.is-target{background:#eab308}
 .falling-note-dot.is-hit{background:#22c55e}
+
+/* Unified playing workspace; the library picker only lists unlocked versions. */
+.piano-workspace-status{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:8px 12px;margin-bottom:10px;border:1px solid var(--studio-border);border-radius:8px;background:var(--studio-panel);color:var(--studio-text)}
+.piano-workspace-status strong{font-size:14px}.piano-workspace-status span{font-size:12px;color:var(--studio-muted)}
+.piano-library-dialog{position:fixed;inset:0;margin:auto;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:0;border:1px solid var(--studio-border);border-radius:14px;background:var(--studio-panel);color:var(--studio-text);box-shadow:var(--shadow-md)}
+.piano-library-dialog::backdrop{background:rgba(0,0,0,.55)}
+.piano-library-body{display:flex;flex-direction:column;gap:10px;padding:22px}
+.piano-library-body h2{font-size:22px}.piano-library-body p:not(.eyebrow){font-size:13px;color:var(--studio-muted)}
+.piano-library-body label{font-size:12px;font-weight:600;color:var(--studio-muted)}
+.piano-library-body input,.piano-library-body select{width:100%;padding:8px;border:1px solid var(--studio-border);border-radius:8px;background:var(--studio-panel-2);color:var(--studio-text);font:inherit;font-size:13px}
+.piano-library-body option{padding:8px}
+.piano-library-body .modal-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#piano-app .transport{flex-wrap:wrap}
+#piano-app .transport-range{min-width:120px}

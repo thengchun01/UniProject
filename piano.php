@@ -5,6 +5,19 @@ $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
 $studio=StudioProgress::snapshot();
 $canSequence=$studio['ready'] && $studio['gates']['midi']['allowed'];
 if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
+$availablePieces=[];
+if($studio['ready']&&$studio['gates']['song']['allowed']){
+    try{
+        $stmt=db()->prepare("SELECT m.midi_id,m.file_name,m.difficulty,s.song_name
+            FROM midi_file m JOIN song s ON s.song_id=m.song_id
+            LEFT JOIN studio_unlocks u ON u.user_id=? AND u.item_type='song' AND u.item_key=CAST(s.song_id AS CHAR)
+            WHERE (m.file_path IS NOT NULL AND m.file_path<>'' OR m.notes IS NOT NULL AND m.notes<>'')
+            AND (?=1 OR u.user_id IS NOT NULL OR LOWER(TRIM(s.song_name))='mary had a little lamb')
+            ORDER BY s.song_name,m.file_name,m.midi_id");
+        $stmt->execute([StudioProgress::uid(),StudioProgress::adminPreview(StudioProgress::uid())?1:0]);
+        $availablePieces=$stmt->fetchAll(PDO::FETCH_ASSOC);
+    }catch(Throwable $e){$availablePieces=[];}
+}
 ?>
 <?php include 'includes/header.php'; ?>
 
@@ -21,11 +34,12 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
         </div>
 
         <div class="piano-actions studio-hero-actions">
+            <button class="btn secondary" id="btn-load-library" type="button"><?= psm_icon('music') ?> Load song</button>
             <?php if($studio['ready'] && $studio['gates']['midi']['allowed']): ?>
-            <label for="global-midi-upload" class="btn secondary">Import MIDI</label>
+            <label for="global-midi-upload" class="btn secondary">Load MIDI</label>
             <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
             <?php else: ?><a class="btn secondary studio-locked" href="<?= e(url_path('tutorial.php')) ?>" <?= studio_lock_attrs('MIDI import locked',studio_gate_message($studio['gates']['midi'])) ?>><?= psm_icon('lock') ?> Import MIDI · All lessons</a><?php endif; ?>
-            <button class="btn secondary danger" id="btn-reset" type="button">Reset</button>
+            <button class="btn secondary" id="btn-reset" type="button">Clear sheet</button>
             <button class="btn primary" id="btn-midi" type="button">
                 <span class="status-dot"></span>
                 <span id="midi-status-text">Connect MIDI</span>
@@ -33,8 +47,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
         </div>
         </div>
         <nav class="tabs studio-hero-modes" id="main-tabs" aria-label="Piano mode">
-            <button class="tab active" type="button" data-mode="practice">Practice</button>
-            <button class="tab" type="button" data-mode="play">Play</button>
+            <button class="tab active" type="button" data-mode="piano">Piano</button>
             <button class="tab" type="button" data-mode="history">History</button>
             <?php if($canSequence): ?>
                 <button class="tab" type="button" data-mode="sequencer">Sequencer</button>
@@ -48,12 +61,16 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
     <div id="song-load-banner" style="display:none; background:linear-gradient(90deg,#7c3aed22,#7c3aed11); border-left:4px solid var(--studio-accent); padding:10px 18px; font-size:0.9rem; align-items:center; gap:10px; flex-wrap:wrap;">
         <span id="song-load-banner-text">Loading song piece…</span>
         <span id="song-banner-stats" class="song-banner-stats"></span>
-        <a href="<?= BASE_URL ?>songs.php" style="margin-left:auto; font-size:0.82rem; color:var(--studio-accent); text-decoration:underline;">← Back to Songs</a>
+        <button class="btn secondary danger" id="btn-unload-song" type="button" style="margin-left:auto" hidden><?= psm_icon('close') ?> Unload song</button>
     </div>
 
     <div class="piano-workspace">
         <main class="piano-main">
             <section id="view-active" class="view-panel active-view">
+                <div class="piano-workspace-status" id="piano-workspace-status">
+                    <strong id="piano-workspace-state">Free practice</strong>
+                    <span id="piano-workspace-help">Play any keys to write notes on the blank sheet. Load a song to start a scored session.</span>
+                </div>
                 <div class="score-board">
                     <div class="stat-card song-info-card" id="song-info-panel" hidden>
                         <div class="song-info-head">
@@ -70,7 +87,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
 
                     <div class="stat-card track-card" id="midi-player-controls" hidden>
                         <div class="track-card-head">
-                            <div class="stat-label">MIDI Player</div>
+                            <div class="stat-label">Song session</div>
                             <div id="track-batch-controls" class="mini-actions" hidden>
                                 <button id="btn-tracks-enable-all" class="mini-btn" type="button">All</button>
                                 <button id="btn-tracks-disable-all" class="mini-btn" type="button">None</button>
@@ -92,8 +109,9 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
                         </div>
 
                         <div class="transport">
-                            <button id="btn-play-pause" class="round-btn" type="button" aria-label="Play or pause">Play</button>
-                            <button id="btn-transport-reset" class="round-btn" type="button" aria-label="Restart from beginning" title="Restart from beginning">↺</button>
+                            <button id="btn-play-pause" class="btn primary" type="button">Start session</button>
+                            <button id="btn-transport-reset" class="btn secondary" type="button" aria-label="Restart session" title="Restart session">Restart</button>
+                            <button id="btn-cancel-attempt" class="btn secondary danger" type="button" hidden>Cancel attempt</button>
                             <div class="transport-range">
                                 <input type="range" id="midi-progress" min="0" max="100" value="0" step="0.1">
                                 <span id="midi-time">0:00 / 0:00</span>
@@ -308,7 +326,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
 <div class="modal-overlay" id="modal-play-session">
     <div class="modal">
         <h2>Start Play Session?</h2>
-        <p>The song will stop at each note for your input. Each key press is recorded for analysis, and right or wrong answers move to the next note.</p>
+        <p>Play each note or chord to progress through the song. Correct and incorrect attempts are scored. Only finishing the entire selected arrangement saves a session in History.</p>
         <div class="modal-actions">
             <button class="btn secondary" id="btn-play-session-cancel" type="button">Not Now</button>
             <button class="btn primary" id="btn-play-session-start" type="button">Start Session</button>
@@ -316,4 +334,28 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
     </div>
 </div>
 
+<dialog class="piano-library-dialog" id="piano-library-dialog" aria-labelledby="piano-library-title">
+    <div class="piano-library-body">
+        <p class="eyebrow">SONG LIBRARY</p>
+        <h2 id="piano-library-title">Load a song</h2>
+        <?php if($availablePieces): ?>
+            <p>Choose an unlocked song version.</p>
+            <label for="piano-library-filter">Search songs</label>
+            <input id="piano-library-filter" type="search" placeholder="Search by song or version" autocomplete="off">
+            <label for="piano-library-piece">Song version</label>
+            <select id="piano-library-piece" size="7">
+                <?php foreach($availablePieces as $piece): ?>
+                    <option value="<?= (int)$piece['midi_id'] ?>"><?= e($piece['song_name'].' — '.$piece['file_name'].(!empty($piece['difficulty'])?' · '.$piece['difficulty']:'')) ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php else: ?>
+            <p><?= !$studio['gates']['song']['allowed']?e(studio_gate_message($studio['gates']['song'])):'No unlocked song versions are available yet. Browse the collection to unlock one.' ?></p>
+        <?php endif; ?>
+        <div class="modal-actions">
+            <button type="button" class="btn secondary" id="piano-library-close">Cancel</button>
+            <a class="btn secondary" href="<?= e(url_path('songs.php')) ?>">Browse collection</a>
+            <?php if($availablePieces): ?><button type="button" class="btn primary" id="piano-library-load">Load song</button><?php endif; ?>
+        </div>
+    </div>
+</dialog>
 <?php include 'includes/footer.php'; ?>

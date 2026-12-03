@@ -670,6 +670,7 @@
             reviewSession: null
         };
 
+        let loadGeneration=0, attemptGeneration=0, startingAttempt=false;
         const playback = {
             isPlaying: false,
             currentTime: 0,
@@ -698,10 +699,10 @@
         const fallingView=$("falling-note-view"),fallingCanvas=$("falling-note-canvas");
         const fallingColors=["#8b5cf6","#0891b2","#16a34a","#c2410c","#db2777","#2563eb"];
         try {if(localStorage.getItem("tasto-practice-display")==="falling")state.practiceDisplay="falling";}catch{}
-        function isFallingPractice(){return state.mode==="practice"&&state.practiceDisplay==="falling";}
+        function isFallingPractice(){return state.mode==="play"&&state.customTrackLoaded&&state.practiceDisplay==="falling";}
         function applyPracticeDisplay(){
             const active=isFallingPractice();
-            if($("practice-display-toolbar"))$("practice-display-toolbar").hidden=!isPracticeMode();
+            if($("practice-display-toolbar"))$("practice-display-toolbar").hidden=!isPlayMode()||!state.customTrackLoaded;
             if($("visualizer"))$("visualizer").hidden=active;
             if(fallingView)fallingView.hidden=!active;
             const label=ui.toggleStaffLabels?.closest("label");if(label)label.hidden=active;
@@ -709,7 +710,7 @@
                 const yes=b.dataset.practiceDisplay===state.practiceDisplay;
                 b.classList.toggle("active",yes);b.setAttribute("aria-pressed",String(yes));
             });
-            setElementText($("practice-display-help"),active?"Follow the falling notes. In manual practice, they wait for your input.":"Read the score and follow the highlighted keys.");
+            setElementText($("practice-display-help"),active?"Play each falling note or chord at the strike line.":"Read the score and follow the highlighted keys.");
             if(active){falling.targetKey=null;falling.notes=getVisiblePlaybackNotes();if(!falling.frame)falling.frame=requestAnimationFrame(drawFalling);}
             else{cancelAnimationFrame(falling.frame);falling.frame=0;}
         }
@@ -742,11 +743,11 @@
             }
             ctx.save();ctx.beginPath();ctx.rect(keyLeft,0,Math.max(0,keyRight-keyLeft),height);ctx.clip();
             keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
-            const chord=getCurrentTrainChord();
+            const chord=state.playSessionActive?getCurrentPlayChord():[];
             const target=chord[0]?.time;
             let time=playback.currentTime;
             if(!playback.isPlaying&&target!==undefined){
-                const key=String(state.trainIndex)+":"+target;
+                const key=String(state.playExpectedIndex)+":"+target;
                 if(falling.targetKey!==key){
                     const previous=falling.targetKey===null?target-.65:falling.targetTime;
                     falling.from=Math.max(target-.65,Math.min(previous,target-.18));
@@ -772,7 +773,7 @@
                 falling.targetKey=null;setFallingStatus("Listening · notes follow playback");
             }else{
                 falling.targetKey=null;
-                setFallingStatus(state.customTrackLoaded?(falling.notes.length?"Practice complete":"Select at least one track."):"Load a song from the library, MIDI import or Sequencer.");
+                setFallingStatus(falling.notes.length?"Ready · press Start session":"Select at least one track.");
             }
             // Notes fall toward the strike line. Duration is the length of each bar.
             if(state.customTrackLoaded){
@@ -783,7 +784,7 @@
                     if(n.time+n.duration<time-.04)continue;
                     const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
                     const expected=!playback.isPlaying&&target!==undefined&&Math.abs(n.time-target)<.05;
-                    const pressed=expected&&state.trainPressed.has(state.octaveFold?n.midi%12:n.midi);
+                    const pressed=expected&&state.playChordPressed.has(playNoteKey(n));
                     const sounding=playback.isPlaying&&n.time<=time&&n.time+n.duration>=time;
                     const y=hitY-(n.time-time)*pps;
                     const bottom=Math.min(hitY,y),top=y-Math.max(10,n.duration*pps);
@@ -1049,9 +1050,9 @@
 
         function resolveActualMidi(midi, source) {
             if (!state.octaveFold || (source !== "mouse" && source !== "keyboard" && source !== "touch")) return midi;
-            const chord = getCurrentTrainChord();
+            const chord = isPlayMode()?getCurrentPlayChord():getCurrentTrainChord();
             const match = chord.find(note => note.midi % 12 === midi % 12);
-            if (isPracticeMode() && match) return match.midi;
+            if ((isPlayMode()||isPracticeMode()) && match) return match.midi;
             return midi + (state.baseOctave - 4) * 12;
         }
 
@@ -1208,12 +1209,25 @@
             }
             const banner = $("song-load-banner");
             if (banner) banner.style.display = state.customTrackLoaded ? "flex" : "none";
+            setElementText($("song-load-banner-text"),state.songName);
+            if($("btn-unload-song"))$("btn-unload-song").hidden=!state.customTrackLoaded;
+            updateSessionControls();
         }
 
-        function loadMidiFile(file, midiId = null) {
+        async function confirmDiscardAttempt(){
+            if(!state.playSessionActive&&!startingAttempt)return true;
+            return window.PSMModal?await PSMModal.confirm({title:"Discard unfinished attempt?",message:"This attempt has not been completed and will not be saved to History.",confirmText:"Discard attempt",danger:true}):window.confirm("Discard this unfinished attempt?");
+        }
+        function clearPieceUrl(){
+            const url=new URL(window.location.href);url.searchParams.delete("piece_id");url.searchParams.delete("mode");window.history.replaceState(null,"",url);
+        }
+        async function loadMidiFile(file, midiId = null, requestId = null) {
             const MidiCtor = getMidiCtor();
-            if (!file || !MidiCtor) return;
-            file.arrayBuffer().then(buffer => {
+            if (!file || !MidiCtor) {if(file)PSMModal.toast("MIDI library unavailable. Refresh the page.","error");return;}
+            if(requestId===null){if(!await confirmDiscardAttempt())return;requestId=++loadGeneration;}
+            try {
+                const buffer=await file.arrayBuffer();
+                if(requestId!==loadGeneration)return;
                 const midi = new MidiCtor(buffer);
                 const timing = getMidiTimingInfo(midi);
                 const tracks = midi.tracks
@@ -1225,9 +1239,13 @@
                         program: item.track.channel===9?128:(item.track.instrument?.number || 0),
                         originalIndex: item.originalIndex
                     }));
-                if (!tracks.length) return;
+                if (!tracks.length) throw new Error("This MIDI file contains no playable notes.");
 
                 const finishLoad = () => {
+                    if(requestId!==loadGeneration)return;
+                    cancelPlaySession();
+                    clearPieceUrl();
+                    state.displayNotes=[];
                     stopPlayback();
                     state.customTrackLoaded = true;
                     state.songName = displaySongName(file);
@@ -1266,43 +1284,25 @@
                     show(ui.midiPlayerControls, true);
                     show(ui.trainControls, isPracticeMode() && state.customTrackLoaded);
                     clearLastNote();
-                    // A newly selected song starts in practice mode so the
-                    // transport Play button is available immediately.
-                    switchTab("practice");
                     rebuildTrackLists();
+                    switchTab("piano");
                     renderStaff();
                     updateSongInfo();
-                    resetTrainPosition();
                     setElementText(ui.dispMode, modeTitle(state.mode));
                     setElementText(ui.midiTime, "0:00 / " + formatTime(playback.duration));
                     if (ui.midiProgress) ui.midiProgress.value = 0;
                     updateTrainSeekLock();
                     updateLivePlayStats();
-                    if (isPracticeMode()) highlightNextTrainNote({ snapToNote: true });
-                    if (isPlayMode()) showPlaySessionPrompt();
+                    updateSessionControls();
                 };
 
-                if (tracks.length > 1 && ui.modalMultitrack) {
-                    ui.modalMultitrack.classList.add("open");
-                    const cleanup = () => {
-                        ui.btnMultitrackCancel.removeEventListener("click", cancel);
-                        ui.btnMultitrackContinue.removeEventListener("click", accept);
-                    };
-                    const cancel = () => {
-                        ui.modalMultitrack.classList.remove("open");
-                        cleanup();
-                    };
-                    const accept = () => {
-                        ui.modalMultitrack.classList.remove("open");
-                        cleanup();
-                        finishLoad();
-                    };
-                    ui.btnMultitrackCancel.addEventListener("click", cancel);
-                    ui.btnMultitrackContinue.addEventListener("click", accept);
-                } else {
-                    finishLoad();
-                }
-            });
+                // Track selection is available on the loaded-song toolbar.
+                finishLoad();
+            }catch(error){
+                if(requestId!==loadGeneration)return;
+                PSMModal.toast("Could not load MIDI: "+error.message,"error");
+                updateSongInfo();
+            }
         }
 
         function startPlayback() {
@@ -1371,9 +1371,7 @@
                 syncPracticeIndexToTime();
                 highlightNextTrainNote({ snapToNote: false });
             }
-            if (state.playSessionActive) {
-                markOverduePlayNotes();
-            }
+            // Scored song sessions advance only on user input.
             updateTransport();
             if (playback.currentTime >= playback.duration) {
                 stopPlayback(true);
@@ -1385,15 +1383,15 @@
                 }
                 scrollSheetToStart();
                 updateTransport();
-                if (state.playSessionActive) finishPlaySession();
+                // Listening to a transport alone must never save a performance.
                 return;
             }
             requestAnimationFrame(playbackLoop);
         }
 
         function updateTransport() {
-            if (ui.midiProgress && playback.duration > 0) {
-                ui.midiProgress.value = String((playback.currentTime / playback.duration) * 100);
+            if (ui.midiProgress) {
+                ui.midiProgress.value = String(playback.duration>0?(playback.currentTime/playback.duration)*100:0);
             }
             setElementText(ui.midiTime, formatTime(playback.currentTime) + " / " + formatTime(playback.duration));
             updatePlayhead();
@@ -1408,7 +1406,8 @@
 
         function updatePlayhead() {
             if(isFallingPractice())return;
-            if (!ui.playhead || !state.sheetMap.length) return;
+            if (!ui.playhead) return;
+            if(!state.customTrackLoaded||!state.sheetMap.length){ui.playhead.hidden=true;return;}
             let closest = state.sheetMap[0];
             for (const item of state.sheetMap) {
                 if (item.time <= playback.currentTime) closest = item;
@@ -1605,9 +1604,10 @@
         }
 
         function scheduleFinishPlaySession() {
-            if (state.playSessionFinishing) return;
-            state.playSessionFinishing = true;
-            setTimeout(finishPlaySession, 0);
+            if (state.playSessionFinishing||!state.playSessionActive)return;
+            state.playSessionFinishing=true;
+            const session=state.currentSession;
+            setTimeout(()=>{if(state.currentSession===session&&state.playSessionActive)finishPlaySession();},0);
         }
 
         function handlePracticeAttempt(actualMidi) {
@@ -1737,7 +1737,22 @@
             };
         }
 
+        function updateSessionControls(){
+            const loaded=state.customTrackLoaded,active=state.playSessionActive||startingAttempt;
+            const canStart=loaded&&getVisibleExpectedNotes().length>0&&!active;
+            if(ui.btnPlayPause){ui.btnPlayPause.disabled=!canStart;ui.btnPlayPause.style.opacity=canStart?"1":".55";ui.btnPlayPause.textContent=active?"Session in progress":"Start session";}
+            const restart=$("btn-transport-reset");if(restart)restart.disabled=!loaded||startingAttempt||!getVisibleExpectedNotes().length;
+            const cancel=$("btn-cancel-attempt");if(cancel)cancel.hidden=!active;
+            if($("btn-reset"))$("btn-reset").hidden=loaded;
+            if($("btn-unload-song"))$("btn-unload-song").hidden=!loaded;
+            ui.trackListContainer?.querySelectorAll("input").forEach(input=>input.disabled=active);
+            [ui.btnTracksEnableAll,ui.btnTracksDisableAll].forEach(button=>{if(button)button.disabled=active;});
+            setElementText($("piano-workspace-state"),loaded?(active?"Song session in progress":"Song ready to play"):"Free practice");
+            setElementText($("piano-workspace-help"),loaded?(active?"Finish every note to save your result. Cancelling or unloading discards the attempt.":"Choose sheet music or falling notes, select your tracks and start a scored session."):"Play any keys to write notes on the blank sheet. Load a song to start a scored session.");
+        }
+
         function updateLivePlayStats() {
+            updateSessionControls();
             const expectedCount = state.playExpectedNotes.length || getVisibleExpectedNotes().length;
             const stats = calculatePerformance(state.analysisEvents, expectedCount, Math.round(playback.currentTime * 1000), { useExpectedTotal: false });
             const consumed = Math.min(state.analysisEvents.length, expectedCount);
@@ -1749,7 +1764,7 @@
         }
 
         function showPlaySessionPrompt() {
-            if (!isPlayMode() || !state.customTrackLoaded || state.playSessionActive) return;
+            if (!isPlayMode() || !state.customTrackLoaded || state.playSessionActive||startingAttempt||!getVisibleExpectedNotes().length) return;
             stopPlayback();
             state.playSessionPromptOpen = true;
             state.playSessionComplete = false;
@@ -1763,8 +1778,13 @@
         }
 
         async function beginPlaySession() {
-            if (!state.customTrackLoaded || !isPlayMode()) return;
-            await initAudio();
+            if (!state.customTrackLoaded || !isPlayMode()||state.playSessionActive||startingAttempt||!getVisibleExpectedNotes().length) return;
+            const generation=++attemptGeneration;startingAttempt=true;updateSessionControls();
+            hidePlaySessionPrompt();
+            try{await initAudio();}catch(error){if(generation===attemptGeneration){startingAttempt=false;updateSessionControls();PSMModal.toast("Audio could not start: "+error.message,"error");}return;}
+            if(generation!==attemptGeneration)return;
+            startingAttempt=false;
+            if(!state.customTrackLoaded||!isPlayMode()||!getVisibleExpectedNotes().length){updateSessionControls();return;}
             hidePlaySessionPrompt();
             stopPlayback();
             releaseAllManualNotes();
@@ -1806,6 +1826,7 @@
         }
 
         function cancelPlaySession() {
+            attemptGeneration++;startingAttempt=false;
             hidePlaySessionPrompt();
             stopPlayback();
             releaseAllManualNotes();
@@ -1814,7 +1835,10 @@
             state.isRecording = false;
             state.currentSession = null;
             state.activeNotes.clear();
+            state.analysisEvents=[];
+            state.playExpectedNotes=[];
             state.playExpectedIndex = 0;
+            playback.currentTime=0;playback.nextIndex=0;
             state.playChordPressed.clear();
             state.playPromptStartedAt = 0;
             state.playSessionFinishing = false;
@@ -1823,17 +1847,18 @@
                 ui.btnPlayPause.style.opacity = "0.55";
             }
             document.querySelectorAll(".train-hint").forEach(key => key.classList.remove("train-hint"));
+            falling.targetKey=null;
+            updateTransport();
             updateLivePlayStats();
         }
 
         function finishPlaySession() {
             const session = state.currentSession;
-            if (!session && !state.playSessionActive) return;
+            if(!session||!state.playSessionActive||!state.playExpectedNotes.length||state.playExpectedIndex<state.playExpectedNotes.length||state.analysisEvents.length<state.playExpectedNotes.length)return;
             // Natural completion only (sole caller is the song-end path), so
             // let sounding notes ring out instead of cutting them.
             stopPlayback(true);
             releaseAllManualNotes();
-            markOverduePlayNotes(true);
             flushRecordingNotes();
             hidePlaySessionPrompt();
             state.playSessionActive = false;
@@ -1996,12 +2021,13 @@
         }
 
         function switchTab(mode) {
+            if(["piano","practice","play"].includes(mode))mode=state.customTrackLoaded?"play":"practice";
             if(mode==="sequencer" && root.dataset.canSequence!=="1")return;
             if (mode === "play" && state.mode === "play" && state.playSessionActive) return;
             if (mode !== "history") {
                 stopHistoryReplay(true);
             }
-            if (state.playSessionActive && mode !== "play") {
+            if ((state.playSessionActive||startingAttempt) && mode !== "play") {
                 cancelPlaySession();
             } else if (mode !== "play") {
                 hidePlaySessionPrompt();
@@ -2017,10 +2043,11 @@
             const banner=$("song-load-banner");
             if(workspace)workspace.hidden=editing;
             if(editor)editor.hidden=!editing;
-            if(actions)actions.hidden=editing;
-            if(banner)banner.hidden=editing;
+            const pianoVisible=mode==="practice"||mode==="play";
+            if(actions)actions.hidden=!pianoVisible;
+            if(banner)banner.hidden=!pianoVisible;
             window.dispatchEvent(new CustomEvent("psm:piano-mode",{detail:{mode}}));
-            document.querySelectorAll("#piano-app .tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode === mode));
+            document.querySelectorAll("#piano-app .tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode === (pianoVisible?"piano":mode)));
             document.querySelectorAll("#piano-app .view-panel").forEach(panel => panel.classList.remove("active-view"));
             if(editing){setElementText(ui.dispMode,"Sequencer");return;}
             if (mode === "analysis") {
@@ -2035,11 +2062,7 @@
             setElementText(ui.dispMode, modeTitle(mode));
             show(ui.trainControls, isPracticeMode() && state.customTrackLoaded);
             show(ui.livePanel, isPlayMode() && state.customTrackLoaded);
-            if (ui.btnPlayPause) {
-                const canUseTransport = !!state.playbackNotes.length && !isPlayMode();
-                ui.btnPlayPause.disabled = !canUseTransport;
-                ui.btnPlayPause.style.opacity = canUseTransport ? "1" : "0.55";
-            }
+            updateSessionControls();
             updateTrainSeekLock();
             updateLivePlayStats();
             if (isPracticeMode()) {
@@ -2050,7 +2073,7 @@
             } else {
                 document.querySelectorAll(".train-hint").forEach(key => key.classList.remove("train-hint"));
             }
-            if (isPlayMode()) showPlaySessionPrompt();
+            if(isPlayMode()&&!state.playSessionActive){falling.targetKey=null;updateTransport();}
         }
 
         function getSessionDurationSeconds(session) {
@@ -2285,6 +2308,7 @@
         }
 
         function saveSession(session, options = {}) {
+            if(session?.completed_song!==true||!session.expected_notes||!Array.isArray(session.analysis)||session.analysis.length<session.expected_notes)return;
             session.song_name = sessionSongName(session, state.songName);
             session.song_file_name = session.song_file_name || state.songFileName || session.song_name;
             session.summary = session.summary || {};
@@ -2553,7 +2577,9 @@
         }
 
         function resetPiano() {
+            loadGeneration++;
             cancelPlaySession();
+            clearPieceUrl();
             stopHistoryReplay(true);
             stopPlayback();
             if (synth && synth.releaseAll) synth.releaseAll();
@@ -2600,7 +2626,9 @@
             show($("btn-analysis-export-midi"), false);
             if (ui.globalMidiUpload) ui.globalMidiUpload.value = "";
             document.querySelectorAll(".active-key,.train-hint,.last-note").forEach(key => key.classList.remove("active-key", "train-hint", "last-note"));
+            switchTab("piano");
             renderStaff();
+            updateTransport();
             updateTrainSeekLock();
             updateLivePlayStats();
         }
@@ -2668,13 +2696,33 @@
             ui.scrollZoneRight.classList.toggle("at-limit", ui.keyboard.scrollLeft >= ui.keyboard.scrollWidth - ui.keyboard.clientWidth - 2);
         }
 
-        document.querySelectorAll("#piano-app .tab[data-mode]").forEach(tab => tab.addEventListener("click", () => switchTab(tab.dataset.mode)));
+        document.querySelectorAll("#piano-app .tab[data-mode]").forEach(tab=>tab.addEventListener("click",async()=>{
+            if(tab.dataset.mode==="piano"&&(isPlayMode()||isPracticeMode()))return;
+            if(!await confirmDiscardAttempt())return;
+            switchTab(tab.dataset.mode);
+        }));
+        window.addEventListener("beforeunload",event=>{if(state.playSessionActive||startingAttempt){event.preventDefault();event.returnValue="";}});
+        const libraryDialog=$("piano-library-dialog"),libraryPiece=$("piano-library-piece"),libraryFilter=$("piano-library-filter");
+        const libraryOptions=Array.from(libraryPiece?.options||[]).map(o=>({value:o.value,label:o.textContent}));
+        $("btn-load-library")?.addEventListener("click",()=>{if(libraryFilter)libraryFilter.value="";filterLibrary();libraryDialog?.showModal();});
+        $("piano-library-close")?.addEventListener("click",()=>libraryDialog?.close());
+        function filterLibrary(){
+            if(!libraryPiece)return;
+            const q=(libraryFilter?.value||"").trim().toLowerCase();
+            libraryPiece.replaceChildren();
+            libraryOptions.filter(o=>o.label.toLowerCase().includes(q)).forEach(o=>libraryPiece.add(new Option(o.label,o.value)));
+            if(libraryPiece.options.length)libraryPiece.selectedIndex=0;
+            if($("piano-library-load"))$("piano-library-load").disabled=!libraryPiece.options.length;
+        }
+        libraryFilter?.addEventListener("input",filterLibrary);
+        $("piano-library-load")?.addEventListener("click",()=>{const id=Number(libraryPiece?.value||0);if(!id)return;libraryDialog?.close();loadLibraryPiece(id);});
+        libraryPiece?.addEventListener("dblclick",()=>{$("piano-library-load")?.click();});
         document.querySelectorAll("[data-practice-display]").forEach(button=>button.addEventListener("click",()=>{
             state.practiceDisplay=button.dataset.practiceDisplay;
             try{localStorage.setItem("tasto-practice-display",state.practiceDisplay);}catch{}
             applyPracticeDisplay();
-            if(isFallingPractice())highlightNextTrainNote({snapToNote:false});
-            else {renderStaff();updateTransport();highlightNextTrainNote({snapToNote:false});}
+            if(isFallingPractice())highlightPlayExpectedNote();
+            else {renderStaff();updateTransport();highlightPlayExpectedNote();}
         }));
         $("falling-note-speed")?.addEventListener("change",event=>{falling.lookAhead=Number(event.target.value)||4;});
         // Copy the loaded practice arrangement, or load an exported editor copy.
@@ -2697,19 +2745,13 @@
             if (ui.midiStatusDot) ui.midiStatusDot.className = "status-dot connected";
         }
 
-        ui.globalMidiUpload?.addEventListener("change", event => loadMidiFile(event.target.files[0]));
-        ui.btnPlayPause?.addEventListener("click", () => {
-            if (isPlayMode() && !state.playSessionActive) {
-                showPlaySessionPrompt();
-                return;
-            }
-            if (isPlayMode()) return;
-            initAudio().then(() => playback.isPlaying ? stopPlayback() : startPlayback());
+        ui.globalMidiUpload?.addEventListener("change", event=>{const file=event.target.files[0];event.target.value="";if(file)loadMidiFile(file);});
+        ui.btnPlayPause?.addEventListener("click",()=>showPlaySessionPrompt());
+        $("btn-transport-reset")?.addEventListener("click",async()=>{
+            if(!state.customTrackLoaded||!await confirmDiscardAttempt())return;
+            cancelPlaySession();beginPlaySession();
         });
-        // Whole restart from the transport bar: back to the beginning.
-        $("btn-transport-reset")?.addEventListener("click", () => {
-            retryPracticeSession();
-        });
+        $("btn-cancel-attempt")?.addEventListener("click",async()=>{if(await confirmDiscardAttempt())cancelPlaySession();});
         ui.midiProgress?.addEventListener("input", event => {
             if (isPlayMode()) {
                 updateTransport();
@@ -2751,8 +2793,10 @@
             setHistoryReplayPosition((Number(event.target.value) / 100) * (historyReplay.duration || 0));
             if (wasPlaying) startHistoryReplay();
         });
-        $("btn-reset")?.addEventListener("click", resetPiano);
-        $("btn-discard-song")?.addEventListener("click", resetPiano);
+        $("btn-reset")?.addEventListener("click",async()=>{if(await confirmDiscardAttempt())resetPiano();});
+        const unload=async()=>{if(await confirmDiscardAttempt())resetPiano();};
+        $("btn-unload-song")?.addEventListener("click",unload);
+        $("btn-discard-song")?.addEventListener("click",unload);
         $("btn-modal-close")?.addEventListener("click", () => ui.modalSession?.classList.remove("open"));
         ui.btnExportMidi?.addEventListener("click", () => {
             const sessions = getSessions();
@@ -2962,110 +3006,43 @@
         renderStaff();
         loadHistory();
         const requestedMode = new URLSearchParams(window.location.search).get("mode");
-        const defaultMode=root.dataset.canSequence==="1"&&!Number(root.dataset.pieceId||0)?"sequencer":"practice";
-        switchTab((["practice", "play", "analysis", "history"].includes(requestedMode) || (requestedMode==="sequencer"&&root.dataset.canSequence==="1")) ? requestedMode : defaultMode);
+        const defaultMode=root.dataset.canSequence==="1"&&!Number(root.dataset.pieceId||0)?"sequencer":"piano";
+        switchTab((["piano","practice", "play", "analysis", "history"].includes(requestedMode) || (requestedMode==="sequencer"&&root.dataset.canSequence==="1")) ? requestedMode : defaultMode);
 
-        // ── Auto-load a song piece from the database ──────────────────────────
-        const pieceId = Number(root?.dataset?.pieceId || 0);
-        if (pieceId > 0) {
-            const banner     = document.getElementById("song-load-banner");
-            const bannerText = document.getElementById("song-load-banner-text");
-
-            if (banner) banner.style.display = "flex";
-            if (bannerText) bannerText.textContent = "Loading song piece…";
-
-            const apiBase = window.PSM_CONFIG?.apiBase || "api";
-            fetch(apiBase + "/get_song_piece.php?piece_id=" + pieceId)
-                .then(r => r.json())
-                .then(data => {
-                    if (!data.success) throw new Error(data.message || "Failed to load piece.");
-
-                    const label = data.song_name + " – " + data.piece_name;
-
-                    if (data.type === "midi_file" && data.file_url) {
-                        // Fetch the physical MIDI file and pipe it through loadMidiFile
-                        return fetch(data.file_url)
-                            .then(r => r.blob())
-                            .then(blob => {
-                                const file = new File([blob], label + ".mid", { type: "audio/midi" });
-                                loadMidiFile(file, pieceId);
-                                if (bannerText) bannerText.textContent = "Loaded: " + label;
-                            });
-                    }
-
-                    if (data.type === "json_notes" && Array.isArray(data.notes)) {
-                        // Convert JSON note array into the internal playback format
-                        const BPM = 120;
-                        const SEC_PER_BEAT = 60 / BPM;
-
-                        stopPlayback();
-                        state.customTrackLoaded = true;
-                        state.songName     = label;
-                        state.songFileName = label;
-                        state.midiId = pieceId;
-                        state.sourceBpm = BPM;
-                        state.loadedTracks = [{ name: data.piece_name, notes: data.notes }];
-                        state.timeSignatureNumerator   = 4;
-                        state.timeSignatureDenominator = 4;
-                        state.measureBeats = 4;
-                        state.playbackNotes = [];
-
-                        data.notes.forEach(note => {
-                            const beat         = Number(note.beat ?? 0);
-                            const durBeats     = Number(note.durationBeats ?? 1);
-                            const timeSeconds  = beat * SEC_PER_BEAT;
-                            const durSeconds   = durBeats * SEC_PER_BEAT;
-                            const midi         = Number(note.midi ?? 60);
-
-                            state.playbackNotes.push({
-                                name:          note.name || midiName(midi),
-                                midi,
-                                time:          timeSeconds,
-                                beat,
-                                duration:      durSeconds,
-                                durationBeats: durBeats,
-                                ticks:         null,
-                                durationTicks: null,
-                                velocity:      80,
-                                trackIndex:    0
-                            });
-                        });
-
-                        state.playbackNotes.sort((a, b) => a.time - b.time);
-                        playback.duration    = state.playbackNotes.length
-                            ? Math.max(...state.playbackNotes.map(n => n.time + n.duration))
-                            : 0;
-                        playback.currentTime = 0;
-                        playback.nextIndex   = 0;
-
-                        show(ui.midiPlayerControls, true);
-                        show(ui.trainControls, isPracticeMode() && state.customTrackLoaded);
-                        clearLastNote();
-                        // A newly selected song starts in practice mode so the
-                        // transport Play button is available immediately.
-                        switchTab("practice");
-                        rebuildTrackLists();
-                        renderStaff();
-                        updateSongInfo();
-                        resetTrainPosition();
-                        setElementText(ui.dispMode, "Practice");
-                        setElementText(ui.midiTime, "0:00 / " + formatTime(playback.duration));
-                        if (ui.midiProgress) ui.midiProgress.value = 0;
-                        updateTrainSeekLock();
-                        updateLivePlayStats();
-                        if (isPracticeMode()) highlightNextTrainNote({ snapToNote: true });
-
-                        if (bannerText) bannerText.textContent = "Loaded: " + label;
-                        return;
-                    }
-
-                    throw new Error("Unknown piece type.");
-                })
-                .catch(err => {
-                    if (bannerText) bannerText.textContent = "Could not load piece: " + err.message;
-                    console.error("[Piano] Song load error:", err);
-                });
+        // Shared library loader for the in-page picker and direct song links.
+        async function loadLibraryPiece(pieceId){
+            if(!pieceId||!await confirmDiscardAttempt())return;
+            const requestId=++loadGeneration;
+            const banner=$("song-load-banner"),bannerText=$("song-load-banner-text");
+            if(banner){banner.hidden=false;banner.style.display="flex";}
+            setElementText(bannerText,"Loading song piece…");
+            try{
+                const apiBase=window.PSM_CONFIG?.apiBase||"api";
+                const response=await fetch(apiBase+"/get_song_piece.php?piece_id="+encodeURIComponent(pieceId));
+                const data=await response.json();if(requestId!==loadGeneration)return;
+                if(!response.ok||!data.success)throw Error(data.message||"Failed to load piece.");
+                const label=data.song_name+" – "+data.piece_name;
+                if(data.type==="midi_file"&&data.file_url){
+                    const response=await fetch(data.file_url);if(!response.ok)throw Error("MIDI file not available.");
+                    const blob=await response.blob();if(requestId!==loadGeneration)return;
+                    await loadMidiFile(new File([blob],label+".mid",{type:"audio/midi"}),pieceId,requestId);return;
+                }
+                if(data.type!=="json_notes"||!Array.isArray(data.notes)||!data.notes.length)throw Error("Piece has no playable notes.");
+                const BPM=120,SEC_PER_BEAT=60/BPM;
+                const notes=data.notes.map(n=>{const beat=Number(n.beat??0),durationBeats=Number(n.durationBeats??1),midi=Number(n.midi??60);return {name:n.name||midiName(midi),midi,time:beat*SEC_PER_BEAT,beat,duration:durationBeats*SEC_PER_BEAT,durationBeats,ticks:null,durationTicks:null,velocity:80,trackIndex:0};}).filter(n=>Number.isFinite(n.time)&&Number.isFinite(n.duration)&&n.duration>0&&Number.isInteger(n.midi)&&n.midi>=0&&n.midi<=127).sort((a,b)=>a.time-b.time);
+                if(!notes.length)throw Error("Piece has no valid notes.");
+                cancelPlaySession();clearPieceUrl();state.displayNotes=[];stopPlayback();
+                state.customTrackLoaded=true;state.songName=label;state.songFileName=label;state.midiId=pieceId;state.sourceBpm=BPM;
+                state.loadedTracks=[{name:data.piece_name,notes:data.notes}];state.timeSignatureNumerator=4;state.timeSignatureDenominator=4;state.measureBeats=4;
+                state.playbackNotes=notes;playback.duration=Math.max(...notes.map(n=>n.time+n.duration));playback.currentTime=0;playback.nextIndex=0;
+                show(ui.midiPlayerControls,true);clearLastNote();rebuildTrackLists();switchTab("piano");renderStaff();updateSongInfo();updateTransport();updateTrainSeekLock();updateLivePlayStats();
+            }catch(error){
+                if(requestId!==loadGeneration)return;
+                PSMModal.toast("Could not load song: "+error.message,"error");updateSongInfo();
+            }
         }
+        const pieceId=Number(root.dataset.pieceId||0);
+        if(pieceId>0)loadLibraryPiece(pieceId);
     }
 
     function initGamePage() {

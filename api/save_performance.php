@@ -65,6 +65,10 @@ try {
     $accuracy = (float) ($summary['accuracy'] ?? 0);
     $score = (int) ($summary['score'] ?? 0);
     $expectedNotes = (int) ($summary['expected_notes'] ?? $input['expected_notes'] ?? 0);
+    // Incomplete attempts and free practice must not enter performance history.
+    if(($input['completed_song']??false)!==true || ($input['mode']??'')!=='play' || $expectedNotes<=0 || count($analysis)<$expectedNotes){
+        api_response(['success'=>false,'message'=>'Only completed song sessions can be saved.'],400);
+    }
     $avgTimingMs = $timingValues ? (int) round(array_sum($timingValues) / count($timingValues)) : 0;
 
     $db = db();
