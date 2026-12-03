@@ -27,7 +27,7 @@
         <label>Snap <select id="seq-snap"><option value="0.25">1/16</option><option value="0.5">1/8</option><option value="1">1/4</option><option value="2">1/2</option><option value="0.3333333333333333">Triplet</option></select></label>
         <label>Length <select id="seq-length"><option value="0.25">1/16</option><option value="0.5">1/8</option><option value="1" selected>1/4</option><option value="2">1/2</option><option value="4">Whole</option></select></label>
         <label>Bars <input type="number" id="seq-bars" min="1" max="256" value="8"></label>
-        <label>Zoom <select id="seq-zoom"><option value="40">Compact</option><option value="64" selected>Normal</option><option value="100">Wide</option></select></label>
+        <label>Zoom <select id="seq-zoom" title="Ctrl + plus/minus to zoom; Ctrl + 0 to reset"><option value="16">25%</option><option value="24">38%</option><option value="32">50%</option><option value="40">63%</option><option value="48">75%</option><option value="64" selected>100%</option><option value="80">125%</option><option value="100">156%</option><option value="128">200%</option><option value="160">250%</option><option value="200">313%</option></select></label>
         <div class="seq-actions">
             <button type="button" class="btn secondary" id="seq-undo">Undo</button><button type="button" class="btn secondary" id="seq-redo">Redo</button>
             <button type="button" class="btn secondary" id="seq-quantize">Quantize track</button>
@@ -46,7 +46,7 @@
             <div class="seq-keys" id="seq-keys"></div><div class="seq-lanes" id="seq-lanes"><div id="seq-notes"></div><div id="seq-playhead" class="seq-playhead"></div></div>
         </div>
     </div>
-    <p class="seq-muted seq-instructions">Left-click an empty cell to draw; left-click an existing note to delete. Drag to move or resize at the right edge. Shift-click to select for detailed editing. Use the Track selector to edit faint notes belonging to other tracks.</p>
+    <p class="seq-muted seq-instructions">Left-click to draw or select a note. Right-click to delete. Drag to move or resize at the right edge. Ctrl + plus/minus to zoom; Ctrl + 0 to reset. Use the Track selector to edit faint notes belonging to other tracks.</p>
     <div class="seq-inspector">
         <label>Note <select id="seq-selected"><option value="">Select a note</option></select></label>
         <label>Pitch <input type="number" id="seq-pitch" min="0" max="127" value="60"></label>

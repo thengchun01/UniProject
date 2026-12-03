@@ -161,7 +161,19 @@ $("name").onchange=e=>{checkpoint();project.name=e.target.value.trim().slice(0,8
 $("bpm").onchange=e=>{checkpoint();project.bpm=clamp(num(e.target.value,120),30,300);changed();};
 $("bars").onchange=e=>{checkpoint();const end=Math.max(0,...project.tracks.flatMap(t=>t.notes.map(n=>n.beat+n.duration)));project.bars=clamp(Math.max(Math.ceil(end/4),Math.round(num(e.target.value,8))),1,256);position=Math.min(position,project.bars*4);changed();};
 $("snap").onchange=e=>{step=Number(e.target.value);render();};
-$("zoom").onchange=e=>{zoom=Number(e.target.value);render();};
+const zoomLevels=[16,24,32,40,48,64,80,100,128,160,200];
+function setZoom(value){
+ if(drag)return;
+ const roll=$("roll"),visibleWidth=Math.max(0,roll.clientWidth-58);
+ const centerBeat=(roll.scrollLeft+visibleWidth/2)/zoom;
+ zoom=value; $("zoom").value=String(zoom);render();
+ roll.scrollLeft=Math.max(0,centerBeat*zoom-visibleWidth/2);
+}
+function zoomBy(direction){
+ const i=zoomLevels.indexOf(zoom);
+ setZoom(zoomLevels[clamp(i+direction,0,zoomLevels.length-1)]);
+}
+$("zoom").onchange=e=>setZoom(Number(e.target.value));
 $("track").onchange=e=>{trackIndex=Number(e.target.value);selected=null;render();};
 $("track-name").onchange=e=>{checkpoint();current().name=e.target.value.trim().slice(0,60)||"Track";changed();};
 $("program").onchange=e=>{checkpoint();current().program=Number(e.target.value);changed();};
@@ -178,7 +190,7 @@ $("lanes").addEventListener("pointerdown",e=>{
  if(e.button!==0)return;suppressGridClick=false;const b=e.target.closest(".seq-note");
  if(b&&Number(b.dataset.track)===trackIndex){
    const n=current().notes.find(x=>x.id===b.dataset.note);if(!n)return;e.preventDefault();stop();selected=n.id;
-   drag={n,b,old:clone(n),before:clone(project),x:e.clientX,y:e.clientY,resize:e.target.classList.contains("seq-note-edge"),selectOnly:e.shiftKey,moved:false};
+   drag={n,b,old:clone(n),before:clone(project),x:e.clientX,y:e.clientY,resize:e.target.classList.contains("seq-note-edge"),moved:false};
    b.setPointerCapture(e.pointerId);return;
  }
  if(e.pointerType==="touch")return; // touch scroll is preserved; tap draws via click below
@@ -197,15 +209,31 @@ function finishDrag(cancel){
  if(!drag)return;const d=drag;drag=null;suppressGridClick=true;
  if(cancel){Object.assign(d.n,d.old);render();return;}
  if(!d.moved){
-   // Shift-click selects for the inspector; ordinary left-click deletes.
-   if(d.selectOnly){selected=d.n.id;render();audition(d.n.midi);return;}
-   selected=d.n.id;removeNote();status("Note deleted. Undo to restore it.");return;
+   // Left-click selects; the context-menu handler owns deletion.
+   selected=d.n.id;render();audition(d.n.midi);return;
  }
  undo.push(d.before);if(undo.length>40)undo.shift();redo=[];
  project.bars=Math.max(project.bars,Math.ceil((d.n.beat+d.n.duration)/4));dirty=true;render();draft();audition(d.n.midi);
 }
+$("roll").addEventListener("contextmenu",e=>{
+ e.preventDefault();
+ const note=e.target.closest(".seq-note");
+ if(drag||!note||Number(note.dataset.track)!==trackIndex)return;
+ selected=note.dataset.note;removeNote();status("Note deleted. Undo to restore it.");
+});
 $("lanes").addEventListener("pointerup",()=>finishDrag(false));$("lanes").addEventListener("pointercancel",()=>finishDrag(true));$("lanes").addEventListener("lostpointercapture",()=>{if(drag)finishDrag(true);});
-window.addEventListener("keydown",e=>{if(panel.hidden||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.key==="Delete"){e.preventDefault();removeNote();}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();(e.shiftKey?$("redo"):$("undo")).click();}});
+window.addEventListener("keydown",e=>{
+ if(panel.hidden)return;
+ if((e.ctrlKey||e.metaKey)&&!e.altKey){
+   const plus=e.key==="+"||e.key==="="||e.code==="NumpadAdd";
+   const minus=e.key==="-"||e.key==="_"||e.code==="NumpadSubtract";
+   if(plus||minus){e.preventDefault();zoomBy(plus?1:-1);return;}
+   if(e.key==="0"||e.code==="Numpad0"){e.preventDefault();setZoom(64);return;}
+ }
+ if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable)return;
+ if(e.key==="Delete"){e.preventDefault();removeNote();}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();(e.shiftKey?$("redo"):$("undo")).click();}
+},{capture:true});
 window.addEventListener("psm:piano-mode",e=>{if(e.detail.mode!=="sequencer")stop();else requestAnimationFrame(()=>{render();if(!$("roll").dataset.positioned){scrollPitch();$("roll").dataset.positioned="1";}});});
 window.addEventListener("pagehide",()=>{stop();draft();});
 for(let n=127;n>=0;n--){const b=document.createElement("button");b.type="button";b.className="seq-key"+(nameOf(n).includes("#")?" is-black":"");b.textContent=nameOf(n);b.tabIndex=-1;b.onclick=()=>{ $("pitch").value=n;audition(n); };$("keys").append(b);}
