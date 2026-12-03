@@ -131,13 +131,13 @@ include __DIR__ . '/includes/header.php';
         <section class="workspace-panel">
             <div class="workspace-panel-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>Management tools</h2></div></div>
             <div class="workspace-shortcuts">
-                <a href="<?= e(url_path('schedule.php')) ?>"><span>📅</span><strong>Schedule</strong><small>Classes and timetable</small></a>
-                <a href="<?= e(url_path('transactions.php')) ?>"><span>💳</span><strong>Transactions</strong><small>Fees and commissions</small></a>
+                <a href="<?= e(url_path('schedule.php')) ?>"><span><?= psm_icon('calendar') ?></span><strong>Schedule</strong><small>Classes and timetable</small></a>
+                <a href="<?= e(url_path('transactions.php')) ?>"><span><?= psm_icon('wallet') ?></span><strong>Transactions</strong><small>Fees and commissions</small></a>
                 <?php if ($role === 'ADMIN'): ?>
-                    <a href="<?= e(url_path('courses.php')) ?>"><span>🎼</span><strong>Courses</strong><small>Course presets and fees</small></a>
-                    <a href="<?= e(url_path('admin/users.php')) ?>"><span>👥</span><strong>Users</strong><small>Accounts and permissions</small></a>
+                    <a href="<?= e(url_path('courses.php')) ?>"><span><?= psm_icon('music') ?></span><strong>Courses</strong><small>Course presets and fees</small></a>
+                    <a href="<?= e(url_path('admin/users.php')) ?>"><span><?= psm_icon('users') ?></span><strong>Users</strong><small>Accounts and permissions</small></a>
                 <?php endif; ?>
-                <a href="<?= e(url_path('account.php')) ?>"><span>👤</span><strong>My account</strong><small>Profile and activity</small></a>
+                <a href="<?= e(url_path('account.php')) ?>"><span><?= psm_icon('user') ?></span><strong>My account</strong><small>Profile and activity</small></a>
             </div>
         </section>
     </div>

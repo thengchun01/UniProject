@@ -84,7 +84,7 @@ include __DIR__ . '/../includes/header.php';
                 <li>
                     <a <?= $secLocked ? 'aria-disabled="true" style="opacity:.55;pointer-events:none;"' : 'href="?id='.$topicId.'&amp;section='.$sec['section_id'].'"' ?> class="<?= $isActive ? 'active' : '' ?>">
                         <div class="section-status <?= $secCompleted ? 'completed' : '' ?>">
-                            <?= $secCompleted ? '✓' : ($secLocked ? '🔒' : ($index + 1)) ?>
+                            <?= $secCompleted ? '✓' : ($secLocked ? psm_icon('lock') : ($index + 1)) ?>
                         </div>
                         Part <?= $index + 1 ?>
                     </a>
@@ -142,7 +142,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <div style="width:100px; text-align:right;">
                     <button onclick="document.getElementById('keyboardModal').style.display='flex'" style="background:none; border:none; cursor:pointer; color:var(--studio-muted); font-size:13px; text-decoration:underline;">
-                        ⌨️ Controls
+                        <?= psm_icon('keyboard') ?> Controls
                     </button>
                 </div>
             </div>
@@ -151,7 +151,7 @@ include __DIR__ . '/../includes/header.php';
             <div id="keyboardModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
                 <div style="background:var(--studio-panel); padding:24px; border-radius:12px; max-width:500px; width:90%; position:relative; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
                     <button type="button" class="kb-modal-close" onclick="document.getElementById('keyboardModal').style.display='none'" aria-label="Close controls" title="Close" style="position:absolute; top:8px; right:8px; z-index:1; min-width:44px; min-height:44px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border:none; border-radius:8px; font-size:24px; line-height:1; cursor:pointer; color:var(--studio-muted);"><span aria-hidden="true" style="pointer-events:none;">&times;</span></button>
-                    <h2 style="margin-top:0; font-size:20px; display:flex; align-items:center; gap:8px;">⌨️ Keyboard Controls</h2>
+                    <h2 style="margin-top:0; font-size:20px; display:flex; align-items:center; gap:8px;"><?= psm_icon('keyboard') ?> Keyboard Controls</h2>
                     <p style="color:var(--studio-muted); font-size:14px; margin-bottom:20px;">Use your computer keyboard to play the piano.</p>
                     
                     <div style="background:var(--studio-bg); padding:16px; border-radius:8px; border:1px solid var(--studio-border); margin-bottom:16px;">
@@ -175,7 +175,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <!-- Login overlay shown only to guests when the section has interactive keys -->
                 <div id="piano-login-overlay" style="display:none; position:absolute; inset:0; background:rgba(255,255,255,0.88); backdrop-filter:blur(4px); z-index:10; flex-direction:column; justify-content:center; align-items:center; gap:10px; text-align:center; padding:20px;">
-                    <span style="font-size:32px;">🔒</span>
+                    <span style="font-size:32px;"><?= psm_icon('lock') ?></span>
                     <p style="margin:0; font-weight:600; font-size:15px; color:#333;">Sign in to play this exercise</p>
                     <p style="margin:0; font-size:13px; color:#666;">Track your progress and earn XP by logging into your account.</p>
                     <a href="../account.php?mode=login" style="margin-top:8px; background:var(--primary-color); color:#fff; padding:9px 22px; border-radius:6px; text-decoration:none; font-size:14px; font-weight:600;">Log In</a>
@@ -548,7 +548,7 @@ function showXpToast(xpGained, levelUp, newLevel) {
     let html = `+${xpGained} XP Earned!`;
     if (levelUp) {
         toast.classList.add('level-up');
-        html += `<br><span style="font-size:20px;">🎉 Level Up! You are now Level ${newLevel}</span>`;
+        html += `<br><span style="font-size:20px;">Level Up! You are now Level ${newLevel}</span>`;
     } else {
         toast.classList.remove('level-up');
     }

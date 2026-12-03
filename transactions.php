@@ -553,24 +553,24 @@ function txn_proof_control(string $kind, int $id, string $state, ?string $proof,
         <?php if (!$id): ?>
             <span class="txn-status-label is-neutral">Not billed</span>
         <?php elseif ($state==='UNPAID' && $canUpload): ?>
-            <button type="button" class="txn-status-label is-clickable" data-status-upload title="Upload proof" aria-label="Unpaid — upload proof">Unpaid <span aria-hidden="true">↑</span></button>
+            <button type="button" class="txn-status-label is-clickable" data-status-upload title="Upload proof" aria-label="Unpaid — upload proof">Unpaid <?= psm_icon('upload') ?></button>
             <?php if ($kind==='MONTHLY_FEE'): ?>
                 <input type="file" hidden data-mproof-upload data-feeid="<?= $id ?>" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
             <?php else: ?>
                 <input type="file" hidden data-txn-upload="COMMISSION" data-lesson="<?= $id ?>" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
             <?php endif; ?>
         <?php elseif ($proof && $state!=='UNPAID'): ?>
-            <a class="txn-status-label is-clickable" href="<?= e(url_path($proof)) ?>" target="_blank" rel="noopener" title="Open proof"><?= e($label) ?> <span aria-hidden="true">↗</span></a>
+            <a class="txn-status-label is-clickable" href="<?= e(url_path($proof)) ?>" target="_blank" rel="noopener" title="Open proof"><?= e($label) ?> <?= psm_icon('external') ?></a>
         <?php else: ?>
             <span class="txn-status-label"><?= e($label) ?></span>
         <?php endif; ?>
         <?php if ($id && $state==='PENDING' && $proof && $canReview): ?>
-            <button type="button" class="txn-status-action is-approve" data-proof-review="APPROVE"<?= $attrs ?> title="Approve proof" aria-label="Approve proof">✓</button>
+            <button type="button" class="txn-status-action is-approve" data-proof-review="APPROVE"<?= $attrs ?> title="Approve proof" aria-label="Approve proof"><?= psm_icon('check') ?></button>
         <?php endif; ?>
         <?php if ($id && $state==='PENDING' && ($canReview || $canUpload)): ?>
-            <button type="button" class="txn-status-action is-cancel" data-proof-review="<?= $canReview ? 'REJECT' : 'WITHDRAW' ?>"<?= $attrs ?> title="Cancel pending proof" aria-label="Cancel pending proof">×</button>
+            <button type="button" class="txn-status-action is-cancel" data-proof-review="<?= $canReview ? 'REJECT' : 'WITHDRAW' ?>"<?= $attrs ?> title="Cancel pending proof" aria-label="Cancel pending proof"><?= psm_icon('close') ?></button>
         <?php elseif ($id && $state==='PAID' && $canReview): ?>
-            <button type="button" class="txn-status-action is-cancel" data-proof-review="REVOKE"<?= $attrs ?> title="Cancel completed payment" aria-label="Cancel completed payment">×</button>
+            <button type="button" class="txn-status-action is-cancel" data-proof-review="REVOKE"<?= $attrs ?> title="Cancel completed payment" aria-label="Cancel completed payment"><?= psm_icon('close') ?></button>
         <?php endif; ?>
     </div>
     <?php

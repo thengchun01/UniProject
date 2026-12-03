@@ -54,7 +54,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
         </button>
 
         <button class="game-menu-card" type="button" <?= $canPlayCarRace ? 'onclick="window.location.href=\'car_race.php\'"' : 'data-studio-game="car_race"' ?>>
-            <span>🏎️ Car Race</span>
+            <span><?= psm_icon('car') ?> Car Race</span>
             <small>Speed up your car by playing the correct notes on the piano before time runs out!</small>
             <?php if (!$canPlayCarRace): ?>
                 <div style="color:var(--studio-danger); font-weight:bold; margin-top:10px; font-size:14px;"><?= $carRaceMsg ?></div>

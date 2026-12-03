@@ -2167,3 +2167,14 @@ html[data-theme="dark"] body {
         background-attachment: scroll;
     }
 }
+
+/* Shared local outline icons — no emoji font or remote icon dependencies. */
+.psm-icon { display:inline-block; width:1em; height:1em; flex-shrink:0; vertical-align:-.125em; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.psm-icon-sprite { pointer-events:none; }
+.workspace-shortcuts a > span:first-child .psm-icon { width:22px; height:22px; color:var(--primary-color); }
+.workspace-session-icon .psm-icon { width:22px; height:22px; color:var(--primary-color); }
+.ufw-icon .psm-icon,.theme-toggle-icon .psm-icon,.mobile-menu-toggle .psm-icon { width:18px; height:18px; }
+.ufw-guest-icon .psm-icon { width:28px; height:28px; color:var(--primary-color); }
+.sched-week-icon .psm-icon { width:18px; height:18px; }
+.txn-status-action .psm-icon { width:15px; height:15px; }
+.btn .psm-icon,.btn-play-row .psm-icon,.locked-badge .psm-icon { vertical-align:-.13em; }

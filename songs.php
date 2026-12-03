@@ -74,7 +74,7 @@ include __DIR__ . '/includes/header.php';
         </div>
     <?php elseif (empty($songList)): ?>
         <div class="songs-empty">
-            <div class="songs-empty-icon">🎵</div>
+            <div class="songs-empty-icon"><?= psm_icon('music') ?></div>
             <h2>No songs yet</h2>
             <p>Run the setup script to seed the built-in song library.</p>
             <a href="<?= BASE_URL ?>setup_songs.php" class="btn primary-btn">Run Setup Songs</a>
@@ -84,7 +84,7 @@ include __DIR__ . '/includes/header.php';
         <!-- ── Toolbar ────────────────────────────────── -->
         <div class="songs-toolbar">
             <div class="songs-search-wrap">
-                <span class="songs-search-icon">🔍</span>
+                <span class="songs-search-icon"><?= psm_icon('search') ?></span>
                 <input type="text" id="songs-search" class="songs-search" placeholder="Search songs or pieces…" autocomplete="off">
                 <button class="songs-search-clear" id="songs-search-clear" title="Clear" hidden>✕</button>
             </div>
@@ -275,7 +275,7 @@ include __DIR__ . '/includes/header.php';
                 }).join('')}</span>
                 <span class="col-action">
                     ${playable
-                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : "🔒 20 tokens"}</button>`
+                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `<?= psm_icon('lock') ?> 20 tokens`}</button>`
                         : `<span class="btn-play-row disabled">No Data</span>`}
                 </span>
             `;
@@ -331,7 +331,7 @@ include __DIR__ . '/includes/header.php';
             const a = document.createElement('a');
             a.className = 'btn-play-row';
             a.href = BASE_URL + 'piano.php?piece_id=' + p.midi_id;
-            a.textContent = '▶ Play';
+            a.innerHTML = `<?= psm_icon('play') ?> Play`;
             card.appendChild(a);
             pickerCards.appendChild(card);
         });

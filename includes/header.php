@@ -1,5 +1,6 @@
 <?php
     require_once __DIR__ . '/config.php';
+    require_once __DIR__ . '/icons.php';
     $currentUser = current_user();
     // Server-synced personal settings (one cheap PK lookup; null when logged
     // out, on DB error, or when the user_settings migration is not applied).
@@ -48,6 +49,7 @@ window.PSM_CONFIG = {
 </head>
 
 <body>
+<?php psm_icon_sprite(); ?>
 
 <?php
 $navPage = basename($_SERVER['PHP_SELF'] ?? '');
@@ -88,7 +90,7 @@ $isDiscoverHome = $navPage === 'index.php';
         <span><?= e(SITE_NAME) ?></span>
     </a>
 
-    <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+    <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open navigation" aria-expanded="false"><?= psm_icon('menu') ?></button>
 
     <div class="nav-main" id="navMain">
         <div class="nav-links" id="navLinks">
@@ -116,7 +118,7 @@ $isDiscoverHome = $navPage === 'index.php';
     </div>
 
     <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to dark theme" title="Switch theme" aria-pressed="false">
-        <span class="theme-toggle-icon" aria-hidden="true">☾</span>
+        <span class="theme-toggle-icon" aria-hidden="true"><?= psm_icon('sun') ?></span>
     </button>
 </nav>
 
@@ -182,7 +184,7 @@ if (!$_ufw_hide):
         <div class="ufw-xp-section">
             <div class="ufw-level-row">
                 <span class="ufw-level-label">Level</span>
-                <span class="ufw-level-value">⭐ <?= $_ufw_level ?></span>
+                <span class="ufw-level-value"><?= psm_icon('star') ?> <?= $_ufw_level ?></span>
             </div>
             <div class="ufw-xp-bar-track">
                 <div class="ufw-xp-bar-fill"></div>
@@ -195,23 +197,23 @@ if (!$_ufw_hide):
         <!-- Actions -->
         <div class="ufw-actions">
             <a href="<?= BASE_URL ?>index.php" class="ufw-action-btn">
-                <span class="ufw-icon">🏠</span> Home
+                <span class="ufw-icon"><?= psm_icon('home') ?></span> Home
             </a>
             <a href="<?= BASE_URL ?>account.php" class="ufw-action-btn">
-                <span class="ufw-icon">👤</span> My Profile
+                <span class="ufw-icon"><?= psm_icon('user') ?></span> My Profile
             </a>
             <a href="<?= BASE_URL ?>tutorial.php" class="ufw-action-btn">
-                <span class="ufw-icon">🎹</span> Tutorials
+                <span class="ufw-icon"><?= psm_icon('book') ?></span> Tutorials
             </a>
             <a href="<?= BASE_URL ?>schedule.php" class="ufw-action-btn">
-                <span class="ufw-icon">📅</span> Schedule
+                <span class="ufw-icon"><?= psm_icon('calendar') ?></span> Schedule
             </a>
             <a href="<?= BASE_URL ?>transactions.php" class="ufw-action-btn">
-                <span class="ufw-icon">💳</span> Transactions
+                <span class="ufw-icon"><?= psm_icon('wallet') ?></span> Transactions
             </a>
             <div class="ufw-divider" style="margin:4px -18px 4px;"></div>
             <a href="<?= BASE_URL ?>logout.php" class="ufw-action-btn danger" data-logout-confirm>
-                <span class="ufw-icon">🚪</span> Log out
+                <span class="ufw-icon"><?= psm_icon('logout') ?></span> Log out
             </a>
         </div>
 
@@ -233,7 +235,7 @@ if (!$_ufw_hide):
 
     <!-- Guest panel -->
     <div class="ufw-panel guest-panel">
-        <span class="ufw-guest-icon">🎵</span>
+        <span class="ufw-guest-icon"><?= psm_icon('music') ?></span>
         <div class="ufw-guest-title">Join Tasto</div>
         <div class="ufw-guest-sub">Sign in to track progress, earn XP and climb the rankings!</div>
         <a href="<?= BASE_URL ?>account.php?mode=login" class="ufw-login-btn">Log In</a>
@@ -272,7 +274,7 @@ endif; // !$_ufw_hide
             navMain.classList.toggle('show');
             this.setAttribute('aria-expanded', navMain.classList.contains('show') ? 'true' : 'false');
             // Change toggle icon
-            this.textContent = navLinks.classList.contains('show') ? '✕' : '☰';
+            this.querySelector('use')?.setAttribute('href', navLinks.classList.contains('show') ? '#psm-icon-close' : '#psm-icon-menu');
         });
     }
     
@@ -284,7 +286,7 @@ endif; // !$_ufw_hide
                 navLinks.classList.remove('show');
                 navMain.classList.remove('show');
                 mobileMenuToggle.setAttribute('aria-expanded', 'false');
-                if (mobileMenuToggle) mobileMenuToggle.textContent = '☰';
+                if (mobileMenuToggle) mobileMenuToggle.querySelector('use')?.setAttribute('href','#psm-icon-menu');
             }
         });
     });

@@ -26,7 +26,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
             <?php if($studio['percent']===100): ?>
             <label for="global-midi-upload" class="btn secondary">Import MIDI</label>
             <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
-            <?php else: ?><a class="btn secondary" href="<?= e(url_path('tutorial.php')) ?>" title="Complete all tutorials to import MIDI">🔒 Import MIDI · 100%</a><?php endif; ?>
+            <?php else: ?><a class="btn secondary" href="<?= e(url_path('tutorial.php')) ?>" title="Complete all tutorials to import MIDI"><?= psm_icon('lock') ?> Import MIDI · 100%</a><?php endif; ?>
             <button class="btn secondary danger" id="btn-reset" type="button">Reset</button>
             <button class="btn primary" id="btn-midi" type="button">
                 <span class="status-dot"></span>
@@ -37,7 +37,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
 
     <!-- Song loading banner (shown when piece_id is provided) -->
     <div id="song-load-banner" style="display:none; background:linear-gradient(90deg,#7c3aed22,#7c3aed11); border-left:4px solid var(--studio-accent); padding:10px 18px; font-size:0.9rem; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span id="song-load-banner-text">⏳ Loading song piece…</span>
+        <span id="song-load-banner-text">Loading song piece…</span>
         <span id="song-banner-stats" class="song-banner-stats"></span>
         <a href="<?= BASE_URL ?>songs.php" style="margin-left:auto; font-size:0.82rem; color:var(--studio-accent); text-decoration:underline;">← Back to Songs</a>
     </div>
@@ -198,7 +198,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
 
             <div class="piano-controls" id="piano-controls">
                 <div class="volume-controls">
-                    <button class="btn secondary volume-mute-btn" id="btn-mute" type="button" aria-label="Mute piano" aria-pressed="false" title="Mute/Unmute">🔊</button>
+                    <button class="btn secondary volume-mute-btn" id="btn-mute" type="button" aria-label="Mute piano" aria-pressed="false" title="Mute/Unmute"><?= psm_icon('volume') ?></button>
                     <input type="range" id="volume-slider" min="0" max="100" value="100" step="1" aria-label="Piano volume">
                     <span class="volume-label" id="volume-level">100%</span>
                 </div>

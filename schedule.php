@@ -1259,7 +1259,7 @@ include __DIR__ . '/includes/header.php';
         <div class="sched-stage-header">
             <div class="sched-week-nav">
                 <div class="sched-week-title" title="Pick a week from the month calendar above">
-                    <span class="sched-week-icon" aria-hidden="true">📅</span>
+                    <span class="sched-week-icon" aria-hidden="true"><?= psm_icon('calendar') ?></span>
                     <strong>Week of <?= e($weekLabel) ?></strong>
                     <span class="sched-week-chip">Week <?= $weekOfMonth ?> of <?= e($weekOfMonthName) ?></span>
                 </div>

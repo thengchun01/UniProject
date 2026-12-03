@@ -17,7 +17,7 @@ include __DIR__ . '/includes/header.php';
 
     <!-- ── HUD ────────────────────────────────────────────────── -->
     <div class="race-hud">
-        <div class="race-hud-title">🏎️ Piano Race</div>
+        <div class="race-hud-title"><?= psm_icon('car') ?> Piano Race</div>
         <div class="race-hud-stats">
             <div class="hud-stat">
                 <span class="hud-label">Speed</span>
@@ -50,7 +50,7 @@ include __DIR__ . '/includes/header.php';
 
     <!-- ── Feedback bar ───────────────────────────────────────── -->
     <div class="race-feedback-bar">
-        <div class="fb-stats">✅ <span id="stat-correct">0</span> &nbsp;❌ <span id="stat-wrong">0</span></div>
+        <div class="fb-stats"><?= psm_icon('check') ?> <span id="stat-correct">0</span> &nbsp;<?= psm_icon('close') ?> <span id="stat-wrong">0</span></div>
         <div class="fb-msg" id="piano-feedback"></div>
         <div class="fb-progress">Note <span id="stat-step">1</span> / <span id="stat-total">—</span></div>
     </div>
@@ -66,11 +66,11 @@ include __DIR__ . '/includes/header.php';
 
     <!-- ── Game Overlay (Start/End screens) ───────────────────── -->
     <div class="race-overlay" id="race-overlay">
-        <div class="overlay-icon">🏎️</div>
+        <div class="overlay-icon"><?= psm_icon('car') ?></div>
         <div class="overlay-title" id="overlay-title">Piano Race</div>
         <div class="overlay-sub"  id="overlay-sub">Play the highlighted notes to speed up your car!</div>
         <div class="overlay-result" id="overlay-result" style="display:none"></div>
-        <button class="btn-race-start" id="btn-start" onclick="RaceGame.start()">🚦 Start Race!</button>
+        <button class="btn-race-start" id="btn-start" onclick="RaceGame.start()">Start Race</button>
         <button class="btn-race-restart" id="btn-restart" onclick="RaceGame.restart()" style="display:none">↺ Play Again</button>
     </div>
 
@@ -645,15 +645,15 @@ function endGame() {
     drawCar(W, H, false);
 
     const overlay = document.getElementById('race-overlay');
-    document.getElementById('overlay-title').textContent = '🏁 Race Over!';
+    document.getElementById('overlay-title').textContent = 'Race Over';
     document.getElementById('overlay-sub').style.display  = 'none';
     const res = document.getElementById('overlay-result');
     res.style.display = 'block';
     res.innerHTML = `
-        <div class="result-row">🏎️ Distance: <strong>${Math.round(distance)} m</strong></div>
-        <div class="result-row">✅ Correct: <strong>${correctCount}</strong></div>
-        <div class="result-row">❌ Wrong: <strong>${wrongCount}</strong></div>
-        <div class="result-row">🎯 Accuracy: <strong>${correctCount+wrongCount > 0 ? Math.round(correctCount/(correctCount+wrongCount)*100) : 0}%</strong></div>
+        <div class="result-row"><?= psm_icon('car') ?> Distance: <strong>${Math.round(distance)} m</strong></div>
+        <div class="result-row"><?= psm_icon('check') ?> Correct: <strong>${correctCount}</strong></div>
+        <div class="result-row"><?= psm_icon('close') ?> Wrong: <strong>${wrongCount}</strong></div>
+        <div class="result-row"><?= psm_icon('target') ?> Accuracy: <strong>${correctCount+wrongCount > 0 ? Math.round(correctCount/(correctCount+wrongCount)*100) : 0}%</strong></div>
     `;
     document.getElementById('btn-start').style.display   = 'none';
     document.getElementById('btn-restart').style.display = 'inline-block';

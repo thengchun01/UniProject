@@ -79,10 +79,10 @@
         }
         
         let html = `+${xp} XP Earned!`;
-        if (newHighScore) html += `<br><span style="font-size:13px; color:#ffd700;">🌟 New High Score!</span>`;
+        if (newHighScore) html += `<br><span style="font-size:13px; color:#ffd700;">New High Score!</span>`;
         if (levelUp) {
             toast.classList.add('level-up');
-            html += `<br><span style="font-size:20px;">🎉 Level Up! You are now Level ${newLevel}</span>`;
+            html += `<br><span style="font-size:20px;">Level Up! You are now Level ${newLevel}</span>`;
         } else {
             toast.classList.remove('level-up');
         }
@@ -2649,7 +2649,7 @@
             if (volumeSlider) volumeSlider.value = String(state.muted ? 0 : Math.round(state.volume * 100));
             if (volumeLevel) volumeLevel.textContent = state.muted ? "Muted" : Math.round(state.volume * 100) + "%";
             if (muteBtn) {
-                muteBtn.textContent = state.muted ? "🔇" : "🔊";
+                muteBtn.querySelector("use")?.setAttribute("href",state.muted ? "#psm-icon-mute" : "#psm-icon-volume");
                 muteBtn.setAttribute("aria-pressed", state.muted ? "true" : "false");
                 muteBtn.setAttribute("aria-label", state.muted ? "Unmute piano" : "Mute piano");
             }
@@ -2824,7 +2824,7 @@
             const bannerText = document.getElementById("song-load-banner-text");
 
             if (banner) banner.style.display = "flex";
-            if (bannerText) bannerText.textContent = "⏳ Loading song piece…";
+            if (bannerText) bannerText.textContent = "Loading song piece…";
 
             const apiBase = window.PSM_CONFIG?.apiBase || "api";
             fetch(apiBase + "/get_song_piece.php?piece_id=" + pieceId)
@@ -2841,7 +2841,7 @@
                             .then(blob => {
                                 const file = new File([blob], label + ".mid", { type: "audio/midi" });
                                 loadMidiFile(file, pieceId);
-                                if (bannerText) bannerText.textContent = "🎵 Loaded: " + label;
+                                if (bannerText) bannerText.textContent = "Loaded: " + label;
                             });
                     }
 
@@ -2906,14 +2906,14 @@
                         updateLivePlayStats();
                         if (isPracticeMode()) highlightNextTrainNote({ snapToNote: true });
 
-                        if (bannerText) bannerText.textContent = "🎵 Loaded: " + label;
+                        if (bannerText) bannerText.textContent = "Loaded: " + label;
                         return;
                     }
 
                     throw new Error("Unknown piece type.");
                 })
                 .catch(err => {
-                    if (bannerText) bannerText.textContent = "❌ Could not load piece: " + err.message;
+                    if (bannerText) bannerText.textContent = "Could not load piece: " + err.message;
                     console.error("[Piano] Song load error:", err);
                 });
         }

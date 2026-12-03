@@ -85,10 +85,10 @@ include __DIR__ . '/includes/header.php';
         <section class="workspace-panel">
             <div class="workspace-panel-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Learning tools</h2></div></div>
             <div class="workspace-shortcuts studio-shortcuts">
-                <a href="<?= e(url_path('tutorial.php')) ?>"><span>📚</span><strong>Tutorials</strong><small>Build your piano foundations step by step</small></a>
-                <a href="<?= e(url_path('songs.php')) ?>"><span>🎵</span><strong>Songs</strong><small>Explore songs and practise pieces</small></a>
-                <a href="<?= e(url_path('piano.php')) ?>"><span>🎹</span><strong>Virtual piano</strong><small>Play notes and analyse your sessions</small></a>
-                <a href="<?= e(url_path('game.php')) ?>"><span>🎮</span><strong>Games</strong><small>Train note recognition and key knowledge</small></a>
+                <a href="<?= e(url_path('tutorial.php')) ?>"><span><?= psm_icon('book') ?></span><strong>Tutorials</strong><small>Build your piano foundations step by step</small></a>
+                <a href="<?= e(url_path('songs.php')) ?>"><span><?= psm_icon('music') ?></span><strong>Songs</strong><small>Explore songs and practise pieces</small></a>
+                <a href="<?= e(url_path('piano.php')) ?>"><span><?= psm_icon('piano') ?></span><strong>Virtual piano</strong><small>Play notes and analyse your sessions</small></a>
+                <a href="<?= e(url_path('game.php')) ?>"><span><?= psm_icon('game') ?></span><strong>Games</strong><small>Train note recognition and key knowledge</small></a>
             </div>
         </section>
 
@@ -101,7 +101,7 @@ include __DIR__ . '/includes/header.php';
                 <div class="workspace-list">
                     <?php foreach ($studioStats['recent'] as $session): ?>
                         <div class="workspace-list-item">
-                            <span class="workspace-session-icon">🎹</span>
+                            <span class="workspace-session-icon"><?= psm_icon('piano') ?></span>
                             <span class="workspace-list-main"><strong><?= e(date('d M Y · H:i', strtotime($session['datetime']))) ?></strong><small><?= number_format((float) $session['accuracy'], 1) ?>% accuracy · <?= e($session['averageSpeed']) ?> notes/sec</small></span>
                         </div>
                     <?php endforeach; ?>

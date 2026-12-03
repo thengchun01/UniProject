@@ -90,7 +90,7 @@ if (isset($tutorialManager)) {
                     <p><?= e($tut['content']) ?></p>
                     <div class="card-footer">
                         <?php if ($isDisabled): ?>
-                            <span class="locked-badge">🔒 <?= $disabledMsg ?></span>
+                            <span class="locked-badge"><?= psm_icon('lock') ?> <?= $disabledMsg ?></span>
                         <?php else: ?>
                             <span class="difficulty-badge"><?= e(ucfirst($tut['difficulty'])) ?></span>
                         <?php endif; ?>
