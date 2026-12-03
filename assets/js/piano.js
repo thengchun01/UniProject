@@ -1113,7 +1113,7 @@
                     .map((item, index) => ({
                         name: item.track.instrument?.name || item.track.name || "Track " + (index + 1),
                         notes: item.track.notes,
-                        program: item.track.instrument?.number || 0,
+                        program: item.track.channel===9?128:(item.track.instrument?.number || 0),
                         originalIndex: item.originalIndex
                     }));
                 if (!tracks.length) return;
@@ -2842,7 +2842,8 @@
         renderStaff();
         loadHistory();
         const requestedMode = new URLSearchParams(window.location.search).get("mode");
-        switchTab((["practice", "play", "analysis", "history"].includes(requestedMode) || (requestedMode==="sequencer"&&root.dataset.canSequence==="1")) ? requestedMode : "practice");
+        const defaultMode=root.dataset.canSequence==="1"&&!Number(root.dataset.pieceId||0)?"sequencer":"practice";
+        switchTab((["practice", "play", "analysis", "history"].includes(requestedMode) || (requestedMode==="sequencer"&&root.dataset.canSequence==="1")) ? requestedMode : defaultMode);
 
         // ── Auto-load a song piece from the database ──────────────────────────
         const pieceId = Number(root?.dataset?.pieceId || 0);

@@ -1,6 +1,6 @@
 <section id="sequencer-panel" class="seq-panel" data-user-id="<?= (int)StudioProgress::uid() ?>" hidden aria-label="MIDI sequencer">
     <div class="seq-heading">
-        <div><p class="eyebrow">Composition</p><h2>Piano roll</h2><p class="seq-muted">Draw notes, arrange tracks, and export your own MIDI.</p></div>
+        <div><p class="eyebrow">Composition</p><h2>Piano roll</h2><p class="seq-muted">Compose with colour-coded instruments and export your own MIDI.</p></div>
         <div class="seq-actions">
             <button type="button" class="btn secondary" id="seq-new">New</button>
             <label class="btn secondary" for="seq-import">Import MIDI</label><input type="file" id="seq-import" accept=".mid,.midi,audio/midi" hidden>
@@ -20,6 +20,7 @@
         <div class="seq-actions">
             <button type="button" class="btn primary" id="seq-play"><?= psm_icon('play') ?> Play</button>
             <button type="button" class="btn secondary" id="seq-stop">Stop</button>
+            <label class="seq-check"><input id="seq-loop" type="checkbox" checked> Loop</label>
             <span id="seq-position" class="seq-time" aria-live="off">1.1</span>
             <label>Volume <input type="range" id="seq-volume" min="0" max="100" value="85" aria-label="Sequencer volume"></label>
         </div>
@@ -30,15 +31,13 @@
         <label>Zoom <select id="seq-zoom" title="Ctrl + plus/minus to zoom; Ctrl + 0 to reset"><option value="16">25%</option><option value="24">38%</option><option value="32">50%</option><option value="40">63%</option><option value="48">75%</option><option value="64" selected>100%</option><option value="80">125%</option><option value="100">156%</option><option value="128">200%</option><option value="160">250%</option><option value="200">313%</option></select></label>
         <div class="seq-actions">
             <button type="button" class="btn secondary" id="seq-undo">Undo</button><button type="button" class="btn secondary" id="seq-redo">Redo</button>
-            <button type="button" class="btn secondary" id="seq-quantize">Quantize track</button>
+            <button type="button" class="btn secondary" id="seq-quantize">Quantize instrument</button>
         </div>
     </div>
     <div class="seq-trackbar">
-        <label>Track <select id="seq-track"></select></label><button type="button" class="btn secondary" id="seq-add-track">Add track</button>
-        <label>Name <input id="seq-track-name" type="text" maxlength="60"></label>
-        <label>Instrument <select id="seq-program"></select></label>
-        <label class="seq-check"><input id="seq-mute" type="checkbox"> Mute</label>
-        <button type="button" class="btn secondary danger" id="seq-remove-track">Remove track</button>
+        <label><span id="seq-instrument-swatch" class="seq-instrument-swatch" aria-hidden="true"></span> Instrument <select id="seq-program"></select></label>
+        <label class="seq-check"><input id="seq-mute" type="checkbox"> Mute instrument</label>
+        <div id="seq-instrument-palette" class="seq-instrument-palette" aria-label="Instruments in this arrangement"></div>
     </div>
     <div class="seq-roll" id="seq-roll" tabindex="0" aria-label="Piano roll note grid. Use the note controls below for keyboard editing.">
         <div class="seq-grid" id="seq-grid">
@@ -46,7 +45,7 @@
             <div class="seq-keys" id="seq-keys"></div><div class="seq-lanes" id="seq-lanes"><div id="seq-notes"></div><div id="seq-playhead" class="seq-playhead"></div></div>
         </div>
     </div>
-    <p class="seq-muted seq-instructions">Left-click to draw or select a note. Right-click to delete. Drag to move or resize at the right edge. Ctrl + plus/minus to zoom; Ctrl + 0 to reset. Use the Track selector to edit faint notes belonging to other tracks.</p>
+    <p class="seq-muted seq-instructions">Left-click to draw or select a note. Right-click to delete. Drag to move or resize at the right edge. Ctrl + plus/minus to zoom; Ctrl + 0 to reset. Choose an instrument to draw in its colour. All visible notes can be edited directly.</p>
     <div class="seq-inspector">
         <label>Note <select id="seq-selected"><option value="">Select a note</option></select></label>
         <label>Pitch <input type="number" id="seq-pitch" min="0" max="127" value="60"></label>
@@ -58,5 +57,5 @@
         <button type="button" class="btn secondary danger" id="seq-delete-note">Delete note</button>
         <button type="button" class="btn primary" id="seq-practice">Open in Practice</button>
     </div>
-    <p class="seq-muted" id="seq-status" role="status">4/4 grid · Piano preview · MIDI export preserves track programs.</p>
+    <p class="seq-muted" id="seq-status" role="status">4/4 grid · Synthesized instrument previews · MIDI export preserves instrument programs.</p>
 </section>
