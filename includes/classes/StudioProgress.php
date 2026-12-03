@@ -8,7 +8,7 @@ final class StudioProgress {
     public static function adminPreview(int $uid): bool {
         if($uid<=0||$uid!==self::uid()||(int)($_SESSION['studio_admin_unlock_uid']??0)!==$uid)return false;
         $user=current_user();
-        return $user && (int)$user['user_id']===$uid && normalize_role($user['role']??'')==='ADMIN';
+        return $user && (int)$user['user_id']===$uid && in_array(normalize_role($user['role']??''),['ADMIN','TEACHER'],true);
     }
     public static function sections(PDO $db,int $uid): array {
         $q=$db->prepare('SELECT s.section_id,s.tutorial_id,COALESCE(MAX(p.is_completed),0) AS done FROM tutorial_section s JOIN tutorial_topic t ON t.tutorial_id=s.tutorial_id LEFT JOIN user_progress p ON p.section_id=s.section_id AND p.user_id=? GROUP BY s.section_id,s.tutorial_id,t.order_index,s.order_index ORDER BY t.order_index,s.tutorial_id,s.order_index,s.section_id');

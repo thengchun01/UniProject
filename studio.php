@@ -5,7 +5,7 @@ require_once __DIR__.'/includes/studio-lock.php';
 $user = current_user();
 $role = $user ? normalize_role($user['role'] ?? 'GUEST') : 'GUEST';
 $userId = (int) ($user['user_id'] ?? 0);
-if($role==='ADMIN'){
+if(in_array($role,['ADMIN','TEACHER'],true)){
     if(empty($_SESSION['studio_preview_csrf']))$_SESSION['studio_preview_csrf']=bin2hex(random_bytes(32));
     if($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['studio_preview'])){
         if(!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['studio_preview_csrf'],$_POST['csrf'])){
@@ -60,7 +60,7 @@ include __DIR__ . '/includes/header.php';
             <p>Learn the fundamentals, practise songs, play the piano and build confidence through games.</p>
         </div>
         <div class="studio-heading-actions">
-            <?php if($role==='ADMIN'): ?>
+            <?php if(in_array($role,['ADMIN','TEACHER'],true)): ?>
                 <form method="post" class="studio-preview-form">
                     <input type="hidden" name="csrf" value="<?= e($_SESSION['studio_preview_csrf']) ?>">
                     <button type="submit" name="studio_preview" value="<?= $adminPreview?'disable':'enable' ?>" class="btn secondary-btn studio-preview-toggle" aria-pressed="<?= $adminPreview?'true':'false' ?>"><?= psm_icon($adminPreview?'lock':'check') ?> <?= $adminPreview?'Restore locks':'Unlock all' ?></button>
@@ -71,7 +71,7 @@ include __DIR__ . '/includes/header.php';
     </div>
 
     <?php if($adminPreview): ?>
-        <p class="studio-preview-notice"><?= psm_icon('check') ?> <strong>Admin preview active.</strong> All Studio content is accessible for this session without purchases. Your actual tutorial progress and balance are unchanged by the toggle.</p>
+        <p class="studio-preview-notice"><?= psm_icon('check') ?> <strong>Staff preview active.</strong> All Studio content is accessible for this session without purchases. Your actual tutorial progress and balance are unchanged by the toggle.</p>
     <?php endif; ?>
     <?php if ($studioError): ?><div class="alert error"><?= e($studioError) ?></div><?php endif; ?>
 
