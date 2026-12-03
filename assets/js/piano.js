@@ -62,6 +62,7 @@
             .then(data => {
                 if (data.success && !data.duplicate) {
                     showGameXpToast(data.xp_gained, data.level_up, data.level, data.new_high_score);
+                    if(data.tokens_gained>0 && window.PSMModal) PSMModal.toast('+'+data.tokens_gained+' Music Tokens','success');
                 }
             })
             .catch(() => {});
@@ -1724,6 +1725,7 @@
             hidePlaySessionPrompt();
             state.playSessionActive = false;
             state.playSessionComplete = true;
+            if (session) session.completed_song = true;
             state.playSessionFinishing = false;
             if (state.isRecording && session) {
                 session.duration_ms = Math.round(performance.now() - session.startedAt);
@@ -2153,7 +2155,7 @@
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(session)
-            }).catch(() => {});
+            }).then(r=>r.json()).then(d=>{if(d.tokens_gained>0 && window.PSMModal) PSMModal.toast("+"+d.tokens_gained+" Music Tokens","success");}).catch(() => {});
         }
 
         function saveSession(session, options = {}) {
@@ -2927,6 +2929,7 @@
         const tabGroup = $("gm-tab-group");
 
         function selectGame(mode) {
+            if (!JSON.parse(root.dataset.allowedGames || "[]").includes(mode)) return;
             document.dispatchEvent(new CustomEvent("psm:game-menu"));
             show(menu, false);
             show(menuBack, true);

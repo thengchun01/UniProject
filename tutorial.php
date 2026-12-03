@@ -2,6 +2,7 @@
 <?php
 $currentUserObj = null;
 $userProgressMap = [];
+$studio=StudioProgress::snapshot();
 
 if (is_logged_in() && isset($tutorialManager) && isset($userManager)) {
     $currentUserObj = $userManager->getUser($_SESSION['user_id']);
@@ -55,7 +56,7 @@ if (isset($tutorialManager)) {
         <p>Master the fundamentals of piano step by step. Complete lessons to earn XP and level up!</p>
         <?php if ($currentUserObj): ?>
             <div style="margin-top: 16px; font-size: 14px; color: var(--primary-color); font-weight: 600;">
-                Level <?= e($currentUserObj['level']) ?> · <?= e($currentUserObj['experience']) ?> XP
+                Level <?= e($currentUserObj['level']) ?> · <?= e($currentUserObj['experience']) ?> XP · <?= $studio['tokens'] ?> Music Tokens · <?= $studio['percent'] ?>% completed
             </div>
         <?php endif; ?>
     </div>
@@ -69,8 +70,8 @@ if (isset($tutorialManager)) {
         <div class="tutorial-list">
             <?php foreach ($tutorials as $index => $tut): ?>
                 <?php
-                    $isDisabled = false;
-                    $disabledMsg = '';
+                    $isDisabled = $index>0 && array_filter(array_slice($tutorials,0,$index),fn($t)=>$t['completed_count']<$t['section_count']);
+                    $disabledMsg = $isDisabled ? 'Complete previous lesson' : '';
                     
                     // Check if teacher has disabled this tutorial
                     if ($currentUserObj && isset($classroomManager)) {

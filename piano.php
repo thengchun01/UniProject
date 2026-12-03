@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
+$studio=StudioProgress::snapshot();
+if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
 ?>
 <?php include 'includes/header.php'; ?>
 
@@ -21,8 +23,10 @@ $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
         </nav>
 
         <div class="piano-actions">
+            <?php if($studio['percent']===100): ?>
             <label for="global-midi-upload" class="btn secondary">Import MIDI</label>
             <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
+            <?php else: ?><a class="btn secondary" href="<?= e(url_path('tutorial.php')) ?>" title="Complete all tutorials to import MIDI">🔒 Import MIDI · 100%</a><?php endif; ?>
             <button class="btn secondary danger" id="btn-reset" type="button">Reset</button>
             <button class="btn primary" id="btn-midi" type="button">
                 <span class="status-dot"></span>

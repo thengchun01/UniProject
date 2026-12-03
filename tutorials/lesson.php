@@ -44,7 +44,11 @@ foreach ($sections as $index => $sec) {
         break;
     }
 }
+if (!$sectionId && $currentUserObj) {
+    foreach($sections as $i=>$sec){if(StudioProgress::sectionAllowed(db(),StudioProgress::uid(),(int)$sec['section_id'])){$activeSectionIndex=$i;$q=db()->prepare('SELECT is_completed FROM user_progress WHERE user_id=? AND section_id=?');$q->execute([StudioProgress::uid(),$sec['section_id']]);if(!(int)$q->fetchColumn())break;}}
+}
 $activeSection = $sections[$activeSectionIndex];
+if(!StudioProgress::sectionAllowed(db(),StudioProgress::uid(),(int)$activeSection['section_id'])){flash_set('error','Complete previous tutorial parts first.');redirect_to('../tutorial.php');}
 
 // Check progress if logged in
 $isCompleted = false;
@@ -75,11 +79,12 @@ include __DIR__ . '/../includes/header.php';
                 <?php 
                     $secCompleted = !empty($progressMap[$sec['section_id']]);
                     $isActive = ($index === $activeSectionIndex);
+                    $secLocked=!StudioProgress::sectionAllowed(db(),StudioProgress::uid(),(int)$sec['section_id']);
                 ?>
                 <li>
-                    <a href="?id=<?= $topicId ?>&section=<?= $sec['section_id'] ?>" class="<?= $isActive ? 'active' : '' ?>">
+                    <a <?= $secLocked ? 'aria-disabled="true" style="opacity:.55;pointer-events:none;"' : 'href="?id='.$topicId.'&amp;section='.$sec['section_id'].'"' ?> class="<?= $isActive ? 'active' : '' ?>">
                         <div class="section-status <?= $secCompleted ? 'completed' : '' ?>">
-                            <?= $secCompleted ? '✓' : ($index + 1) ?>
+                            <?= $secCompleted ? '✓' : ($secLocked ? '🔒' : ($index + 1)) ?>
                         </div>
                         Part <?= $index + 1 ?>
                     </a>
@@ -286,7 +291,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     async function markAsComplete() {
-        if (isCompleted || !isLoggedIn) return;
+        if (isCompleted) return true;
+        if (!isLoggedIn) { PSMModal.alert({title:'Log in',message:'Create an account to save progress and unlock the next part.'}); return false; }
         isCompleted = true; // Prevent multiple calls
         
         if (feedbackEl) {
@@ -315,17 +321,22 @@ document.addEventListener('DOMContentLoaded', function() {
                     showXpToast(data.xp_gained, data.level_up, data.level);
                 }
                 
+                if(data.tokens_gained>0) PSMModal.toast('+'+data.tokens_gained+' Music Tokens · Balance '+data.tokens,'success');
                 // If there's a next button, highlight it
                 const nextBtn = document.querySelector('.btn-next-part');
                 if (nextBtn) {
                     nextBtn.classList.add('primary');
                     nextBtn.classList.remove('secondary');
                 }
+                return true;
             }
+            throw new Error(data.message || 'Unable to save completion.');
         } catch (err) {
             console.error('Failed to auto-complete section:', err);
             isCompleted = false;
             updateKeyHints();
+            PSMModal.toast(err.message,'error');
+            return false;
         }
     }
 
@@ -524,7 +535,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 e.preventDefault();
                 const href = this.href;
                 // If it's not a practice exercise, they can skip it. We mark as complete and go.
-                markAsComplete().then(() => { window.location.href = href; });
+                markAsComplete().then(ok => { if(ok) window.location.href = href; });
             }
         });
     });

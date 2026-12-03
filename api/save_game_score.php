@@ -40,6 +40,7 @@ try {
     $lock->execute([$userId]);
     if (!$lock->fetchColumn()) throw new RuntimeException('User not found.');
 
+    if(!StudioProgress::gameAllowed($db,$userId,$gameKey))throw new RuntimeException('Unlock this game first.');
     if ($sessionId !== '') {
         $q = $db->prepare("SELECT 1 FROM user_activity_log WHERE user_id=? AND activity_type='GAME' AND JSON_VALID(attribute) AND JSON_UNQUOTE(JSON_EXTRACT(attribute,'$.client_session_id'))=? LIMIT 1");
         $q->execute([$userId,$sessionId]);
@@ -72,10 +73,12 @@ try {
     }
     $result = $userManager->addExperience($userId, $xpGained);
 
+    $tokensGained=($sessionId!=='' && $duration>=10 && $score>0) ? StudioProgress::reward($db,$userId,'game:'.$gameKey.':'.$sessionId,2):0;
     $db->commit();
     echo json_encode([
         'success' => true,
         'new_high_score' => $isNewHighScore,
+        'tokens_gained'=>$tokensGained,
         'xp_gained' => $xpGained,
         'level_up' => $result['level_up'] ?? false,
         'level' => $result['level'] ?? null,

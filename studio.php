@@ -28,6 +28,7 @@ if ($user && is_database_connected()) {
         $studioError = 'Your learning statistics are not available yet. You can still open the learning tools below.';
     }
 }
+$studio=StudioProgress::snapshot();
 $progressPercent = $studioStats['total'] > 0 ? min(100, (int) round($studioStats['completed'] / $studioStats['total'] * 100)) : 0;
 $xp = (int) ($user['experience'] ?? 0);
 $level = max(1, (int) ($user['level'] ?? 1));
@@ -52,6 +53,9 @@ include __DIR__ . '/includes/header.php';
 
     <?php if ($user): ?>
         <section class="workspace-progress-panel">
+            <p><strong><?= $studio['tokens'] ?> Music Tokens</strong> · <?= $studio['percent'] ?>% tutorials completed</p>
+            <p>Milestones: Songs 40% · Games 70% · MIDI import 100%</p>
+            <?php if(!$studio['ready']): ?><p>Import database/studio_progression.sql to enable rewards.</p><?php endif; ?>
             <div class="workspace-progress-top">
                 <div><p class="eyebrow">YOUR JOURNEY</p><h2>Level <?= $level ?> <span>· <?= number_format($xp) ?> XP</span></h2></div>
                 <span class="workspace-progress-percent"><?= $xpPercent ?>%</span>

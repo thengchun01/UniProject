@@ -25,6 +25,7 @@ if (is_database_connected()) {
 
 $user = current_user();
 $role = normalize_role($user['role'] ?? 'GUEST');
+$studio=StudioProgress::snapshot();
 $canUpload = in_array($role, ['ADMIN', 'TEACHER'], true);
 $songOptions = [];
 if ($canUpload && is_database_connected()) {
@@ -36,9 +37,11 @@ if ($canUpload && is_database_connected()) {
 }
 
 // Encode for JS
-$songListJson = json_encode(array_map(function($row) {
+$songListJson = json_encode(array_map(function($row) use ($studio) {
     return [
         'midi_id'    => (int)$row['midi_id'],
+        'song_id'=>(int)$row['song_id'],
+        'unlocked'=>$studio['ready'] && StudioProgress::songAllowed(db(),StudioProgress::uid(),(int)$row['song_id']),
         'song_name'  => $row['song_name'],
         'piece_name' => $row['piece_name'],
         'difficulty' => $row['difficulty'] ?? 'Beginner',
@@ -58,6 +61,8 @@ include __DIR__ . '/includes/header.php';
         <div>
             <p class="eyebrow">Practice Library</p>
             <h1 class="section-title">Song Collection</h1>
+            <p><?= $studio['tokens'] ?> Music Tokens · <?= $studio['percent'] ?>% tutorials · Songs open at 40%</p>
+            <?php if(!$studio['ready']): ?><p>Run database/studio_progression.sql first.</p><?php endif; ?>
         </div>
         <a href="<?= BASE_URL ?>piano.php" class="btn primary-btn">Open Piano Studio</a>
     </header>
@@ -259,6 +264,7 @@ include __DIR__ . '/includes/header.php';
 
         bySong.forEach(song => {
             const playable = song.pieces.some(p => p.has_data);
+            const unlocked=song.pieces[0].unlocked;
             const tr = document.createElement('div');
             tr.className = 'songs-row';
             tr.innerHTML = `
@@ -269,14 +275,14 @@ include __DIR__ . '/includes/header.php';
                 }).join('')}</span>
                 <span class="col-action">
                     ${playable
-                        ? `<button type="button" class="btn-play-row" title="Select a version to play">Select</button>`
+                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : "🔒 20 tokens"}</button>`
                         : `<span class="btn-play-row disabled">No Data</span>`}
                 </span>
             `;
 
             // Row click opens the version picker (except dead rows).
             if (playable) {
-                tr.addEventListener('click', () => openPicker(song.name, tr.querySelector('.btn-play-row')));
+                tr.addEventListener('click', async () => { if(unlocked) openPicker(song.name,tr.querySelector('.btn-play-row')); else await unlockSong(song.pieces[0].song_id,song.name); });
                 tr.style.cursor = 'pointer';
             }
 
@@ -284,6 +290,12 @@ include __DIR__ . '/includes/header.php';
         });
     }
 
+    async function unlockSong(id,name) {
+        const progress=<?= (int)$studio['percent'] ?>;
+        if(progress<40){PSMModal.alert({title:'Songs locked',message:'Complete 40% of tutorials first. Current progress: '+progress+'%.'});return;}
+        if(!await PSMModal.confirm({title:'Unlock '+name+'?',message:'Spend 20 Music Tokens to permanently unlock all versions.',confirmText:'Unlock'}))return;
+        try {const r=await fetch(BASE_URL+'api/studio_unlock.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'song',key:String(id)})});const d=await r.json();if(!d.success)throw Error(d.message);location.reload();}catch(e){PSMModal.toast(e.message,'error');}
+    }
     function escHtml(str) {
         return String(str)
             .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')

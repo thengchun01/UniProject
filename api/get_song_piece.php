@@ -27,6 +27,7 @@ try {
         exit;
     }
 
+    if(!StudioProgress::songAllowed($db,StudioProgress::uid(),(int)$piece['song_id'])){http_response_code(403);echo json_encode(['success'=>false,'message'=>'Unlock this song in the library first.']);exit;}
     // Determine the type: file_path => MIDI file reference, notes (string) => JSON note sequence
     $notesRaw = $piece['notes'];
     $decoded  = $notesRaw ? json_decode($notesRaw, true) : null;

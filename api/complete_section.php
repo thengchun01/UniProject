@@ -39,6 +39,9 @@ try {
     $q = $db->prepare('SELECT section_id FROM tutorial_section WHERE section_id=?');
     $q->execute([$sectionId]);
     if (!$q->fetchColumn()) throw new RuntimeException('Tutorial section not found.');
+    if(!StudioProgress::sectionAllowed($db,$userId,$sectionId)) throw new RuntimeException('Complete previous tutorial parts first.');
+    $q=$db->prepare('SELECT tutorial_id FROM tutorial_section WHERE section_id=?');$q->execute([$sectionId]);
+    if(isset($classroomManager)&&$classroomManager->isTutorialDisabledForStudent($userManager->getUser($userId),(int)$q->fetchColumn()))throw new RuntimeException('Tutorial disabled by teacher.');
     // Mark completed via Tutorial class
     $isNewCompletion = $tutorialManager->markCompleted($userId, $sectionId);
 
@@ -71,10 +74,13 @@ try {
         ]);
     }
 
+    $tokensGained=StudioProgress::reward($db,$userId,'tutorial:'.$sectionId,StudioProgress::SECTION_REWARD);
+    $balance=StudioProgress::balance($db,$userId);
     $db->commit();
     echo json_encode([
         'success' => true,
         'new_completion' => $isNewCompletion,
+        'tokens_gained'=>$tokensGained,'tokens'=>$balance,
         'xp_gained' => $xpGained,
         'level_up' => $levelUp,
         'level' => $newLevel,

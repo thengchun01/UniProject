@@ -5,62 +5,23 @@ if (is_logged_in() && isset($userManager)) {
     $currentUserObj = $userManager->getUser($_SESSION['user_id']);
 }
 
-// Logic for Note Recognition
-$canPlayRecog = true;
-$recogMsg = '';
-if ($currentUserObj) {
-    if (isset($classroomManager) && $classroomManager->isGameDisabledForStudent($currentUserObj, 'recognition')) {
-        $canPlayRecog = false;
-        $recogMsg = 'Disabled by Teacher';
-    } elseif (isset($gameManager) && !$gameManager->canUserPlay($currentUserObj, 'recognition')) {
-        $canPlayRecog = false;
-        $req = $gameManager->getLevelRequirement('recognition');
-        $recogMsg = "Unlocks at Level $req";
-    }
-} else {
-    $canPlayRecog = false;
-    $recogMsg = 'Please login to play';
+$studio=StudioProgress::snapshot();
+$allowed=[];$messages=[];
+foreach(StudioProgress::GAMES as $key){
+ $allowed[$key]=$studio['ready']&&StudioProgress::gameAllowed(db(),StudioProgress::uid(),$key);
+ $messages[$key]=$studio['percent']<70?'Requires 70% tutorial completion':'Unlock · 40 Music Tokens';
+ if($currentUserObj&&isset($classroomManager)&&$classroomManager->isGameDisabledForStudent($currentUserObj,$key))$messages[$key]='Disabled by Teacher';
 }
-
-// Logic for Key and Note
-$canPlayIdentify = true;
-$identifyMsg = '';
-if ($currentUserObj) {
-    if (isset($classroomManager) && $classroomManager->isGameDisabledForStudent($currentUserObj, 'identify')) {
-        $canPlayIdentify = false;
-        $identifyMsg = 'Disabled by Teacher';
-    } elseif (isset($gameManager) && !$gameManager->canUserPlay($currentUserObj, 'identify')) {
-        $canPlayIdentify = false;
-        $req = $gameManager->getLevelRequirement('identify');
-        $identifyMsg = "Unlocks at Level $req";
-    }
-} else {
-    $canPlayIdentify = false;
-    $identifyMsg = 'Please login to play';
-}
-// Logic for Car Race
-$canPlayCarRace = true;
-$carRaceMsg = '';
-if ($currentUserObj) {
-    if (isset($classroomManager) && $classroomManager->isGameDisabledForStudent($currentUserObj, 'car_race')) {
-        $canPlayCarRace = false;
-        $carRaceMsg = 'Disabled by Teacher';
-    } elseif (isset($gameManager) && !$gameManager->canUserPlay($currentUserObj, 'car_race')) {
-        $canPlayCarRace = false;
-        $req = $gameManager->getLevelRequirement('car_race');
-        $carRaceMsg = "Unlocks at Level $req";
-    }
-} else {
-    $canPlayCarRace = false;
-    $carRaceMsg = 'Please login to play';
-}
+$canPlayRecog=$allowed['recognition'];$recogMsg=$messages['recognition'];
+$canPlayIdentify=$allowed['identify'];$identifyMsg=$messages['identify'];
+$canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
 ?>
 
-<section class="game-page" id="game-app">
+<section class="game-page" id="game-app" data-allowed-games="<?= e(json_encode(array_keys(array_filter($allowed)))) ?>">
     <header class="piano-hero game-hero">
         <div>
             <p class="eyebrow">Piano Games</p>
-            <h1 class="section-title">Training Games</h1>
+            <h1 class="section-title">Training Games</h1><p><?= $studio['tokens'] ?> Music Tokens · <?= $studio['percent'] ?>% tutorials · Games open at 70%</p>
             <?php if ($currentUserObj): ?>
                 <div style="color: var(--primary-color); font-weight: bold;">Your Level: <?= e($currentUserObj['level']) ?></div>
             <?php endif; ?>
@@ -76,7 +37,7 @@ if ($currentUserObj) {
     </header>
 
     <section class="game-menu" id="game-menu">
-        <button class="game-menu-card" type="button" <?= $canPlayRecog ? 'data-gm="recognition"' : 'disabled style="opacity:0.6; cursor:not-allowed;"' ?>>
+        <button class="game-menu-card" type="button" <?= $canPlayRecog ? 'data-gm="recognition"' : 'data-studio-game="recognition"' ?>>
             <span>Note Recognition</span>
             <small>Read notes from the staff and play the matching piano keys.</small>
             <?php if (!$canPlayRecog): ?>
@@ -84,7 +45,7 @@ if ($currentUserObj) {
             <?php endif; ?>
         </button>
 
-        <button class="game-menu-card" type="button" <?= $canPlayIdentify ? 'data-gm="identify"' : 'disabled style="opacity:0.6; cursor:not-allowed;"' ?>>
+        <button class="game-menu-card" type="button" <?= $canPlayIdentify ? 'data-gm="identify"' : 'data-studio-game="identify"' ?>>
             <span>Key and Note</span>
             <small>Identify highlighted keys or staff notes using the note wheel.</small>
             <?php if (!$canPlayIdentify): ?>
@@ -92,7 +53,7 @@ if ($currentUserObj) {
             <?php endif; ?>
         </button>
 
-        <button class="game-menu-card" type="button" <?= $canPlayCarRace ? 'onclick="window.location.href=\'car_race.php\'"' : 'disabled style="opacity:0.6; cursor:not-allowed;"' ?>>
+        <button class="game-menu-card" type="button" <?= $canPlayCarRace ? 'onclick="window.location.href=\'car_race.php\'"' : 'data-studio-game="car_race"' ?>>
             <span>🏎️ Car Race</span>
             <small>Speed up your car by playing the correct notes on the piano before time runs out!</small>
             <?php if (!$canPlayCarRace): ?>
@@ -105,4 +66,12 @@ if ($currentUserObj) {
     <?php include 'includes/games/identify-note.php'; ?>
 </section>
 
+<script>
+document.querySelectorAll('[data-studio-game]').forEach(b=>b.addEventListener('click',async ()=>{
+ const progress=<?= (int)$studio['percent'] ?>;
+ if(progress<70){PSMModal.alert({title:'Games locked',message:'Complete 70% of tutorials first.'});return;}
+ if(!await PSMModal.confirm({title:'Unlock game?',message:'Spend 40 Music Tokens to unlock this game permanently.',confirmText:'Unlock'}))return;
+ try{const r=await fetch('api/studio_unlock.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'game',key:b.dataset.studioGame})});const d=await r.json();if(!d.success)throw Error(d.message);location.reload();}catch(e){PSMModal.toast(e.message,'error');}
+}));
+</script>
 <?php include 'includes/footer.php'; ?>

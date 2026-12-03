@@ -75,6 +75,7 @@ define('PSM_VERIFICATION_GRACE_HOURS', (int) $psmEnv('PSM_VERIFICATION_GRACE_HOU
 require_once __DIR__ . '/classes/User.php';
 require_once __DIR__ . '/classes/Game.php';
 require_once __DIR__ . '/classes/Tutorial.php';
+require_once __DIR__ . '/classes/StudioProgress.php';
 require_once __DIR__ . '/classes/Classroom.php';
 require_once __DIR__ . '/classes/Lessons.php';
 

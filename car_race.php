@@ -4,6 +4,8 @@ $currentUserObj = null;
 if (is_logged_in() && isset($userManager)) {
     $currentUserObj = $userManager->getUser($_SESSION['user_id']);
 }
+$studio=StudioProgress::snapshot();
+if(!$studio['ready']||!StudioProgress::gameAllowed(db(),StudioProgress::uid(),'car_race')){flash_set('error','Unlock Car Race first.');redirect_to('game.php');}
 include __DIR__ . '/includes/header.php';
 ?>
 
@@ -590,7 +592,12 @@ function frame(ts) {
 }
 
 /* ── Game control ────────────────────────────────────────────────── */
+let raceSessionId='',raceStartedAt=0;
 function start() {
+    if(gameRunning)return;
+    raceSessionId=window.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    raceStartedAt=Date.now();
+    wrongCount=0;
     sequence     = buildSequence();
     currentStep  = 0;
     carSpeed     = 0;
@@ -626,7 +633,9 @@ function start() {
 }
 
 function endGame() {
+    if(!gameRunning)return;
     gameRunning = false;
+    fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
     if (animId) { cancelAnimationFrame(animId); animId = null; }
 
     // Draw final frame static

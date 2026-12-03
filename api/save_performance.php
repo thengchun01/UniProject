@@ -88,6 +88,7 @@ try {
         $q->execute([$midiId]);
         $midiId = $q->fetchColumn() ? $midiId : null;
     } else $midiId = null;
+    if($midiId && !StudioProgress::songAllowed($db,StudioProgress::uid(),StudioProgress::pieceSong($db,$midiId)))throw new RuntimeException('Song locked.');
     $stmt = db()->prepare(
         'INSERT INTO performance_session (
             user_id,
@@ -162,10 +163,13 @@ try {
         ]);
     }
 
+    $tokensGained=0;
+    if($midiId && !empty($input['completed_song']) && $expectedNotes>0 && $totalNotes>0 && $accuracy>=60 && $durationSeconds>0 && !empty($input['session_id']))$tokensGained=StudioProgress::reward($db,StudioProgress::uid(),'song:'.$midiId.':'.$clientSessionId,5);
     $db->commit();
     api_response([
         'success' => true,
         'session_id' => $sessionId,
+        'tokens_gained'=>$tokensGained,
         'message' => 'Performance session saved to PSM.',
     ]);
 } catch (Throwable $exception) {
