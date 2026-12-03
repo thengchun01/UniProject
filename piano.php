@@ -3,11 +3,13 @@ require_once __DIR__ . '/includes/config.php';
 require_once __DIR__.'/includes/studio-lock.php';
 $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
 $studio=StudioProgress::snapshot();
+$canSequence=$studio['ready'] && $studio['gates']['midi']['allowed'];
 if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
 ?>
 <?php include 'includes/header.php'; ?>
 
-<section class="piano-page" id="piano-app" data-piece-id="<?= $requestedPieceId ?>">
+<link rel="stylesheet" href="<?= e(url_path('assets/css/sequencer.css').'?v='.filemtime(__DIR__.'/assets/css/sequencer.css')) ?>">
+<section class="piano-page" id="piano-app" data-piece-id="<?= $requestedPieceId ?>" data-can-sequence="<?= $canSequence?'1':'0' ?>">
     <span id="disp-mode" hidden>Practice</span>
     <span id="disp-note" hidden>--</span>
 
@@ -34,6 +36,11 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
             <button class="tab active" type="button" data-mode="practice">Practice</button>
             <button class="tab" type="button" data-mode="play">Play</button>
             <button class="tab" type="button" data-mode="history">History</button>
+            <?php if($canSequence): ?>
+                <button class="tab" type="button" data-mode="sequencer">Sequencer</button>
+            <?php else: ?>
+                <button class="tab studio-locked" type="button" <?= studio_gate_attrs($studio['gates']['midi'],'Sequencer locked') ?>><?= psm_icon('lock') ?> Sequencer</button>
+            <?php endif; ?>
         </nav>
     </header>
 
@@ -221,6 +228,7 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
             </div>
         </footer>
     </div>
+    <?php if($canSequence): include __DIR__.'/includes/sequencer.php'; endif; ?>
 </section>
 
 <div class="modal-overlay" id="modal-session">

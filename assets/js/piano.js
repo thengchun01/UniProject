@@ -1113,6 +1113,7 @@
                     .map((item, index) => ({
                         name: item.track.instrument?.name || item.track.name || "Track " + (index + 1),
                         notes: item.track.notes,
+                        program: item.track.instrument?.number || 0,
                         originalIndex: item.originalIndex
                     }));
                 if (!tracks.length) return;
@@ -1123,6 +1124,7 @@
                     state.songName = displaySongName(file);
                     state.songFileName = file.name || state.songName;
                     state.midiId = midiId;
+                    state.sourceBpm = midi.header?.tempos?.[0]?.bpm || 120;
                     state.loadedTracks = tracks;
                     state.playbackNotes = [];
                     state.timeSignatureNumerator = timing.numerator;
@@ -1883,6 +1885,7 @@
         }
 
         function switchTab(mode) {
+            if(mode==="sequencer" && root.dataset.canSequence!=="1")return;
             if (mode === "play" && state.mode === "play" && state.playSessionActive) return;
             if (mode !== "history") {
                 stopHistoryReplay(true);
@@ -1895,8 +1898,19 @@
             stopPlayback();
             releaseAllManualNotes();
             state.mode = mode;
+            const editing=mode==="sequencer";
+            const workspace=root.querySelector(".piano-workspace");
+            const editor=$("sequencer-panel");
+            const actions=root.querySelector(".piano-actions");
+            const banner=$("song-load-banner");
+            if(workspace)workspace.hidden=editing;
+            if(editor)editor.hidden=!editing;
+            if(actions)actions.hidden=editing;
+            if(banner)banner.hidden=editing;
+            window.dispatchEvent(new CustomEvent("psm:piano-mode",{detail:{mode}}));
             document.querySelectorAll("#piano-app .tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode === mode));
             document.querySelectorAll("#piano-app .view-panel").forEach(panel => panel.classList.remove("active-view"));
+            if(editing){setElementText(ui.dispMode,"Sequencer");return;}
             if (mode === "analysis") {
                 $("view-analysis")?.classList.add("active-view");
                 buildAnalysis();
@@ -2276,6 +2290,7 @@
         // Listen to globalMidiMessage so piano.php receives notes from MidiManager
         // (handles reconnect across pages without needing to re-click "Connect MIDI")
         window.addEventListener("globalMidiMessage", event => {
+            if(state.mode==="sequencer")return;
             const { type, note, velocity } = event.detail;
             if (type === "noteon") {
                 initAudio().then(() => triggerNoteOn(note, "midi", velocity));
@@ -2541,7 +2556,18 @@
             ui.scrollZoneRight.classList.toggle("at-limit", ui.keyboard.scrollLeft >= ui.keyboard.scrollWidth - ui.keyboard.clientWidth - 2);
         }
 
-        document.querySelectorAll("#piano-app .tab").forEach(tab => tab.addEventListener("click", () => switchTab(tab.dataset.mode)));
+        document.querySelectorAll("#piano-app .tab[data-mode]").forEach(tab => tab.addEventListener("click", () => switchTab(tab.dataset.mode)));
+        // Copy the loaded practice arrangement, or load an exported editor copy.
+        // The editor never mutates the original library piece.
+        if(root.dataset.canSequence==="1"){
+            window.addEventListener("psm:sequencer-copy-request",()=>{
+                const tracks=state.loadedTracks.map((t,i)=>({name:t.name||"Track "+(i+1),program:Number(t.program)||0,notes:state.playbackNotes.filter(n=>n.trackIndex===i).map(n=>({midi:n.midi,beat:n.beat,duration:n.durationBeats,velocity:n.velocity/127}))}));
+                window.dispatchEvent(new CustomEvent("psm:sequencer-copy-response",{detail:{name:state.songName,tracks,bpm:state.sourceBpm||120}}));
+            });
+            window.addEventListener("psm:sequencer-practice",event=>{
+                if(event.detail?.file instanceof File)loadMidiFile(event.detail.file);
+            });
+        }
         ui.btnMidi?.addEventListener("click", connectMidi);
 
         // Reflect any MIDI device already connected from a previous page visit
@@ -2793,7 +2819,7 @@
         });
 
         window.addEventListener("keydown", async event => {
-            if (event.repeat || document.activeElement?.tagName === "INPUT") return;
+            if (state.mode==="sequencer" || event.repeat || event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(document.activeElement?.tagName||"")) return;
             const midi = currentKeyMap[event.key.toLowerCase()];
             if (midi === undefined || state.activeManualNotes.has(midi)) return;
             state.activeManualNotes.add(midi);
@@ -2801,6 +2827,7 @@
             triggerNoteOn(midi, "keyboard");
         });
         window.addEventListener("keyup", event => {
+            if(state.mode==="sequencer")return;
             const midi = currentKeyMap[event.key.toLowerCase()];
             if (midi === undefined) return;
             state.activeManualNotes.delete(midi);
@@ -2815,7 +2842,7 @@
         renderStaff();
         loadHistory();
         const requestedMode = new URLSearchParams(window.location.search).get("mode");
-        switchTab(["practice", "play", "analysis", "history"].includes(requestedMode) ? requestedMode : "practice");
+        switchTab((["practice", "play", "analysis", "history"].includes(requestedMode) || (requestedMode==="sequencer"&&root.dataset.canSequence==="1")) ? requestedMode : "practice");
 
         // ── Auto-load a song piece from the database ──────────────────────────
         const pieceId = Number(root?.dataset?.pieceId || 0);
@@ -2855,6 +2882,7 @@
                         state.songName     = label;
                         state.songFileName = label;
                         state.midiId = pieceId;
+                        state.sourceBpm = BPM;
                         state.loadedTracks = [{ name: data.piece_name, notes: data.notes }];
                         state.timeSignatureNumerator   = 4;
                         state.timeSignatureDenominator = 4;
