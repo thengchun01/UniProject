@@ -11,19 +11,14 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
     <span id="disp-mode" hidden>Practice</span>
     <span id="disp-note" hidden>--</span>
 
-    <header class="piano-hero">
-        <div class="piano-title-block">
+    <header class="piano-hero studio-page-hero">
+        <div class="studio-hero-main">
+        <div class="piano-title-block studio-hero-copy">
             <p class="eyebrow">Piano</p>
             <h1 class="section-title">Piano Practice Studio</h1>
         </div>
 
-        <nav class="tabs" id="main-tabs" aria-label="Piano mode">
-            <button class="tab active" type="button" data-mode="practice">Practice</button>
-            <button class="tab" type="button" data-mode="play">Play</button>
-            <button class="tab" type="button" data-mode="history">History</button>
-        </nav>
-
-        <div class="piano-actions">
+        <div class="piano-actions studio-hero-actions">
             <?php if($studio['ready'] && $studio['gates']['midi']['allowed']): ?>
             <label for="global-midi-upload" class="btn secondary">Import MIDI</label>
             <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
@@ -34,6 +29,12 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
                 <span id="midi-status-text">Connect MIDI</span>
             </button>
         </div>
+        </div>
+        <nav class="tabs studio-hero-modes" id="main-tabs" aria-label="Piano mode">
+            <button class="tab active" type="button" data-mode="practice">Practice</button>
+            <button class="tab" type="button" data-mode="play">Play</button>
+            <button class="tab" type="button" data-mode="history">History</button>
+        </nav>
     </header>
 
     <!-- Song loading banner (shown when piece_id is provided) -->

@@ -59,15 +59,19 @@ include __DIR__ . '/includes/header.php';
 <section class="songs-page" id="songs-page">
 
     <!-- ── Hero ──────────────────────────────────────── -->
-    <header class="songs-hero<?= $songBlocked?' studio-hero-gated':'' ?>">
+    <header class="songs-hero studio-page-hero<?= $songBlocked?' studio-hero-gated':'' ?>">
         <?php if($songBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($songGate,'Songs locked') ?></div><?php endif; ?>
-        <div>
-            <p class="eyebrow">Practice Library</p>
-            <h1 class="section-title">Song Collection</h1>
-            <p><?= $studio['tokens'] ?> Music Tokens · <?= $songBlocked?'Unlock after '.e(StudioProgress::gateLabel($songGate)):'Song library available' ?></p>
-            <?php if(!$studio['ready']): ?><p>Run database/studio_progression.sql first.</p><?php endif; ?>
+        <div class="studio-hero-main">
+            <div class="studio-hero-copy">
+                <p class="eyebrow">Practice Library</p>
+                <h1 class="section-title">Song Collection</h1>
+                <p class="studio-hero-meta"><?= $studio['tokens'] ?> Music Tokens · <?= $songBlocked?'Unlock after '.e(StudioProgress::gateLabel($songGate)):'Song library available' ?></p>
+                <?php if(!$studio['ready']): ?><p class="studio-hero-meta">Run database/studio_progression.sql first.</p><?php endif; ?>
+            </div>
+            <div class="studio-hero-actions">
+                <a href="<?= BASE_URL ?>piano.php" class="btn primary">Open Piano Studio</a>
+            </div>
         </div>
-        <a href="<?= BASE_URL ?>piano.php" class="btn primary-btn">Open Piano Studio</a>
     </header>
 
     <?php if ($dbError): ?>

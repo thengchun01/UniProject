@@ -22,23 +22,25 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
 ?>
 
 <section class="game-page" id="game-app" data-allowed-games="<?= e(json_encode(array_keys(array_filter($allowed)))) ?>">
-    <header class="piano-hero game-hero<?= $gameBlocked?' studio-hero-gated':'' ?>">
+    <header class="piano-hero game-hero studio-page-hero<?= $gameBlocked?' studio-hero-gated':'' ?>">
         <?php if($gameBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($gameGate,'Games locked') ?></div><?php endif; ?>
-        <div>
-            <p class="eyebrow">Piano Games</p>
-            <h1 class="section-title">Training Games</h1><p><?= $studio['tokens'] ?> Music Tokens · <?= $gameBlocked?'Unlock after '.e(StudioProgress::gateLabel($gameGate)):'Training games available' ?></p>
-            <?php if ($currentUserObj): ?>
-                <div style="color: var(--primary-color); font-weight: bold;">Your Level: <?= e($currentUserObj['level']) ?></div>
-            <?php endif; ?>
+        <div class="studio-hero-main">
+            <div class="studio-hero-copy">
+                <p class="eyebrow">Piano Games</p>
+                <h1 class="section-title">Training Games</h1>
+                <p class="studio-hero-meta"><?= $studio['tokens'] ?> Music Tokens · <?= $gameBlocked?'Unlock after '.e(StudioProgress::gateLabel($gameGate)):'Training games available' ?><?php if($currentUserObj): ?> · Level <?= e($currentUserObj['level']) ?><?php endif; ?></p>
+            </div>
+            <div class="studio-hero-actions">
+                <button class="btn secondary" id="gm-menu-back" type="button" hidden>Game Menu</button>
+                <a href="rankings.php" class="btn primary">View Rankings</a>
+            </div>
         </div>
 
-        <div class="gm-tab-group" id="gm-tab-group" aria-label="Game mode" hidden>
+        <div class="gm-tab-group studio-hero-modes" id="gm-tab-group" aria-label="Game mode" hidden>
             <?php if($allowed['recognition']): ?><button class="gm-tab active" type="button" data-gm="recognition">Note Recognition</button><?php endif; ?>
             <?php if($allowed['identify']): ?><button class="gm-tab" type="button" data-gm="identify">Key and Note</button><?php endif; ?>
         </div>
 
-        <button class="btn secondary" id="gm-menu-back" type="button" hidden>Game Menu</button>
-        <a href="rankings.php" class="btn primary-btn" style="margin-left: auto;">View Rankings</a>
     </header>
 
     <div class="studio-gated-region<?= $gameBlocked?' is-gated':'' ?>">
