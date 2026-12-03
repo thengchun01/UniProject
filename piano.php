@@ -112,6 +112,13 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
                     </div>
                 </div>
 
+                <div class="practice-display-toolbar" id="practice-display-toolbar">
+                    <div class="practice-display-options" role="group" aria-label="Practice display">
+                        <button type="button" class="practice-display-btn active" data-practice-display="sheet" aria-pressed="true"><?= psm_icon('book') ?> Sheet music</button>
+                        <button type="button" class="practice-display-btn" data-practice-display="falling" aria-pressed="false"><?= psm_icon('music') ?> Falling notes</button>
+                    </div>
+                    <span class="practice-display-help" id="practice-display-help">Read the score and follow the highlighted keys.</span>
+                </div>
                 <div class="visualizer" id="visualizer">
                     <div class="sheet-zoom-controls">
                         <button class="sheet-zoom-btn" id="btn-zoom-out" type="button">-</button>
@@ -123,6 +130,16 @@ if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),
                         <div id="staff-container"></div>
                     </div>
                     <button id="sheet-follow-btn" class="sheet-follow-btn" type="button" aria-label="Jump to latest note" title="Jump to latest note" hidden>→</button>
+                </div>
+                <div class="falling-note-view" id="falling-note-view" hidden>
+                    <div class="falling-note-toolbar">
+                        <span id="falling-note-status" role="status">Load a song to begin.</span>
+                        <label>Look ahead <select id="falling-note-speed"><option value="2">2 seconds</option><option value="4" selected>4 seconds</option><option value="6">6 seconds</option></select></label>
+                    </div>
+                    <div class="falling-note-field" id="falling-note-field">
+                        <canvas id="falling-note-canvas" aria-label="Upcoming notes aligned with the piano keys"></canvas>
+                    </div>
+                    <div class="falling-note-legend"><span><i class="falling-note-dot"></i> Upcoming notes</span><span><i class="falling-note-dot is-target"></i> Play now</span><span><i class="falling-note-dot is-hit"></i> Correct key</span></div>
                 </div>
             </section>
 

@@ -627,6 +627,7 @@
 
         const state = {
             mode: "practice",
+            practiceDisplay: "sheet",
             octaveFold: false,
             showLabels: $("show-labels") ? $("show-labels").checked : true,
             staffNoteLabels: ui.toggleStaffLabels ? ui.toggleStaffLabels.checked : true,
@@ -691,6 +692,112 @@
             sheetMap: []
         };
 
+        // Alternate practice visualization. It reads the existing transport and
+        // expected chord; it never scores or advances the song independently.
+        const falling = {notes:[],frame:0,targetKey:null,targetTime:0,from:0,transitionAt:0,lastStatus:"",lookAhead:4};
+        const fallingView=$("falling-note-view"),fallingCanvas=$("falling-note-canvas");
+        const fallingColors=["#8b5cf6","#0891b2","#16a34a","#c2410c","#db2777","#2563eb"];
+        try {if(localStorage.getItem("tasto-practice-display")==="falling")state.practiceDisplay="falling";}catch{}
+        function isFallingPractice(){return state.mode==="practice"&&state.practiceDisplay==="falling";}
+        function applyPracticeDisplay(){
+            const active=isFallingPractice();
+            if($("practice-display-toolbar"))$("practice-display-toolbar").hidden=!isPracticeMode();
+            if($("visualizer"))$("visualizer").hidden=active;
+            if(fallingView)fallingView.hidden=!active;
+            const label=ui.toggleStaffLabels?.closest("label");if(label)label.hidden=active;
+            document.querySelectorAll("[data-practice-display]").forEach(b=>{
+                const yes=b.dataset.practiceDisplay===state.practiceDisplay;
+                b.classList.toggle("active",yes);b.setAttribute("aria-pressed",String(yes));
+            });
+            setElementText($("practice-display-help"),active?"Follow the falling notes. In manual practice, they wait for your input.":"Read the score and follow the highlighted keys.");
+            if(active){falling.targetKey=null;falling.notes=getVisiblePlaybackNotes();if(!falling.frame)falling.frame=requestAnimationFrame(drawFalling);}
+            else{cancelAnimationFrame(falling.frame);falling.frame=0;}
+        }
+        function setFallingStatus(text){
+            if(text===falling.lastStatus)return;
+            falling.lastStatus=text;setElementText($("falling-note-status"),text);
+        }
+        function drawFalling(now){
+            falling.frame=0;
+            if(!isFallingPractice()||!fallingCanvas||fallingView.hidden)return;
+            falling.frame=requestAnimationFrame(drawFalling);
+            const field=fallingCanvas.getBoundingClientRect(),width=field.width,height=field.height;
+            if(width<1||height<1)return;
+            const dpr=Math.min(2,window.devicePixelRatio||1);
+            if(fallingCanvas.width!==Math.round(width*dpr)||fallingCanvas.height!==Math.round(height*dpr)){
+                fallingCanvas.width=Math.round(width*dpr);fallingCanvas.height=Math.round(height*dpr);
+            }
+            const ctx=fallingCanvas.getContext("2d");if(!ctx)return;
+            ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+            const keys=new Map(),keyboardRect=ui.keyboard?.getBoundingClientRect();
+            const keyLeft=keyboardRect?Math.max(0,keyboardRect.left-field.left+44):0;
+            const keyRight=keyboardRect?Math.min(width,keyboardRect.right-field.left-44):width;
+            const hitY=height-3,pps=(height-12)/falling.lookAhead;
+            const dark=document.documentElement.dataset.theme==="dark";
+            // Measure the actual DOM keys, including scroll, black-key widths and octave fold.
+            for(const key of ui.keyboard?.querySelectorAll(".key[data-midi]")||[]){
+                const r=key.getBoundingClientRect(),x=r.left-field.left;
+                if(x+r.width<=keyLeft||x>=keyRight)continue;
+                keys.set(Number(key.dataset.midi),{x,w:r.width,black:key.classList.contains("key-black")});
+            }
+            ctx.save();ctx.beginPath();ctx.rect(keyLeft,0,Math.max(0,keyRight-keyLeft),height);ctx.clip();
+            keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
+            const chord=getCurrentTrainChord();
+            const target=chord[0]?.time;
+            let time=playback.currentTime;
+            if(!playback.isPlaying&&target!==undefined){
+                const key=String(state.trainIndex)+":"+target;
+                if(falling.targetKey!==key){
+                    const previous=falling.targetKey===null?target-.65:falling.targetTime;
+                    falling.from=Math.max(target-.65,Math.min(previous,target-.18));
+                    falling.targetTime=target;falling.transitionAt=now;falling.targetKey=key;
+                    // Keep the next manual chord visible when the keyboard can scroll.
+                    if(!state.octaveFold&&ui.keyboard){
+                        const rect=ui.keyboard.getBoundingClientRect();
+                        const expected=chord.map(n=>ui.keyboard.querySelector('.key[data-midi="'+n.midi+'"]')?.getBoundingClientRect()).filter(Boolean);
+                        if(expected.length){
+                            const left=Math.min(...expected.map(r=>r.left)),right=Math.max(...expected.map(r=>r.right));
+                            if(left<rect.left+44||right>rect.right-44){
+                                const center=(left+right)/2;
+                                ui.keyboard.scrollLeft+=center-(rect.left+rect.width/2);
+                            }
+                        }
+                    }
+                }
+                const duration=window.matchMedia("(prefers-reduced-motion: reduce)").matches?1:420;
+                const fraction=Math.min(1,Math.max(0,(now-falling.transitionAt)/duration));
+                time=falling.from+(target-falling.from)*fraction;
+                setFallingStatus((fraction<1?"Next: ":"Play: ")+[...new Set(chord.map(n=>midiName(n.midi)))].join(" + "));
+            }else if(playback.isPlaying){
+                falling.targetKey=null;setFallingStatus("Listening · notes follow playback");
+            }else{
+                falling.targetKey=null;
+                setFallingStatus(state.customTrackLoaded?(falling.notes.length?"Practice complete":"Select at least one track."):"Load a song from the library, MIDI import or Sequencer.");
+            }
+            // Notes fall toward the strike line. Duration is the length of each bar.
+            if(state.customTrackLoaded){
+                const notes=falling.notes;
+                for(const n of notes){
+                    if(n.time>time+falling.lookAhead+.1)break;
+                    if(!playback.isPlaying&&target!==undefined&&n.time<target-.05)continue;
+                    if(n.time+n.duration<time-.04)continue;
+                    const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
+                    const expected=!playback.isPlaying&&target!==undefined&&Math.abs(n.time-target)<.05;
+                    const pressed=expected&&state.trainPressed.has(state.octaveFold?n.midi%12:n.midi);
+                    const sounding=playback.isPlaying&&n.time<=time&&n.time+n.duration>=time;
+                    const y=hitY-(n.time-time)*pps;
+                    const bottom=Math.min(hitY,y),top=y-Math.max(10,n.duration*pps);
+                    if(bottom<0||top>height)continue;
+                    const drawTop=Math.max(0,top),h=Math.max(2,bottom-drawTop);
+                    const w=Math.max(4,k.w*(k.black?.76:.69)),x=k.x+(k.w-w)/2;
+                    ctx.fillStyle=pressed||sounding?"#22c55e":expected?"#eab308":fallingColors[(n.trackIndex||0)%fallingColors.length];
+                    ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,drawTop,w,h,Math.min(4,h/2,w/2));else ctx.rect(x,drawTop,w,h);ctx.fill();
+                    if(h>=18&&w>=19){ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(midiName(n.midi),x+w/2,drawTop+13,w-2);}
+                }
+            }
+            ctx.strokeStyle="#eab308";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(keyLeft,hitY);ctx.lineTo(keyRight,hitY);ctx.stroke();ctx.restore();
+        }
+
         function isPracticeMode() {
             return state.mode === "practice";
         }
@@ -742,6 +849,8 @@
         }
 
         function renderStaff() {
+            falling.notes = getVisiblePlaybackNotes();
+            falling.targetKey = null;
             if (state.customTrackLoaded) {
                 renderPlaybackStaff();
             } else {
@@ -1298,6 +1407,7 @@
         }
 
         function updatePlayhead() {
+            if(isFallingPractice())return;
             if (!ui.playhead || !state.sheetMap.length) return;
             let closest = state.sheetMap[0];
             for (const item of state.sheetMap) {
@@ -1320,6 +1430,7 @@
         }
 
         function focusSheetOnTime(time) {
+            if(isFallingPractice())return;
             if (!ui.sheetScrollArea || !state.sheetMap.length) return;
             let closest = state.sheetMap[0];
             for (const item of state.sheetMap) {
@@ -1898,6 +2009,7 @@
             stopPlayback();
             releaseAllManualNotes();
             state.mode = mode;
+            applyPracticeDisplay();
             const editing=mode==="sequencer";
             const workspace=root.querySelector(".piano-workspace");
             const editor=$("sequencer-panel");
@@ -2557,6 +2669,14 @@
         }
 
         document.querySelectorAll("#piano-app .tab[data-mode]").forEach(tab => tab.addEventListener("click", () => switchTab(tab.dataset.mode)));
+        document.querySelectorAll("[data-practice-display]").forEach(button=>button.addEventListener("click",()=>{
+            state.practiceDisplay=button.dataset.practiceDisplay;
+            try{localStorage.setItem("tasto-practice-display",state.practiceDisplay);}catch{}
+            applyPracticeDisplay();
+            if(isFallingPractice())highlightNextTrainNote({snapToNote:false});
+            else {renderStaff();updateTransport();highlightNextTrainNote({snapToNote:false});}
+        }));
+        $("falling-note-speed")?.addEventListener("change",event=>{falling.lookAhead=Number(event.target.value)||4;});
         // Copy the loaded practice arrangement, or load an exported editor copy.
         // The editor never mutates the original library piece.
         if(root.dataset.canSequence==="1"){
