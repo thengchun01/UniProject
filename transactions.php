@@ -657,7 +657,6 @@ include __DIR__ . '/includes/header.php';
                         ?>
                         <?php $monthLabel = date('M', mktime(0, 0, 0, $mm, 1)); ?>
                         <a aria-label="<?= e($monthLabel . ' ' . $stripYear . ($msel ? ', selected' : ', not selected')) ?>" class="txn-month<?= $msel ? ' is-selected' : '' ?><?= $mkey === $curYm ? ' is-now' : '' ?> <?= $mcls ?>" href="<?= e(url_path('transactions.php?' . txn_qs_months($mkey))) ?>">
-                            <?php if ($multiMonthMode): ?><span class="txn-month-check" aria-hidden="true"><?= $msel ? psm_icon('check') : '' ?></span><?php endif; ?>
                             <span><?= e($monthLabel) ?></span>
                         </a>
                     <?php endforeach; ?>

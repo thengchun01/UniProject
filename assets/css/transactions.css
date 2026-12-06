@@ -648,36 +648,20 @@ html[data-theme="dark"] .txn-wrap .modern-table tbody td[colspan] {
 .txn-month-controls { display:block; }
 .txn-month-controls .txn-month-row { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:5px; }
 .txn-month { display:flex; align-items:center; justify-content:center; min-width:0; padding:7px 2px; border-radius:7px; font-size:11px; line-height:1.2; text-decoration:none; }
-.txn-months-header { --txn-selection-color:#6d28d9; --txn-check-foreground:#fff; }
-html[data-theme="dark"] .txn-months-header { --txn-selection-color:#c4b5fd; --txn-check-foreground:#241639; }
-/* A persistent border/inset ring is not affected by global anchor outline resets. */
-.txn-month-row .txn-month.is-selected {
-    border-color:var(--txn-selection-color);
-    box-shadow:inset 0 0 0 1px var(--txn-selection-color);
-    font-weight:800;
+.txn-months-header { --txn-selection-color:#7c3aed; }
+html[data-theme="dark"] .txn-months-header { --txn-selection-color:#c4b5fd; }
+/* Selection is independent of payment status: a quiet accent beneath the label. */
+.txn-month-row .txn-month { position:relative; padding:6px 2px 10px; }
+.txn-month-row .txn-month.is-selected { font-weight:800; box-shadow:none; }
+.txn-month-row .txn-month.is-selected::after {
+    content:""; position:absolute; bottom:3px; left:50%; transform:translateX(-50%);
+    width:16px; height:2px; border-radius:2px; background:var(--txn-selection-color);
+    pointer-events:none;
 }
-.txn-month-row.is-multiple .txn-month { gap:3px; }
-.txn-month-check {
-    display:inline-flex; align-items:center; justify-content:center; flex:0 0 11px;
-    width:11px; height:11px; border:1px solid currentColor; border-radius:3px;
-    opacity:.7; box-sizing:border-box;
-}
-.txn-month.is-selected .txn-month-check {
-    opacity:1; background:var(--txn-selection-color);
-    border-color:var(--txn-selection-color); color:var(--txn-check-foreground);
-}
-.txn-month-check .psm-icon { width:9px; height:9px; stroke-width:2.5; }
 html[data-theme="dark"] .txn-month.is-grey { background:#302d39; color:#c1bdcb; border-color:#4a4457; }
 html[data-theme="dark"] .txn-month.is-green { background:#183b2a; color:#bbf7d0; border-color:#397653; }
 html[data-theme="dark"] .txn-month.is-red { background:#4b2028; color:#fecaca; border-color:#82404a; }
 html[data-theme="dark"] .txn-month.is-now { background:#493719; color:#fde68a; border-color:#806227; }
-html[data-theme="dark"] .txn-month-row .txn-month.is-selected { border-color:var(--txn-selection-color); }
-@media(max-width:1050px) {
-    .txn-month-controls .txn-month-row.is-multiple { grid-template-columns:repeat(6,minmax(0,1fr)); }
-}
-@media(max-width:380px) {
-    .txn-month-controls .txn-month-row.is-multiple { grid-template-columns:repeat(4,minmax(0,1fr)); }
-}
 .txn-month-hint { margin:5px 0 0; font-size:11px; color:var(--text-muted,#666); text-align:right; }
 .txn-total-card { padding:11px 13px; border-radius:10px; box-shadow:none; }
 .txn-total-card strong { font-size:1.15rem; }
