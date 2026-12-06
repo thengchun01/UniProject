@@ -578,14 +578,16 @@ function txn_proof_control(string $kind, int $id, string $state, ?string $proof,
 
 function txn_qs(array $overrides): string
 {
-    global $months;
+    global $months, $multiMonthMode, $stripYear;
     $base = [
-        'year' => $_GET['year'] ?? '',
+        'year' => $stripYear,
+        'multi_months' => $multiMonthMode ? '1' : '',
         'lesson_status' => $_GET['lesson_status'] ?? '',
         'payment' => $_GET['payment'] ?? '',
         'teacher_id' => $_GET['teacher_id'] ?? '',
         'lesson_id' => $_GET['lesson_id'] ?? '',
         'student_id' => $_GET['student_id'] ?? '',
+        'course_id' => $_GET['course_id'] ?? '',
         'sort' => $_GET['sort'] ?? 'lesson_date',
         'order' => $_GET['order'] ?? 'DESC',
         'months' => $months,
@@ -640,7 +642,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
             </div>
             <div class="txn-month-controls">
-                <div class="txn-month-row" role="group" aria-label="<?= $multiMonthMode ? 'Select multiple months' : 'Select one month' ?>">
+                <div class="txn-month-row<?= $multiMonthMode ? ' is-multiple' : '' ?>" role="group" aria-label="<?= $multiMonthMode ? 'Select multiple months' : 'Select one month' ?>">
                     <?php foreach (range(1, 12) as $mm): ?>
                         <?php
                         $mkey = sprintf('%04d-%02d', (int) $stripYear, $mm);
@@ -653,11 +655,15 @@ include __DIR__ . '/includes/header.php';
                         : ((float) $mst['unpaid'] > 0 || (int) $mst['paid_noproof'] > 0 || (int) $mst['comm_open'] > 0)));
                         $mcls = $mkey >= $curYm ? 'is-grey' : ($bad ? 'is-red' : 'is-green');
                         ?>
-                        <a aria-pressed="<?= $msel ? 'true' : 'false' ?>" class="txn-month<?= $msel ? ' is-selected' : '' ?><?= $mkey === $curYm ? ' is-now' : '' ?> <?= $mcls ?>" href="<?= e(url_path('transactions.php?' . txn_qs_months($mkey))) ?>"><?= e(date('M', mktime(0, 0, 0, $mm, 1))) ?></a>
+                        <?php $monthLabel = date('M', mktime(0, 0, 0, $mm, 1)); ?>
+                        <a aria-label="<?= e($monthLabel . ' ' . $stripYear . ($msel ? ', selected' : ', not selected')) ?>" class="txn-month<?= $msel ? ' is-selected' : '' ?><?= $mkey === $curYm ? ' is-now' : '' ?> <?= $mcls ?>" href="<?= e(url_path('transactions.php?' . txn_qs_months($mkey))) ?>">
+                            <?php if ($multiMonthMode): ?><span class="txn-month-check" aria-hidden="true"><?= $msel ? psm_icon('check') : '' ?></span><?php endif; ?>
+                            <span><?= e($monthLabel) ?></span>
+                        </a>
                     <?php endforeach; ?>
                 </div>
             </div>
-            <?php if ($multiMonthMode): ?><p class="txn-month-hint"><?= count($months) ?> selected · Click months to add or remove.</p><?php endif; ?>
+            <?php if ($multiMonthMode): ?><p class="txn-month-hint"><strong><?= count($months) ?> selected</strong> · <?= e(implode(', ', array_map(static fn($m) => date('M Y', strtotime($m . '-01')), $months))) ?> · Click to add or remove (keep at least one).</p><?php endif; ?>
         </div>
     </div>
 
