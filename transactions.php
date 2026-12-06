@@ -662,7 +662,22 @@ include __DIR__ . '/includes/header.php';
                     <?php endforeach; ?>
                 </div>
             </div>
-            <?php if ($multiMonthMode): ?><p class="txn-month-hint"><strong><?= count($months) ?> selected</strong> · <?= e(implode(', ', array_map(static fn($m) => date('M Y', strtotime($m . '-01')), $months))) ?> · Click to add or remove (keep at least one).</p><?php endif; ?>
+            <?php if ($multiMonthMode): ?>
+                <?php
+                $yearMonths = array_map(static fn($m) => sprintf('%04d-%02d', (int) $stripYear, $m), range(1, 12));
+                $allYearMonthsSelected = !array_diff($yearMonths, $months);
+                $selectAllMonths = array_values(array_unique(array_merge($months, $yearMonths)));
+                sort($selectAllMonths);
+                ?>
+                <div class="txn-month-summary">
+                    <?php if ($allYearMonthsSelected): ?>
+                        <span class="txn-select-all is-disabled" aria-disabled="true">All selected</span>
+                    <?php else: ?>
+                        <a class="txn-select-all" href="<?= e(url_path('transactions.php?' . txn_qs(['months' => $selectAllMonths, 'multi_months' => '1']))) ?>" aria-label="Select all months in <?= e($stripYear) ?>">Select all</a>
+                    <?php endif; ?>
+                    <p class="txn-month-hint"><strong><?= count($months) ?> selected</strong> · <?= $allYearMonthsSelected && count($months) === 12 ? e('Jan–Dec ' . $stripYear) : e(implode(', ', array_map(static fn($m) => date('M Y', strtotime($m . '-01')), $months))) ?></p>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 

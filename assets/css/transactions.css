@@ -696,3 +696,10 @@ html[data-theme="dark"] .txn-status-row.is-pending .txn-status-label { backgroun
 html[data-theme="dark"] .txn-status-row.is-paid .txn-status-label { background:#183b2a; color:#bbf7d0; border-color:#397653; }
 html[data-theme="dark"] .txn-status-action.is-approve { color:#86efac; }
 html[data-theme="dark"] .txn-status-action.is-cancel { color:#fca5a5; }
+
+/* Select all months in the displayed year; keep selection styling understated. */
+.txn-month-summary { display:flex; align-items:baseline; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; margin-top:6px; }
+.txn-month-summary .txn-month-hint { flex:1 1 180px; margin:0; min-width:0; }
+.txn-select-all { display:inline-flex; align-items:center; flex:none; padding:3px 7px; border:1px solid var(--border-color,#ddd); border-radius:5px; color:var(--txn-selection-color); background:var(--surface-color); font-size:11px; font-weight:600; line-height:1.3; white-space:nowrap; }
+.txn-select-all:not(.is-disabled):hover { border-color:var(--txn-selection-color); background:color-mix(in srgb,var(--txn-selection-color) 6%,var(--surface-color)); }
+.txn-select-all.is-disabled { color:var(--text-muted); border-color:transparent; background:transparent; }
