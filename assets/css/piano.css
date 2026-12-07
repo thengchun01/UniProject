@@ -2137,3 +2137,11 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
  #piano-app[data-pre-play="1"] .score-board{grid-template-columns:1fr}
  #piano-app[data-pre-play="1"] .piano-main{padding:8px 12px}
 }
+
+#piano-app[data-pre-play="1"] :is(.preplay-setup,.piano-workspace){width:100%;max-width:1120px;min-width:0;box-sizing:border-box;margin-inline:auto}
+#piano-app[data-pre-play="1"] :is(.piano-main,.stat-card,.preplay-picker-controls){min-width:0}
+#piano-app[data-pre-play="1"] :is(#song-title,.track-list label){overflow-wrap:anywhere}
+#piano-app[data-pre-play="1"] .track-list{max-height:16rem;overflow:auto}
+#piano-app[data-pre-play="1"] .preplay-instructions{padding-inline:0}
+#piano-app[data-pre-play="1"] .preplay-start{margin-inline:0}
+@media(max-width:720px){.preplay-picker-controls{grid-template-columns:minmax(0,1fr)}#piano-app[data-pre-play="1"] .score-board{grid-template-columns:minmax(0,1fr)}}
