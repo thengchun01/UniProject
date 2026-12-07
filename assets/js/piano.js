@@ -1166,7 +1166,9 @@
                 const label = document.createElement("label");
                 const checkbox = document.createElement("input");
                 checkbox.type = "checkbox";
-                checkbox.checked = true;
+                const trackQuery = new URLSearchParams(window.location.search).get("tracks");
+                const requestedTracks = trackQuery === null ? null : new Set(trackQuery.split(",").map(value => Number(value)).filter(Number.isInteger));
+                checkbox.checked = requestedTracks === null || requestedTracks.has(index);
                 checkbox.dataset.trackIndex = String(index);
                 checkbox.addEventListener("change", () => {
                     renderStaff();
@@ -3198,6 +3200,33 @@
                 PSMModal.toast("Could not load song: "+error.message,"error");updateSongInfo();
             }
         }
+        $("preplay-load-piece")?.addEventListener("click", () => {
+            const pieceId = Number($("preplay-piece-select")?.value || 0);
+            if (!pieceId) { PSMModal.toast("Choose a song version first.", "error"); return; }
+            const target = new URL(root.dataset.prePlayUrl, window.location.href);
+            target.searchParams.set("piece_id", String(pieceId));
+            window.location.href = target.toString();
+        });
+        $("btn-start-game")?.addEventListener("click", () => {
+            const pieceId = Number(state.midiId || root.dataset.pieceId || 0);
+            if (!pieceId) { PSMModal.alert({title:"Choose a song first",message:"Select and load a song version before starting."}); return; }
+            const selected = Array.from(ui.trackListContainer?.querySelectorAll('input[data-track-index]') || [])
+                .filter(input => input.checked)
+                .map(input => input.dataset.trackIndex);
+            if (!selected.length) { PSMModal.alert({title:"Choose at least one track",message:"Select one or more tracks to play."}); return; }
+            const target = new URL(root.dataset.playUrl, window.location.href);
+            target.searchParams.set("piece_id", String(pieceId));
+            target.searchParams.set("tracks", selected.join(","));
+            window.location.href = target.toString();
+        });
+        $("btn-open-preplay")?.addEventListener("click", event => {
+            if (!state.midiId) return;
+            event.preventDefault();
+            const target = new URL(root.dataset.prePlayUrl, window.location.href);
+            target.searchParams.set("piece_id", String(state.midiId));
+            window.location.href = target.toString();
+        });
+
         const pieceId=Number(root.dataset.pieceId||0);
         if(pieceId>0)loadLibraryPiece(pieceId);
     }
