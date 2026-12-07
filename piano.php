@@ -47,7 +47,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
         </div>
         </div>
         <nav class="tabs studio-hero-modes" id="main-tabs" aria-label="Piano mode">
-            <button class="tab active" type="button" data-mode="piano">Piano</button>
+            <button class="tab active" type="button" data-mode="practice">Practice</button>
+            <button class="tab" type="button" data-mode="play">Play</button>
             <button class="tab" type="button" data-mode="history">History</button>
             <?php if($canSequence): ?>
                 <button class="tab" type="button" data-mode="sequencer">Sequencer</button>
@@ -69,7 +70,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <section id="view-active" class="view-panel active-view">
                 <div class="piano-workspace-status" id="piano-workspace-status">
                     <strong id="piano-workspace-state">Free practice</strong>
-                    <span id="piano-workspace-help">Play any keys to write notes on the blank sheet. Load a song to start a scored session.</span>
+                    <span id="piano-workspace-help">Play freely or load a song to practise.</span>
                 </div>
                 <div class="score-board">
                     <div class="stat-card song-info-card" id="song-info-panel" hidden>
@@ -87,7 +88,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
                     <div class="stat-card track-card" id="midi-player-controls" hidden>
                         <div class="track-card-head">
-                            <div class="stat-label">Song session</div>
+                            <div class="stat-label" id="song-session-label">Practice tracks</div>
                             <div id="track-batch-controls" class="mini-actions" hidden>
                                 <button id="btn-tracks-enable-all" class="mini-btn" type="button">All</button>
                                 <button id="btn-tracks-disable-all" class="mini-btn" type="button">None</button>
@@ -108,15 +109,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                             </label>
                         </div>
 
-                        <div class="transport">
-                            <button id="btn-play-pause" class="btn primary" type="button">Start session</button>
-                            <button id="btn-transport-reset" class="btn secondary" type="button" aria-label="Restart session" title="Restart session">Restart</button>
-                            <button id="btn-cancel-attempt" class="btn secondary danger" type="button" hidden>Cancel attempt</button>
-                            <div class="transport-range">
-                                <input type="range" id="midi-progress" min="0" max="100" value="0" step="0.1">
-                                <span id="midi-time">0:00 / 0:00</span>
-                            </div>
-                        </div>
+                        <label class="check-row" id="practice-guide-label"><input type="checkbox" id="practice-guide"> Reference audio</label>
                     </div>
 
                     <div class="stat-card play-live-card" id="play-live-panel" hidden>
@@ -126,10 +119,37 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                             <span>Accuracy</span><b id="live-accuracy">0%</b>
                             <span>Notes</span><b id="live-notes">0 / 0</b>
                             <span>Time</span><b id="live-time">0:00</b>
+                            <span>Timing</span><b id="live-timing">0%</b>
+                            <span>Hold accuracy</span><b id="live-hold">0%</b>
+                            <span>Combo</span><b id="live-combo">0</b>
                         </div>
                     </div>
                 </div>
 
+                <div class="piano-timeline" id="piano-timeline" hidden>
+                    <div class="piano-timeline-head">
+                        <div class="piano-timeline-actions">
+                            <button id="btn-play-pause" class="btn primary" type="button">Play</button>
+                            <button id="btn-transport-reset" class="btn secondary" type="button">Restart</button>
+                            <button id="btn-cancel-attempt" class="btn secondary danger" type="button" hidden>Cancel attempt</button>
+                        </div>
+                        <span id="midi-time">0:00 / 0:00</span>
+                    </div>
+                    <div class="piano-timeline-track" id="piano-timeline-track">
+                        <div class="piano-loop-region" id="piano-loop-region" hidden></div>
+                        <input type="range" id="midi-progress" min="0" max="100" value="0" step="0.01" aria-label="Song position. Click to seek or drag to select a loop in Practice.">
+                    </div>
+                    <div class="piano-loop-tools" id="piano-loop-tools">
+                        <label class="check-row"><input type="checkbox" id="practice-loop"> Loop section</label>
+                        <label>From (s) <input id="practice-loop-start" type="number" min="0" step="0.1" value="0"></label>
+                        <label>To (s) <input id="practice-loop-end" type="number" min="0" step="0.1" value="0"></label>
+                        <button id="practice-set-a" class="btn secondary" type="button">Set A</button>
+                        <button id="practice-set-b" class="btn secondary" type="button">Set B</button>
+                        <button id="practice-clear-loop" class="btn secondary" type="button">Clear loop</button>
+                        <span class="piano-loop-tip">Click to seek · drag across timeline to select a loop</span>
+                    </div>
+                    <div class="piano-judgement" id="piano-judgement" role="status" aria-live="polite">Play along to check timing and hold duration.</div>
+                </div>
                 <div class="practice-display-toolbar" id="practice-display-toolbar">
                     <div class="practice-display-options" role="group" aria-label="Practice display">
                         <button type="button" class="practice-display-btn active" data-practice-display="sheet" aria-pressed="true"><?= psm_icon('book') ?> Sheet music</button>
@@ -179,6 +199,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         <div class="analysis-stat-card"><span id="an-accuracy">0%</span><small>Accuracy</small></div>
                         <div class="analysis-stat-card"><span id="an-avg-timing">0ms</span><small>Avg Timing</small><em id="an-avg-tip" class="analysis-tip">100% timing at 1000ms or faster</em></div>
                         <div class="analysis-stat-card"><span id="an-best-streak">0</span><small>Best Streak</small></div>
+                        <div class="analysis-stat-card" id="an-hold-card" hidden><span id="an-hold">0%</span><small>Hold accuracy</small></div>
                     </div>
                     <div class="analysis-chart-row">
                         <div class="analysis-chart-card">
@@ -326,7 +347,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 <div class="modal-overlay" id="modal-play-session">
     <div class="modal">
         <h2>Start Play Session?</h2>
-        <p>Play each note or chord to progress through the song. Correct and incorrect attempts are scored. Only finishing the entire selected arrangement saves a session in History.</p>
+        <p>After a two-second count-in, the song moves in real time. Press each key on the beat and release at the end of its note. Early, late, missed and extra notes affect your score. Finish the arrangement to save it in History.</p>
         <div class="modal-actions">
             <button class="btn secondary" id="btn-play-session-cancel" type="button">Not Now</button>
             <button class="btn primary" id="btn-play-session-start" type="button">Start Session</button>

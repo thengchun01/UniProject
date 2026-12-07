@@ -46,6 +46,10 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
     <div class="studio-gated-region<?= $gameBlocked?' is-gated':'' ?>">
     <?php if($gameBlocked): ?><?= studio_gate_overlay($gameGate,'Training games locked') ?><?php endif; ?>
     <section class="game-menu" id="game-menu" <?= $gameBlocked?'inert':'' ?>>
+        <a class="game-menu-card" href="<?= e(url_path('piano.php?mode=play')) ?>">
+            <span><?= psm_icon('piano') ?> Song Rhythm</span>
+            <small>Play unlocked songs in real time. Match pitch, timing and note duration to earn a performance score.</small>
+        </a>
         <button class="game-menu-card <?= $hardLocked['recognition']?'studio-locked':(!$canPlayRecog?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['recognition']?studio_lock_attrs('Game locked',$teacherLocked['recognition']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['recognition']):($canPlayRecog?'data-gm="recognition"':'data-studio-game="recognition"') ?>>
             <span>Note Recognition</span>
             <small>Read notes from the staff and play the matching piano keys.</small>
