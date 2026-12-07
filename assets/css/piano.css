@@ -2024,3 +2024,7 @@ html[data-theme=dark] .piano-judgement-row[data-result=perfect]{--grade-color:#8
 /* Step-by-step is a compact independent option, not a mode dropdown. */
 .practice-flow-label input[type=checkbox]{accent-color:var(--studio-accent);width:15px;height:15px;margin:0;cursor:pointer}
 .piano-transport-shortcut{font-size:11px;color:var(--studio-muted);white-space:nowrap}
+
+/* Audio belongs with the transport; track muting stays in the track card. */
+.piano-timeline-actions .midi-audio-toggle{white-space:nowrap;padding:4px 8px;border:1px solid var(--studio-border);border-radius:6px;font-size:12px;cursor:pointer}
+.piano-timeline-actions .midi-audio-toggle input{accent-color:var(--studio-accent);margin:0}

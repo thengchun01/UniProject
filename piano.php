@@ -97,8 +97,6 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
                         <div id="track-list-container" class="track-list" hidden></div>
 
-                        <label class="check-row" id="practice-guide-label"><input type="checkbox" id="practice-guide"> Audio</label>
-
                         <div class="track-options">
                             <div id="focus-track-section" hidden>
                                 <div class="mini-label">Focus</div>
@@ -107,7 +105,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
                             <label id="label-mute-others" class="check-row" hidden>
                                 <input type="checkbox" id="mute-other-tracks">
-                                Mute other tracks
+                                Mute unselected tracks
                             </label>
                         </div>
 
@@ -134,6 +132,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                                 <input id="practice-flow" type="checkbox" aria-describedby="practice-flow-help"> Step-by-step
                             </label>
                             <button id="btn-play-pause" class="btn primary" type="button" title="Play / Pause (Space or Esc)">Play</button>
+                            <label class="check-row midi-audio-toggle" id="practice-guide-label"><input type="checkbox" id="practice-guide" aria-label="Audio"> Audio</label>
                             <span class="piano-transport-shortcut">Space / Esc</span>
                             <button id="btn-transport-reset" class="btn secondary" type="button">Restart</button>
                             <button id="btn-cancel-attempt" class="btn secondary danger" type="button" hidden>Cancel attempt</button>

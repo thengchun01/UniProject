@@ -672,7 +672,7 @@
         };
 
         let loadGeneration=0, attemptGeneration=0, startingAttempt=false;
-        const rhythm={judge:null,origin:0,frame:0,run:0,guide:null,guideIndex:0,notes:[],lastUi:0,focusKey:"",waitClock:null,pausedAt:null,tick:null};
+        const rhythm={judge:null,origin:0,frame:0,run:0,guide:null,guideIndex:0,guideNotes:[],notes:[],lastUi:0,focusKey:"",waitClock:null,pausedAt:null,tick:null};
         let practiceFlow="tempo";
         let pausedPracticeChord=null;
         try{if(localStorage.getItem("tasto-practice-flow")==="wait")practiceFlow="wait";}catch{}
@@ -1379,6 +1379,7 @@
             if(rhythm.resumeGate&&clock.currentGroup()!==group){
                 rhythm.origin=performance.now()-t*1000;
                 rhythm.waitClock=null;rhythm.resumeGate=false;
+                syncGuideAudio();
             }
             // The clock discards elapsed waiting time; clearing a chord never
             // skips ahead or catches up to wall time.
@@ -1509,7 +1510,7 @@
         function stopPlayback(natural){
             playback.isPlaying=false;rhythm.run++;cancelAnimationFrame(rhythm.frame);rhythm.frame=0;
             pausedPracticeChord=null;
-            rhythm.judge=null;rhythm.waitClock=null;rhythm.resumeGate=false;rhythm.pausedAt=null;rhythm.tick=null;rhythm.notes=[];rhythm.focusKey="";
+            rhythm.judge=null;rhythm.waitClock=null;rhythm.resumeGate=false;rhythm.pausedAt=null;rhythm.tick=null;rhythm.notes=[];rhythm.guideNotes=[];rhythm.guideIndex=0;rhythm.focusKey="";
             updateHoldGauges();
             try{rhythm.guide?.releaseAll();}catch{}
             playback.timers.forEach(timer=>clearTimeout(timer));playback.timers.clear();playback.activeNotes.clear();
@@ -1536,10 +1537,47 @@
             rhythm.origin=now-t*1000;
             if(state.currentSession)state.currentSession.startedAt=rhythm.origin;
             rhythm.pausedAt=null;playback.isPlaying=true;rhythm.lastUi=-Infinity;
+            syncGuideAudio();
             updateSessionControls();judgement(t<0?"Get ready · "+Math.ceil(-t):"Resumed · match timing and release");
             rhythm.frame=requestAnimationFrame(rhythm.tick);
         }
         function guideAudioEnabled(){return !!$("practice-guide")?.checked&&!waitForInputEnabled();}
+        // Audio and the rhythm judge deliberately use separate note lists.
+        // The track checkboxes choose the notes to practise, not what can be heard.
+        function buildGuideNotes(allNotes,selected,start,end,selectedRange=null){
+            return allNotes.filter(n=>n.time<end&&n.time+n.duration>start&&
+                (!selectedRange||!selected.has(n.trackIndex)||selectedRange(n)))
+                .map(n=>{
+                    const time=Math.max(start,n.time);
+                    return {...n,time,duration:Math.min(end,n.time+n.duration)-time};
+                }).filter(n=>n.duration>0).sort((a,b)=>a.time-b.time);
+        }
+        function guideNoteAudible(note){
+            return !ui.muteOtherTracks?.checked||getSelectedTrackIndices().includes(note.trackIndex);
+        }
+        function soundGuideNote(n,t){
+            if(!guideAudioEnabled()||!rhythm.guide||!guideNoteAudible(n))return;
+            const remaining=n.time+n.duration-t;
+            if(remaining<=0)return;
+            try{rhythm.guide.triggerAttackRelease(midiName(n.midi),Math.max(.001,remaining),Tone.now(),Math.min(.75,(n.velocity||80)/127));}catch{}
+        }
+        function syncGuideAudio(){
+            try{rhythm.guide?.releaseAll();}catch{}
+            if(!playback.isPlaying||!guideAudioEnabled()||rhythm.waitClock)return;
+            ensureGuideAudio();
+            const t=rhythmTime();
+            // Restart only the audible sustains at the current position.
+            // Advancing the audio cursor prevents replaying earlier onsets.
+            rhythm.guideIndex=0;
+            const sounding=new Map();
+            while(rhythm.guideIndex<rhythm.guideNotes.length&&rhythm.guideNotes[rhythm.guideIndex].time<=t){
+                const n=rhythm.guideNotes[rhythm.guideIndex++];
+                if(!guideNoteAudible(n)||n.time+n.duration<=t)continue;
+                const previous=sounding.get(n.midi);
+                if(!previous||previous.time+previous.duration<n.time+n.duration)sounding.set(n.midi,n);
+            }
+            sounding.forEach(n=>soundGuideNote(n,t));
+        }
         function ensureGuideAudio(){
             if(guideAudioEnabled()&&window.Tone&&!rhythm.guide){
                 try{rhythm.guide=new Tone.PolySynth(Tone.Synth,{volume:-13,oscillator:{type:"triangle"}}).toDestination();}catch{}
@@ -1553,6 +1591,8 @@
             if(scored&&!notes.length){cancelPlaySession();return;}
             if(!notes.length){judgement("No notes start in this range. Choose a larger section.","warn");updateSessionControls();return;}
             rhythm.notes=notes;rhythm.guideIndex=0;rhythm.lastUi=-Infinity;rhythm.focusKey="";
+            rhythm.guideNotes=buildGuideNotes(state.playbackNotes,new Set(getSelectedTrackIndices()),start,end,
+                !scored&&practiceLoop.enabled?isInPracticeLoop:null);
             rhythm.judge=new window.TastoRhythmJudge(notes,state.octaveFold,result=>{
                 if(scored&&state.playSessionActive){state.analysisEvents.push(result);state.playExpectedIndex=rhythm.judge.settled;}
             },judgement);
@@ -1575,9 +1615,9 @@
                     if($("piano-judgement")?.textContent!==message)judgement(message);
                 }
                 rhythm.judge.advance(t);
-                while(rhythm.guideIndex<notes.length&&notes[rhythm.guideIndex].time<=t){
-                    const n=notes[rhythm.guideIndex++];
-                    if(!rhythm.waitClock&&guideAudioEnabled()&&rhythm.guide&&t-n.time<.25)try{rhythm.guide.triggerAttackRelease(midiName(n.midi),Math.max(.02,n.time+n.duration-t),Tone.now(),Math.min(.75,n.velocity/127));}catch{}
+                while(rhythm.guideIndex<rhythm.guideNotes.length&&rhythm.guideNotes[rhythm.guideIndex].time<=t){
+                    const n=rhythm.guideNotes[rhythm.guideIndex++];
+                    if(!rhythm.waitClock&&t-n.time<.25)soundGuideNote(n,t);
                 }
                 if(timestampForUI()-rhythm.lastUi>=50){rhythm.lastUi=timestampForUI();updateTransport();refreshRhythmHints();if(scored)updateLivePlayStats();}
                 if(t>=end+(scored?.25:0)){
@@ -2971,7 +3011,11 @@
             event.target.blur();
             if(!guideAudioEnabled()){try{rhythm.guide?.releaseAll();}catch{}return;}
             const run=rhythm.run;
-            initAudio().then(()=>{if(run===rhythm.run&&guideAudioEnabled())ensureGuideAudio();}).catch(e=>PSMModal.toast("Audio could not start: "+e.message,"error"));
+            initAudio().then(()=>{if(run===rhythm.run&&guideAudioEnabled()){ensureGuideAudio();syncGuideAudio();}}).catch(e=>PSMModal.toast("Audio could not start: "+e.message,"error"));
+        });
+        ui.muteOtherTracks?.addEventListener("change",event=>{
+            event.target.blur();
+            syncGuideAudio();
         });
         window.addEventListener("blur",()=>{
             if(playback.isPlaying&&isPracticeMode())pausePractice();
