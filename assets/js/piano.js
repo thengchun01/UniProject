@@ -1235,6 +1235,7 @@
             if(root.dataset.standalonePlay!=="1")url.searchParams.delete("mode");
             window.history.replaceState(null,"",url);
         }
+        let currentMidiFile = null;
         async function loadMidiFile(file, midiId = null, requestId = null) {
             const MidiCtor = getMidiCtor();
             if (!file || !MidiCtor) {if(file)PSMModal.toast("MIDI library unavailable. Refresh the page.","error");return;}
@@ -1265,6 +1266,7 @@
                     state.songName = displaySongName(file);
                     state.songFileName = file.name || state.songName;
                     state.midiId = midiId;
+                    currentMidiFile = midiId ? null : file;
                     state.sourceBpm = midi.header?.tempos?.[0]?.bpm || 120;
                     state.loadedTracks = tracks;
                     state.playbackNotes = [];
@@ -2705,6 +2707,7 @@
             state.songName = "No MIDI loaded";
             state.songFileName = "";
             state.midiId = null;
+            currentMidiFile = null;
             state.loadedTracks = [];
             state.playbackNotes = [];
             state.sheetMap = [];
@@ -3205,7 +3208,7 @@
                 PSMModal.toast("Could not load song: "+error.message,"error");updateSongInfo();
             }
         }
-        $("preplay-load-piece")?.addEventListener("click", () => {
+        $("preplay-piece-select")?.addEventListener("change", () => {
             const pieceId = Number($("preplay-piece-select")?.value || 0);
             if (!pieceId) { PSMModal.toast("Choose a song version first.", "error"); return; }
             const target = new URL(root.dataset.prePlayUrl, window.location.href);
@@ -3216,17 +3219,33 @@
         });
         $("btn-start-game")?.addEventListener("click", () => {
             const pieceId = Number(state.midiId || root.dataset.pieceId || 0);
-            if (!pieceId) { PSMModal.alert({title:"Choose a song first",message:"Select and load a song version before starting."}); return; }
+            const local = new URLSearchParams(location.search).get("local");
+            if (!pieceId && !local) { PSMModal.alert({title:"Choose a song first",message:"Select and load a song version before starting."}); return; }
             const selected = Array.from(ui.trackListContainer?.querySelectorAll('input[data-track-index]') || [])
                 .filter(input => input.checked)
                 .map(input => input.dataset.trackIndex);
             if (!selected.length) { PSMModal.alert({title:"Choose at least one track",message:"Select one or more tracks to play."}); return; }
             const target = new URL(root.dataset.playUrl, window.location.href);
             target.searchParams.set("piece_id", String(pieceId));
+            if (local) target.searchParams.set("local", local);
             target.searchParams.set("tracks", selected.join(","));
             window.location.href = target.toString();
         });
-        $("btn-open-preplay")?.addEventListener("click", event => {
+        $("btn-open-preplay")?.addEventListener("click", async event => {
+            if (state.customTrackLoaded && !state.midiId && currentMidiFile) {
+                event.preventDefault();
+                try {
+                    const cache = await caches.open("tasto-prepared-midi");
+                    const key = new URL("prepared-midi-" + crypto.randomUUID(), location.href);
+                    await cache.put(key.href, new Response(currentMidiFile));
+                    const target = new URL(root.dataset.prePlayUrl, location.href);
+                    target.searchParams.set("local", key.pathname.split("/").pop());
+                    target.searchParams.set("name", currentMidiFile.name);
+                    target.searchParams.set("from", "piano");
+                    location.assign(target);
+                } catch { PSMModal.toast("Could not prepare this MIDI file.", "error"); }
+                return;
+            }
             if (!state.midiId) return;
             event.preventDefault();
             const target = new URL(root.dataset.prePlayUrl, window.location.href);
@@ -3236,7 +3255,20 @@
         });
 
         const pieceId=Number(root.dataset.pieceId||0);
-        if(pieceId>0)loadLibraryPiece(pieceId);
+        async function loadInitialSong() {
+            const params = new URLSearchParams(location.search);
+            const local = params.get("local");
+            if (pieceId > 0) await loadLibraryPiece(pieceId);
+            else if (/^prepared-midi-[a-f0-9-]{36}$/.test(local || "")) {
+                const cache = await caches.open("tasto-prepared-midi");
+                const response = await cache.match(new URL(local, location.href).href);
+                if (!response) throw Error("Prepared MIDI file is unavailable.");
+                await loadMidiFile(new File([await response.blob()], params.get("name") || "Prepared song.mid"));
+            }
+            if (root.dataset.prePlay === "1" && state.customTrackLoaded &&
+                window.Tone?.context?.state === "running" && await initAudio()) startPlayback();
+        }
+        loadInitialSong().catch(error => PSMModal.toast(error.message, "error"));
     }
 
     function initGamePage() {
