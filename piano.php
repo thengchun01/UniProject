@@ -97,6 +97,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
                         <div id="track-list-container" class="track-list" hidden></div>
 
+                        <label class="check-row" id="practice-guide-label"><input type="checkbox" id="practice-guide"> Audio</label>
+
                         <div class="track-options">
                             <div id="focus-track-section" hidden>
                                 <div class="mini-label">Focus</div>
@@ -109,7 +111,6 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                             </label>
                         </div>
 
-                        <label class="check-row" id="practice-guide-label"><input type="checkbox" id="practice-guide"> Reference audio</label>
                     </div>
 
                     <div class="stat-card play-live-card" id="play-live-panel" hidden>
