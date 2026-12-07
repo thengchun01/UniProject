@@ -1943,7 +1943,7 @@
             const visible=practice||isPlayMode(),hasNotes=loaded&&getVisibleExpectedNotes().length>0,canStart=hasNotes&&!startingAttempt;
             if(ui.btnPlayPause){ui.btnPlayPause.disabled=!canStart;ui.btnPlayPause.style.opacity=canStart?"1":".55";ui.btnPlayPause.textContent=playing?"Pause":practice?(pausedPracticeChord?"Resume":"Play"):active?"Resume":"Start session";}
             const restart=$("btn-transport-reset");if(restart)restart.disabled=!hasNotes||startingAttempt;
-            show($("btn-cancel-attempt"),!practice&&active);show($("piano-timeline"),loaded&&visible);show($("piano-loop-tools"),practice);show($("practice-guide-label"),visible);
+            show($("btn-cancel-attempt"),!practice&&active);show($("piano-timeline"),loaded&&visible);show($("piano-loop-tools"),practice);show($("practice-guide-label"),visible);show($("btn-start-game"),root.dataset.prePlay==="1"&&loaded);
             show($("practice-flow-label"),practice);show($("practice-flow-help"),practice);
             if($("practice-guide")){$("practice-guide").disabled=waitForInputEnabled();$("practice-guide").title=waitForInputEnabled()?"Audio is disabled in Step-by-step mode":"";}
             setElementText($("practice-flow-help"),waitForInputEnabled()?"Play the highlighted keys to start or continue. Audio is off in Step-by-step.":"Follow the original song timing. Audio is optional.");
@@ -3164,8 +3164,9 @@
         buildMainPiano();
         renderStaff();
         loadHistory();
-        const requestedMode = new URLSearchParams(window.location.search).get("mode");
-        const defaultMode=root.dataset.canSequence==="1"&&!Number(root.dataset.pieceId||0)?"sequencer":"practice";
+        const urlMode = new URLSearchParams(window.location.search).get("mode");
+        const requestedMode = root.dataset.standalonePlay==="1" ? "play" : urlMode;
+        const defaultMode = root.dataset.prePlay==="1" ? "practice" : root.dataset.canSequence==="1"&&!Number(root.dataset.pieceId||0)?"sequencer":"practice";
         switchTab((["piano","practice", "play", "analysis", "history"].includes(requestedMode) || (requestedMode==="sequencer"&&root.dataset.canSequence==="1")) ? requestedMode : defaultMode);
 
         // Shared library loader for the in-page picker and direct song links.
