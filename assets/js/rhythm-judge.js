@@ -101,6 +101,26 @@ class WaitForInputClock{
   return [...(this.currentGroup()?.entries||[])].filter(e=>e.status==="pending");
  }
 }
+// Select consecutive onset groups; keep the full durations of the chosen
+// notes, even when an earlier sustained note extends beyond the last chord.
+function snapPracticeRange(notes,a,b,duration){
+ const clampTime=t=>Math.max(0,Math.min(duration,Number(t)||0));
+ a=clampTime(a);b=clampTime(b);if(b<a)[a,b]=[b,a];
+ const groups=[];
+ for(const n of notes.filter(n=>Number.isFinite(n.time)&&Number.isFinite(n.duration)&&n.duration>0&&n.time>=0&&n.time<duration).slice().sort((a,b)=>a.time-b.time)){
+  let g=groups[groups.length-1];
+  if(!g||n.time-g.start>=.02){g={start:n.time,last:n.time,end:Math.min(duration,n.time+n.duration)};groups.push(g);}
+  g.last=n.time;g.end=Math.max(g.end,Math.min(duration,n.time+n.duration));
+ }
+ if(!groups.length)return null;
+ const nearest=(items,value,field)=>items.reduce((best,g)=>Math.abs(g[field]-value)<Math.abs(best[field]-value)?g:best);
+ const first=nearest(groups,a,"start"),i=groups.indexOf(first);
+ const candidates=groups.slice(i);
+ const last=b>=duration-1e-7?candidates[candidates.length-1]:nearest(candidates,b,"end");
+ const selected=groups.slice(i,groups.indexOf(last)+1);
+ return {start:first.start,end:Math.max(...selected.map(g=>g.end)),lastOnset:last.last};
+}
+global.TastoSnapPracticeRange=snapPracticeRange;
 global.TastoRhythmJudge=RhythmJudge;
 global.TastoWaitForInputClock=WaitForInputClock;
 })(typeof window!=="undefined"?window:globalThis);

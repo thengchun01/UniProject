@@ -676,7 +676,7 @@
         let practiceFlow="tempo";
         try{if(localStorage.getItem("tasto-practice-flow")==="wait")practiceFlow="wait";}catch{}
         if($("practice-flow"))$("practice-flow").value=practiceFlow;
-        const practiceLoop={enabled:false,start:0,end:0};
+        const practiceLoop={enabled:false,start:0,end:0,lastOnset:Infinity};
         let timelineDrag=null;
         const playback = {
             isPlaying: false,
@@ -765,7 +765,7 @@
                 for(const n of notes){
                     if(n.time>time+falling.lookAhead+.1)break;
                     if(n.time+n.duration<time-.04)continue;
-                    if(isPracticeMode()&&practiceLoop.enabled&&(n.time<practiceLoop.start||n.time>=practiceLoop.end))continue;
+                    if(isPracticeMode()&&practiceLoop.enabled&&!isInPracticeLoop(n))continue;
                     const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
                     const entry=rhythm.judge?.bySource.get(n);
                     const expected=time>=n.time-.25&&time<n.time+n.duration&&(!rhythm.waitClock||rhythm.waitClock.currentGroup()?.entries.has(entry));
@@ -1383,7 +1383,13 @@
             const region=$("piano-loop-region");
             if(region&&!timelineDrag){region.hidden=!isPracticeMode()||!practiceLoop.enabled||!max;region.style.left=(max?practiceLoop.start/max*100:0)+"%";region.style.width=(max?(practiceLoop.end-practiceLoop.start)/max*100:0)+"%";}
         }
-        function resetPracticeLoop(){practiceLoop.enabled=false;practiceLoop.start=0;practiceLoop.end=playback.duration;updateLoopUI();}
+        function isInPracticeLoop(note){
+            return note.time>=practiceLoop.start-1e-7&&note.time<=practiceLoop.lastOnset+1e-7&&note.time<practiceLoop.end;
+        }
+        function snapPracticeRange(a,b){
+            return window.TastoSnapPracticeRange(getVisibleExpectedNotes(),a,b,playback.duration);
+        }
+        function resetPracticeLoop(){practiceLoop.enabled=false;practiceLoop.start=0;practiceLoop.end=playback.duration;practiceLoop.lastOnset=Infinity;updateLoopUI();}
         function seekPractice(t,resume=playback.isPlaying){
             if(!isPracticeMode()||!state.customTrackLoaded)return;
             stopPlayback();clearRhythmSheetMarks();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
@@ -1392,15 +1398,18 @@
             judgement("Position "+formatTime(playback.currentTime)+" · ready to practise");updateSessionControls();
             if(resume)startPlayback();
         }
-        function setPracticeLoop(a,b,enabled=true){
-            const max=playback.duration;if(!max)return;
-            a=Math.max(0,Math.min(max,Number(a)||0));b=Math.max(0,Math.min(max,Number(b)||0));
-            if(b<a)[a,b]=[b,a];if(b-a<Math.min(.1,max)){updateLoopUI();return;}
+        function setPracticeLoop(a,b,enabled=true,range=null){
+            const max=playback.duration;if(!max)return false;
+            const snapped=enabled?(range||snapPracticeRange(a,b)):null;
+            if(enabled&&!snapped){updateLoopUI();judgement("Select at least one playable track to create a loop.","warn");return false;}
             const resume=playback.isPlaying;stopPlayback();
-            practiceLoop.start=a;practiceLoop.end=b;practiceLoop.enabled=enabled;
-            if(enabled&&(playback.currentTime<a||playback.currentTime>=b))playback.currentTime=a;
-            updateLoopUI();updateTransport();focusSheetOnTime(playback.currentTime);updateSessionControls();
+            if(snapped)Object.assign(practiceLoop,snapped);
+            else if(a===0&&b===max){practiceLoop.start=0;practiceLoop.end=max;practiceLoop.lastOnset=Infinity;}
+            practiceLoop.enabled=enabled;
+            if(enabled&&(playback.currentTime<practiceLoop.start||playback.currentTime>practiceLoop.lastOnset+1e-7))playback.currentTime=practiceLoop.start;
+            updateLoopUI();updateTransport();focusSheetOnTime(playback.currentTime);updateSessionControls();refreshRhythmHints();
             if(resume)startPlayback();
+            return true;
         }
         function clearRhythmSheetMarks(){
             state.rhythmSheetMarkers.forEach(marker=>marker.setAttribute("visibility","hidden"));
@@ -1432,7 +1441,7 @@
             }else if(!playback.isPlaying&&isPracticeMode()&&waitForInputEnabled()){
                 // Even after a manual Pause, keep the next chord visible.
                 const end=practiceLoop.enabled?practiceLoop.end:playback.duration;
-                const next=getVisibleExpectedNotes().filter(n=>n.time>=t-.001&&n.time<end);
+                const next=getVisibleExpectedNotes().filter(n=>n.time>=t-.001&&n.time<end&&(!practiceLoop.enabled||isInPracticeLoop(n)));
                 if(next.length)near=next.filter(n=>n.time-next[0].time<.02).map(note=>({note,status:"pending"}));
             }
             near.forEach(e=>{const midi=state.octaveFold?60+e.note.midi%12:e.note.midi;(e.status==="held"?heldKeys:pendingKeys).add(midi);});
@@ -1446,7 +1455,7 @@
         }
         function startPlayback(){
             if(!isPracticeMode()||!state.customTrackLoaded||!getVisibleExpectedNotes().length)return;
-            const start=practiceLoop.enabled&&(playback.currentTime<practiceLoop.start||playback.currentTime>=practiceLoop.end)?practiceLoop.start:playback.currentTime>=playback.duration?0:playback.currentTime;
+            const start=practiceLoop.enabled&&(playback.currentTime<practiceLoop.start||playback.currentTime>practiceLoop.lastOnset+1e-7)?practiceLoop.start:playback.currentTime>=playback.duration?0:playback.currentTime;
             startRhythm(start,false);
         }
         function stopPlayback(natural){
@@ -1466,7 +1475,7 @@
             stopPlayback();clearRhythmSheetMarks();
             if(/^(BUTTON|INPUT|SELECT)$/.test(document.activeElement?.tagName||""))document.activeElement.blur();
             const end=!scored&&practiceLoop.enabled?practiceLoop.end:playback.duration;
-            const notes=getVisibleExpectedNotes().filter(n=>n.time>=start-.001&&n.time<end).map(n=>({...n,source:n,duration:Math.min(n.duration,Math.max(.001,end-n.time))}));
+            const notes=getVisibleExpectedNotes().filter(n=>n.time>=start-.001&&n.time<end&&(scored||!practiceLoop.enabled||isInPracticeLoop(n))).map(n=>({...n,source:n,duration:Math.min(n.duration,Math.max(.001,end-n.time))}));
             if(scored&&!notes.length){cancelPlaySession();return;}
             if(!notes.length){judgement("No notes start in this range. Choose a larger section.","warn");updateSessionControls();return;}
             rhythm.notes=notes;rhythm.guideIndex=0;rhythm.lastUi=-Infinity;rhythm.focusKey="";
@@ -1588,6 +1597,11 @@
 
         function resetTrainPosition(){
             if(isPracticeMode()&&playback.isPlaying)stopPlayback();
+            if(isPracticeMode()&&practiceLoop.enabled){
+                const range=snapPracticeRange(practiceLoop.start,practiceLoop.end);
+                if(range){Object.assign(practiceLoop,range);if(playback.currentTime<range.start||playback.currentTime>range.lastOnset)playback.currentTime=range.start;}
+                else resetPracticeLoop();
+            }
             state.trainIndex=0;state.trainPressed.clear();refreshRhythmHints();updateSessionControls();updateTransport();
         }
 
@@ -2841,18 +2855,24 @@
         });
         ui.midiProgress?.addEventListener("pointermove",e=>{
             if(!timelineDrag)return;if(Math.abs(e.clientX-timelineDrag.x)>5)timelineDrag.moved=true;if(!timelineDrag.moved)return;
-            const a=Math.min(timelineDrag.start,timeAtPointer(e)),b=Math.max(timelineDrag.start,timeAtPointer(e)),region=$("piano-loop-region");
-            region.hidden=false;region.style.left=a/playback.duration*100+"%";region.style.width=(b-a)/playback.duration*100+"%";
+            const range=snapPracticeRange(timelineDrag.start,timeAtPointer(e)),region=$("piano-loop-region");
+            if(!range)return;
+            region.hidden=false;region.style.left=range.start/playback.duration*100+"%";region.style.width=(range.end-range.start)/playback.duration*100+"%";
         });
         ui.midiProgress?.addEventListener("pointerup",e=>{
             if(!timelineDrag)return;const d=timelineDrag,t=timeAtPointer(e);timelineDrag=null;
-            if(d.moved&&Math.abs(t-d.start)>=Math.min(.1,playback.duration)){setPracticeLoop(d.start,t,true);seekPractice(Math.min(d.start,t),d.resume);}else seekPractice(t,d.resume);
+            if(d.moved){
+                const range=snapPracticeRange(d.start,t);
+                if(range&&setPracticeLoop(d.start,t,true,range))seekPractice(range.start,d.resume);
+                else seekPractice(t,d.resume);
+            }else seekPractice(t,d.resume);
             ui.midiProgress.blur();updateSessionControls();
         });
         ui.midiProgress?.addEventListener("pointercancel",()=>{if(timelineDrag){const d=timelineDrag;timelineDrag=null;updateLoopUI();if(d.resume)startPlayback();updateSessionControls();}});
-        $("practice-loop")?.addEventListener("change",e=>setPracticeLoop(practiceLoop.start,practiceLoop.end,e.target.checked));
-        $("practice-loop-start")?.addEventListener("change",e=>setPracticeLoop(Number(e.target.value),practiceLoop.end,true));
-        $("practice-loop-end")?.addEventListener("change",e=>setPracticeLoop(practiceLoop.start,Number(e.target.value),true));
+        $("practice-loop")?.addEventListener("change",e=>setPracticeLoop(practiceLoop.start,practiceLoop.end,e.target.checked,
+            Number.isFinite(practiceLoop.lastOnset)?{start:practiceLoop.start,end:practiceLoop.end,lastOnset:practiceLoop.lastOnset}:null));
+        $("practice-loop-start")?.addEventListener("change",e=>{const v=Number(e.target.value);e.target.blur();setPracticeLoop(v,practiceLoop.end,true);updateLoopUI();});
+        $("practice-loop-end")?.addEventListener("change",e=>{const v=Number(e.target.value);e.target.blur();setPracticeLoop(practiceLoop.start,v,true);updateLoopUI();});
         $("practice-set-a")?.addEventListener("click",()=>setPracticeLoop(playback.currentTime,practiceLoop.end,true));
         $("practice-set-b")?.addEventListener("click",()=>setPracticeLoop(practiceLoop.start,playback.currentTime,true));
         $("practice-clear-loop")?.addEventListener("click",()=>setPracticeLoop(0,playback.duration,false));

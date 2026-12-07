@@ -148,12 +148,12 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     </div>
                     <div class="piano-loop-tools" id="piano-loop-tools">
                         <label class="check-row"><input type="checkbox" id="practice-loop"> Loop section</label>
-                        <label>From (s) <input id="practice-loop-start" type="number" min="0" step="0.1" value="0"></label>
-                        <label>To (s) <input id="practice-loop-end" type="number" min="0" step="0.1" value="0"></label>
+                        <label>From (s) <input id="practice-loop-start" type="number" min="0" step="any" value="0"></label>
+                        <label>To (s) <input id="practice-loop-end" type="number" min="0" step="any" value="0"></label>
                         <button id="practice-set-a" class="btn secondary" type="button">Set A</button>
                         <button id="practice-set-b" class="btn secondary" type="button">Set B</button>
                         <button id="practice-clear-loop" class="btn secondary" type="button">Clear loop</button>
-                        <span class="piano-loop-tip">Click to seek · drag across timeline to select a loop</span>
+                        <span class="piano-loop-tip">Click to seek · drag to loop · snaps to notes</span>
                     </div>
                     <div class="piano-judgement-row" id="piano-judgement-row" data-result="neutral">
                         <strong id="piano-hit-grade" class="piano-hit-grade" hidden></strong>
