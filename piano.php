@@ -127,7 +127,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
                     <div class="stat-card track-card" id="midi-player-controls" hidden>
                         <div class="track-card-head">
-                            <div class="stat-label" id="song-session-label">Practice tracks</div>
+                            <div class="stat-label" id="song-session-label"><?= $isPrePlayRoute?'Choose tracks':'Practice tracks' ?></div>
                             <div id="track-batch-controls" class="mini-actions" hidden>
                                 <button id="btn-tracks-enable-all" class="mini-btn" type="button">All</button>
                                 <button id="btn-tracks-disable-all" class="mini-btn" type="button">None</button>
@@ -175,7 +175,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                             <label id="practice-flow-label" class="practice-flow-label">
                                 <input id="practice-flow" type="checkbox" aria-describedby="practice-flow-help"> Step-by-step
                             </label>
-                            <button id="btn-play-pause" class="btn primary" type="button" title="Play / Pause (Space or Esc)">Play</button>
+                            <button id="btn-play-pause" class="btn primary" type="button" title="Play / Pause (Space or Esc)"><?= $isPrePlayRoute?'Preview':'Play' ?></button>
                             <label class="check-row midi-audio-toggle" id="practice-guide-label"><input type="checkbox" id="practice-guide" aria-label="Audio"> Audio</label>
                             <span class="piano-transport-shortcut">Space / Esc</span>
                             <button id="btn-transport-reset" class="btn secondary" type="button">Restart</button>
