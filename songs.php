@@ -349,7 +349,7 @@ include __DIR__ . '/includes/header.php';
                     : '<p class="songs-piece-meta">Built-in piece</p>');
             const a = document.createElement('a');
             a.className = 'btn-play-row';
-            a.href = BASE_URL + 'piano.php?piece_id=' + p.midi_id + '&mode=play';
+            a.href = BASE_URL + 'pre-play.php?piece_id=' + p.midi_id;
             a.innerHTML = `<?= psm_icon('play') ?> Play`;
             const practice = document.createElement('a');
             practice.className = 'btn-play-row songs-practice-link';
