@@ -5,12 +5,13 @@ $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
 $isPrePlayRoute = defined('PSM_PREPLAY_ROUTE') && PSM_PREPLAY_ROUTE;
 $isStandalonePlayRoute = defined('PSM_STANDALONE_PLAY_ROUTE') && PSM_STANDALONE_PLAY_ROUTE;
 $prePlaySource = in_array($_GET['from'] ?? '', ['game','piano','play'], true) ? $_GET['from'] : 'songs';
+$songQuery = array_intersect_key($_GET, array_flip(['piece_id', 'local', 'name', 'tracks']));
 $prePlayBackUrl = $prePlaySource === 'game'
     ? url_path('game.php')
     : ($prePlaySource === 'piano'
         ? url_path('piano.php' . ($requestedPieceId ? '?piece_id=' . $requestedPieceId : ''))
         : ($prePlaySource === 'play'
-            ? url_path('play.php' . ($requestedPieceId ? '?piece_id=' . $requestedPieceId . (!empty($_GET['tracks']) ? '&tracks=' . rawurlencode((string)$_GET['tracks']) : '') : ''))
+            ? url_path('play.php?' . http_build_query($songQuery))
             : url_path('songs.php')));
 $prePlayBackLabel = ['game'=>'Back to games','piano'=>'Back to piano','play'=>'Back to play','songs'=>'Back to songs'][$prePlaySource];
 if (!$isPrePlayRoute && !$isStandalonePlayRoute && ($_GET['mode'] ?? '') === 'play') {
@@ -55,7 +56,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <?php if($isPrePlayRoute): ?>
                 <a class="btn secondary" href="<?= e($prePlayBackUrl) ?>"><?= e($prePlayBackLabel) ?></a>
             <?php elseif($isStandalonePlayRoute): ?>
-                <a class="btn secondary" id="btn-edit-play-setup" href="<?= e(url_path('pre-play.php'.($requestedPieceId?'?piece_id='.$requestedPieceId:'').(!empty($_GET['tracks'])?'&tracks='.rawurlencode((string)$_GET['tracks']):'').'&from=play')) ?>">Song setup</a>
+                <a class="btn secondary" id="btn-edit-play-setup" href="<?= e(url_path('pre-play.php?' . http_build_query($songQuery + ['from' => 'play']))) ?>">Song setup</a>
             <?php else: ?>
                 <button class="btn secondary" id="btn-load-library" type="button"><?= psm_icon('music') ?> Load song</button>
                 <a class="btn primary" id="btn-open-preplay" href="<?= e(url_path('pre-play.php'.($requestedPieceId?'?piece_id='.$requestedPieceId.'&from=piano':'?from=piano'))) ?>">Prepare to play</a>
@@ -100,6 +101,10 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         </option>
                     <?php endforeach; ?>
                 </select>
+                <?php if ($canSequence): ?>
+                    <button type="button" class="btn secondary" id="preplay-import">Load custom MIDI</button>
+                    <input type="file" id="preplay-file" accept=".mid,.midi" hidden>
+                <?php endif; ?>
             </div>
         </div>
         <p class="preplay-instructions" id="preplay-instructions">Choose a song version to preview its tracks.</p>
