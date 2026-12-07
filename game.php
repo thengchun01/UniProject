@@ -46,7 +46,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
     <div class="studio-gated-region<?= $gameBlocked?' is-gated':'' ?>">
     <?php if($gameBlocked): ?><?= studio_gate_overlay($gameGate,'Training games locked') ?><?php endif; ?>
     <section class="game-menu" id="game-menu" <?= $gameBlocked?'inert':'' ?>>
-        <a class="game-menu-card" href="<?= e(url_path('piano.php?mode=play')) ?>">
+        <a class="game-menu-card" href="<?= e(url_path('pre-play.php')) ?>">
             <span><?= psm_icon('piano') ?> Song Rhythm</span>
             <small>Play unlocked songs in real time. Match pitch, timing and note duration to earn a performance score.</small>
         </a>
