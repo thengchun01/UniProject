@@ -106,6 +106,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
         <p class="preplay-instructions" id="preplay-instructions">Choose a song version, load it, and use Preview to listen before starting.</p>
         <button class="btn primary preplay-start" id="btn-start-game" type="button" hidden>Start playing</button>
     </section>
+    <?php endif; ?>
 
     <!-- Song loading banner (shown when piece_id is provided) -->
     <div id="song-load-banner" style="display:none; background:linear-gradient(90deg,#7c3aed22,#7c3aed11); border-left:4px solid var(--studio-accent); padding:10px 18px; font-size:0.9rem; align-items:center; gap:10px; flex-wrap:wrap;">
