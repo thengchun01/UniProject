@@ -2121,9 +2121,6 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 #piano-app[data-pre-play="1"] .piano-workspace{max-width:1120px;margin:auto}
 #piano-app[data-pre-play="1"] .piano-main{padding:12px 22px}
 #piano-app[data-pre-play="1"] .score-board{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr);gap:14px}
-#piano-app[data-pre-play="1"] #midi-player-controls{display:block!important}
-#piano-app[data-pre-play="1"] #track-list-container{display:grid!important}
-#piano-app[data-pre-play="1"] .piano-timeline{display:block!important}
 #piano-app[data-pre-play="1"] .piano-timeline-head{padding:12px 0}
 #piano-app[data-standalone-play="1"] #main-tabs,
 #piano-app[data-standalone-play="1"] #midi-player-controls,
@@ -2135,8 +2132,6 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 #piano-app[data-standalone-play="1"]{max-width:1400px}
 #piano-app[data-standalone-play="1"] .piano-workspace-status{max-width:1000px;margin:10px auto}
 #piano-app[data-standalone-play="1"] .piano-workspace{max-width:1200px;margin:auto}
-#piano-app[data-standalone-play="1"] .piano-timeline{display:block!important}
-#piano-app[data-standalone-play="1"] #play-live-panel{display:block!important}
 @media(max-width:720px){
  .preplay-setup{padding:0 12px}
  .preplay-picker{grid-template-columns:1fr;padding:18px;gap:16px}
