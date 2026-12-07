@@ -188,6 +188,26 @@ function gradeOf(e){
  if(e.missed||e.correct===false)return "miss";
  return Object.prototype.hasOwnProperty.call(GRADE_POINTS,e.grade)?e.grade:null;
 }
+// Letter ranks use the same rounded, normalized score stored in History.
+const RANKS=[[95,"A+"],[90,"A"],[85,"A-"],[80,"B+"],[75,"B"],[70,"B-"],[65,"C+"],[60,"C"],[55,"C-"],[50,"D+"],[45,"D"],[40,"D-"],[0,"F"]];
+function rankForScore(score){
+ if(score===null||score===undefined||!Number.isFinite(Number(score)))return "—";
+ const n=Math.max(0,Math.min(100,Math.round(Number(score))));
+ return RANKS.find(([min])=>n>=min)[1];
+}
+// Judge streaks in musical order, rather than the order long notes happen
+// to be released or missed notes expire. Extra notes use their press time.
+function comboSummary(events){
+ const ordered=events.map((e,index)=>({e,index,time:(!e.extra&&Number.isFinite(e.expectedTimeMs)?e.expectedTimeMs:Number.isFinite(e.timestamp_ms)?e.timestamp_ms:Number.isFinite(e.eventTimeMs)?e.eventTimeMs:index)}))
+  .sort((a,b)=>a.time-b.time||a.index-b.index);
+ let combo=0,max=0;
+ for(const {e} of ordered){
+  const grade=gradeOf(e);
+  combo=["perfect","great","good"].includes(grade)?combo+1:0;
+  max=Math.max(max,combo);
+ }
+ return {combo,max_combo:max};
+}
 function gradeSummary(events,expectedCount){
  const counts={perfect:0,great:0,good:0,poor:0,miss:0,extra:0,unknown:0};
  let earned=0,consumed=0,hasGrades=false;
@@ -200,8 +220,11 @@ function gradeSummary(events,expectedCount){
   counts[g]++;earned+=GRADE_POINTS[g];
  }
  const expected=Math.max(consumed,Math.floor(Number(expectedCount)||0)),maximum=expected*100,penalty=counts.extra*20,raw=Math.max(0,earned-penalty);
- return {scoring_version:"grades-v1",grade_counts:counts,raw_score:raw,max_score:maximum,earned_points:earned,extra_penalty:penalty,score:maximum?Math.round(raw/maximum*100):0,consumed,expected,available:counts.unknown===0,hasGrades};
+ const score=maximum?Math.round(raw/maximum*100):0;
+ return {scoring_version:"grades-v1",grade_counts:counts,raw_score:raw,max_score:maximum,earned_points:earned,extra_penalty:penalty,score,rank:rankForScore(score),...comboSummary(events),consumed,expected,available:counts.unknown===0,hasGrades};
 }
+global.TastoRankForScore=rankForScore;
+global.TastoComboSummary=comboSummary;
 global.TastoGradePoints=GRADE_POINTS;
 global.TastoGradeOf=gradeOf;
 global.TastoGradeSummary=gradeSummary;

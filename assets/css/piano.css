@@ -2054,3 +2054,44 @@ html[data-theme=dark] .piano-judgement-row[data-result=perfect]{--grade-color:#8
 .results-legacy-note{margin:0;color:var(--studio-muted)}
 .result-improvement .analysis-tip{font-size:11px}
 @media(max-width:520px){.result-grade-row{grid-template-columns:6px minmax(90px,1fr) 30px 65px;gap:6px}.result-grade-rate{display:none}.result-grade-name small{font-size:10px}.result-grade-points{font-size:10px}}
+
+/* Arcade-style results: rank, earned score and longest combo are the hierarchy. */
+[data-rank]{--rank-color:var(--studio-muted)}
+[data-rank=a]{--rank-color:#d97706}
+[data-rank=b]{--rank-color:#0891b2}
+[data-rank=c]{--rank-color:#7c3aed}
+[data-rank=d]{--rank-color:#64748b}
+[data-rank=f]{--rank-color:#dc2626}
+html[data-theme=dark] [data-rank=a]{--rank-color:#fbbf24}
+html[data-theme=dark] [data-rank=b]{--rank-color:#67e8f9}
+html[data-theme=dark] [data-rank=c]{--rank-color:#c4b5fd}
+html[data-theme=dark] [data-rank=d]{--rank-color:#cbd5e1}
+html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
+.game-rank{color:var(--rank-color);font-weight:900;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.result-game-header{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:16px;align-items:center;background:var(--studio-panel);border:1px solid var(--studio-border);border-radius:12px;padding:18px}
+.result-rank-tile{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:12px;border-right:1px solid var(--studio-border);min-height:128px}
+.result-rank-tile small,.result-game-metric small{font-size:11px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:var(--studio-muted)}
+.result-rank-tile .game-rank{font-size:clamp(64px,9vw,100px)}
+.result-game-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;padding:8px}
+.result-game-metric{display:flex;flex-direction:column;gap:8px;min-width:0}
+.result-game-metric strong{font-size:clamp(24px,4vw,44px);font-weight:800;line-height:1.05;color:var(--studio-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.result-combo-caption{grid-column:1/-1;font-size:11px;color:var(--studio-muted);margin:0}
+.result-game-judgements{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.result-game-judgement{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;border-top:3px solid var(--result-grade);padding:12px 4px;background:var(--studio-panel-2);border-radius:6px}
+.result-game-judgement small{font-size:11px;font-weight:700;color:var(--studio-muted);text-transform:uppercase;letter-spacing:.02em}
+.result-game-judgement strong{font-size:clamp(17px,3vw,30px);font-variant-numeric:tabular-nums;line-height:1.1}
+.result-scoring-details{font-size:11px;color:var(--studio-muted);margin-top:10px}
+.result-scoring-details summary{cursor:pointer;width:fit-content}
+.live-game-score{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:5px 0 10px}
+.live-score-points{font-size:clamp(22px,2.3vw,30px);font-weight:800;color:var(--studio-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.live-rank{font-size:27px}
+.live-combo-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.live-combo-pair div{display:flex;flex-direction:column;gap:2px}
+.live-combo-pair strong{font-size:18px;color:var(--studio-accent);font-variant-numeric:tabular-nums}
+.live-combo-pair small,.live-game-time{font-size:10px;color:var(--studio-muted)}
+.live-judgements{display:grid;gap:3px}
+.live-judgements div{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--studio-muted)}
+.live-judgements b{color:var(--studio-text);font-variant-numeric:tabular-nums}
+.live-game-time{margin-top:6px;text-align:right}
+.history-game-rank{font-size:18px}
+@media(max-width:540px){.result-game-header{grid-template-columns:1fr;gap:4px;padding:12px}.result-rank-tile{border-right:0;border-bottom:1px solid var(--studio-border);min-height:100px}.result-game-metrics{text-align:center}.result-game-judgements{gap:4px}.result-game-judgement small{font-size:9px;letter-spacing:0}.result-game-judgement{padding:9px 2px}.result-game-metric strong{font-size:28px}}

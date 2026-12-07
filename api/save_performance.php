@@ -137,6 +137,8 @@ try {
                 'earned_points' => $summary['earned_points'] ?? null,
                 'extra_penalty' => $summary['extra_penalty'] ?? null,
                 'grade_counts' => $summary['grade_counts'] ?? null,
+                'rank' => $summary['rank'] ?? null,
+                'max_combo' => $summary['max_combo'] ?? null,
                 'accuracy' => $accuracy,
                 'time_score' => $summary['timeScore'] ?? null,
                 'hold_score' => $summary['holdScore'] ?? null,

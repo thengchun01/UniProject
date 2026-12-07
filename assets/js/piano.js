@@ -1935,7 +1935,7 @@
             const holdScore=denominator&&modern?Math.round(scored.reduce((sum,e)=>sum+(e.holdScore||0),0)/denominator):0;
             const score=denominator?Math.round(modern?accuracy*.5+timeScore*.3+holdScore*.2:accuracy*.8+timeScore*.2):0;
             const g=window.TastoGradeSummary(events,expectedCount),graded=options.gradeScoring===true&&g.available;
-            return {score:graded?g.score:score,accuracy,timeScore,holdScore:modern?holdScore:undefined,correct,total:denominator,consumed:scored.length,duration_ms:durationMs||0,...(graded?{scoring_version:g.scoring_version,grade_counts:g.grade_counts,raw_score:g.raw_score,max_score:g.max_score,earned_points:g.earned_points,extra_penalty:g.extra_penalty}:{})};
+            return {score:graded?g.score:score,accuracy,timeScore,holdScore:modern?holdScore:undefined,correct,total:denominator,consumed:scored.length,duration_ms:durationMs||0,...(graded?{scoring_version:g.scoring_version,grade_counts:g.grade_counts,raw_score:g.raw_score,max_score:g.max_score,earned_points:g.earned_points,extra_penalty:g.extra_penalty,rank:g.rank,max_combo:g.max_combo}:{})};
         }
         function updateSessionControls(){
             const loaded=state.customTrackLoaded,active=state.playSessionActive||startingAttempt,practice=isPracticeMode(),playing=playback.isPlaying;
@@ -1955,16 +1955,21 @@
             updateLoopUI();updateHoldGauges();
         }
         const formatPoints=n=>Number(n||0).toLocaleString();
+        function rankTheme(rank){return /^[ABCDF]/.test(rank)?rank[0].toLowerCase():"none";}
         function updateLivePlayStats(){
             const expected=state.playExpectedNotes.length||getVisibleExpectedNotes().length;
             const stats=window.TastoGradeSummary(state.analysisEvents,expected);
+            // While playing, grade only the notes that have received judgements;
+            // the final rank uses the full arrangement's maximum possible score.
+            const provisional=stats.consumed?window.TastoGradeSummary(state.analysisEvents,stats.consumed).rank:"—";
             show(ui.livePanel,isPlayMode()&&state.customTrackLoaded);
-            setElementText(ui.liveScore,String(stats.score));
-            setElementText($("live-raw-score"),formatPoints(stats.raw_score)+" / "+formatPoints(stats.max_score)+" points");
-            for(const grade of ["perfect","great","good"])setElementText($("live-"+grade),String(stats.grade_counts[grade]));
-            setElementText($("live-poor-miss"),stats.grade_counts.poor+" / "+stats.grade_counts.miss);
-            let combo=0;for(const e of state.analysisEvents)combo=["perfect","great","good"].includes(window.TastoGradeOf(e))?combo+1:0;
-            setElementText($("live-combo"),String(combo));setElementText(ui.liveNotes,Math.min(stats.consumed,expected)+" / "+expected);setElementText(ui.liveTime,formatTime(playback.currentTime));
+            setElementText(ui.liveScore,provisional);
+            if(ui.liveScore)ui.liveScore.dataset.rank=rankTheme(provisional);
+            setElementText($("live-raw-score"),formatPoints(stats.raw_score));
+            for(const grade of ["perfect","great","good","poor","miss"])setElementText($("live-"+grade),String(stats.grade_counts[grade]));
+            setElementText($("live-combo"),formatPoints(stats.combo)+"×");
+            setElementText($("live-max-combo"),formatPoints(stats.max_combo)+"×");
+            setElementText(ui.liveTime,formatTime(playback.currentTime));
         }
 
         function showPlaySessionPrompt() {
@@ -2116,17 +2121,19 @@
             const stats=window.TastoGradeSummary(events,expected),counts=stats.grade_counts,stored=context.savedSummary||{};
             const graded=stats.available&&(stats.hasGrades||stored.scoring_version==="grades-v1");
             const oldScore=stored.score??calculatePerformance(events,expected,context.durationMs||0,{useExpectedTotal:true}).score;
-            setElementText($("an-score"),(graded?stats.score:oldScore)+"/100");
-            setElementText($("an-score-caption"),graded?"Standardized score":"Original saved score");
-            setElementText($("an-raw-score"),graded?formatPoints(stats.raw_score)+" / "+formatPoints(stats.max_score):"Unavailable");
-            setElementText($("an-total-notes"),stats.consumed+" / "+stats.expected);
+            const rank=window.TastoRankForScore(graded?stats.score:oldScore);
+            setElementText($("an-score"),rank);
+            if($("an-rank-tile"))$("an-rank-tile").dataset.rank=rankTheme(rank);
+            setElementText($("an-score-caption"),graded?"Final rank":"Original rank");
+            setElementText($("an-raw-score"),graded?formatPoints(stats.raw_score):"—");
+            setElementText($("an-max-combo"),graded?formatPoints(stats.max_combo)+"×":"—");
+            setElementText($("an-combo-caption"),graded?"Consecutive Perfect, Great and Good notes":"Combo unavailable for this older session");
             show($("an-legacy-note"),stored.scoring_version!=="grades-v1"&&events.length>0);
-            setElementText($("an-legacy-note"),graded?"Recalculated from saved grades using the new points scale. Original score: "+oldScore+"/100.":"This older session has no complete grade records. Its original score is preserved; raw points and missing grades cannot be reconstructed.");
+            setElementText($("an-legacy-note"),graded?"Recalculated from saved judgements. Original rank: "+window.TastoRankForScore(oldScore)+".":"This older session has incomplete grade records. Its original rank is preserved; raw points and combo cannot be reconstructed reliably.");
             const bar=$("an-grade-bar");if(bar)bar.replaceChildren();
             for(const grade of Object.keys(window.TastoGradePoints)){
-                const count=counts[grade],points=window.TastoGradePoints[grade];
-                setElementText($("an-grade-"+grade),String(count));
-                setElementText($("an-points-"+grade),graded?formatPoints(count*points)+" pts":"—");
+                const count=counts[grade];
+                setElementText($("an-grade-"+grade),formatPoints(count));
                 if(bar&&count){const segment=document.createElement("span");segment.dataset.grade=grade;segment.style.flex=String(count);segment.title=gradeLabel(grade)+": "+count;bar.append(segment);}
             }
             if(bar&&counts.unknown){const segment=document.createElement("span");segment.dataset.grade="unknown";segment.style.flex=String(counts.unknown);segment.title="Ungraded: "+counts.unknown;bar.append(segment);}
@@ -2146,7 +2153,6 @@
             const meta=[],songName=cleanSongName(context.songName)||cleanSongName(state.songName);
             if(songName)meta.push(songName);
             if(context.createdAt)meta.push(new Date(context.createdAt).toLocaleString());
-            if(expected)meta.push(expected+" notes");
             setElementText($("analysis-meta"),hasData?meta.join(" · "):"Complete a song to see your results.");
         }
 
@@ -2467,12 +2473,13 @@
                 item.className = "session-item";
                 const summary = session.summary || {};
                 const songName = sessionSongName(session);
-                const score=summary.score??0;
-                const rawLabel=summary.scoring_version==="grades-v1"&&Number.isFinite(summary.raw_score)&&Number.isFinite(summary.max_score)?'<span>Points <b>'+formatPoints(summary.raw_score)+' / '+formatPoints(summary.max_score)+'</b></span>':'<span>Original scoring</span>';
+                const stats=window.TastoGradeSummary(session.analysis||[],summary.expected_notes??session.expected_notes??0);
+                const graded=stats.available&&(stats.hasGrades||summary.scoring_version==="grades-v1");
+                const rank=window.TastoRankForScore(graded?stats.score:summary.score);
+                const rawLabel=graded?'<span>Score <b>'+formatPoints(stats.raw_score)+'</b></span><span>Max combo <b>'+formatPoints(stats.max_combo)+'×</b></span>':'<span>Original scoring</span>';
                 const duration = formatTime((summary.duration_ms || session.duration_ms || 0) / 1000);
-                const expected = summary.expected_notes ?? session.expected_notes ?? summary.total_notes ?? 0;
                 const createdAt = session.created_at ? new Date(session.created_at).toLocaleString() : "Saved session";
-                item.innerHTML = '<div><strong class="session-title">' + escapeHtml(songName) + '</strong><div class="session-metrics"><span>' + escapeHtml(createdAt) + '</span><span>Score <b>' + score + '/100</b></span>' + rawLabel + '<span>Time <b>' + duration + '</b></span><span>Notes <b>' + expected + '</b></span></div></div><div class="piano-actions"><button class="btn secondary" data-action="review" data-id="' + session.session_id + '">Review</button></div>';
+                item.innerHTML = '<div><strong class="session-title">' + escapeHtml(songName) + '</strong><div class="session-metrics"><span>' + escapeHtml(createdAt) + '</span><span class="game-rank history-game-rank" data-rank="'+rankTheme(rank)+'">'+escapeHtml(rank)+'</span>' + rawLabel + '<span>Time <b>' + duration + '</b></span></div></div><div class="piano-actions"><button class="btn secondary" data-action="review" data-id="' + session.session_id + '">Review</button></div>';
                 ui.historyList.appendChild(item);
             });
             ui.historyList.querySelectorAll("button").forEach(button => {

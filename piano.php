@@ -112,18 +112,21 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     </div>
 
                     <div class="stat-card play-live-card" id="play-live-panel" hidden>
-                        <div class="stat-label">Play Score</div>
-                        <div class="live-score-main"><span id="live-score">0</span><small>/100</small></div>
-                        <div class="live-raw-score" id="live-raw-score">0 / 0 points</div>
-                        <div class="song-info-grid">
-                            <span>Notes judged</span><b id="live-notes">0 / 0</b>
-                            <span>Time</span><b id="live-time">0:00</b>
-                            <span>Perfect</span><b id="live-perfect">0</b>
-                            <span>Great</span><b id="live-great">0</b>
-                            <span>Good</span><b id="live-good">0</b>
-                            <span>Poor / Miss</span><b id="live-poor-miss">0 / 0</b>
-                            <span>Combo</span><b id="live-combo">0</b>
+                        <div class="stat-label">Score</div>
+                        <div class="live-game-score">
+                            <strong class="live-score-points" id="live-raw-score">0</strong>
+                            <span class="game-rank live-rank" id="live-score" data-rank="none" title="Current rank based on judged notes">—</span>
                         </div>
+                        <div class="live-combo-pair">
+                            <div><strong id="live-combo">0</strong><small>Combo</small></div>
+                            <div><strong id="live-max-combo">0</strong><small>Max combo</small></div>
+                        </div>
+                        <div class="live-judgements">
+                            <?php foreach (['perfect'=>'Perfect','great'=>'Great','good'=>'Good','poor'=>'Poor','miss'=>'Miss'] as $grade=>$label): ?>
+                                <div data-grade="<?= e($grade) ?>"><small><?= e($label) ?></small><b id="live-<?= e($grade) ?>">0</b></div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="live-game-time" id="live-time">0:00</div>
                     </div>
                 </div>
 
@@ -214,28 +217,36 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                 </div>
 
                 <div class="analysis-grid" id="analysis-grid" hidden>
-                    <div class="analysis-stat-row results-score-row">
-                        <div class="analysis-stat-card result-main-score"><small>Score</small><span id="an-score">0/100</span><em class="analysis-tip" id="an-score-caption">Standardized score</em></div>
-                        <div class="analysis-stat-card"><small>Raw points</small><span id="an-raw-score">0 / 0</span><em class="analysis-tip">Earned / maximum points</em></div>
-                        <div class="analysis-stat-card"><small>Notes judged</small><span id="an-total-notes">0 / 0</span></div>
+                    <div class="result-game-header">
+                        <div class="result-rank-tile" id="an-rank-tile" data-rank="none">
+                            <small id="an-score-caption">Final rank</small>
+                            <strong id="an-score" class="game-rank">—</strong>
+                        </div>
+                        <div class="result-game-metrics">
+                            <div class="result-game-metric"><small>Score</small><strong id="an-raw-score">0</strong></div>
+                            <div class="result-game-metric"><small>Max combo</small><strong id="an-max-combo">0<span>×</span></strong></div>
+                            <p class="result-combo-caption" id="an-combo-caption">Consecutive Perfect, Great and Good notes</p>
+                        </div>
                     </div>
                     <p class="results-legacy-note" id="an-legacy-note" hidden></p>
                     <div class="analysis-chart-card result-judgements">
-                        <h3>Note judgements</h3>
+                        <h3>Judgements</h3>
                         <div class="result-distribution" id="an-grade-bar" aria-label="Distribution of note judgements"></div>
-                        <div class="result-grade-list">
-                            <?php foreach (['perfect'=>['Perfect',100,'Excellent timing and hold'],'great'=>['Great',80,'Very close to the target'],'good'=>['Good',60,'Correct with room to improve'],'poor'=>['Poor',30,'Late or inaccurate hold'],'miss'=>['Miss',0,'Note not successfully played']] as $grade=>$info): ?>
-                                <div class="result-grade-row" data-grade="<?= e($grade) ?>">
-                                    <i class="result-grade-dot"></i>
-                                    <div class="result-grade-name"><strong><?= e($info[0]) ?></strong><small><?= e($info[2]) ?></small></div>
-                                    <span class="result-grade-rate"><?= (int)$info[1] ?> pts/note</span>
-                                    <b id="an-grade-<?= e($grade) ?>">0</b>
-                                    <span id="an-points-<?= e($grade) ?>" class="result-grade-points">0 pts</span>
+                        <div class="result-game-judgements">
+                            <?php foreach (['perfect'=>'Perfect','great'=>'Great','good'=>'Good','poor'=>'Poor','miss'=>'Miss'] as $grade=>$label): ?>
+                                <div class="result-game-judgement" data-grade="<?= e($grade) ?>">
+                                    <small><?= e($label) ?></small>
+                                    <strong id="an-grade-<?= e($grade) ?>">0</strong>
                                 </div>
                             <?php endforeach; ?>
                         </div>
                         <div class="result-extra-row"><span>Extra notes <b id="an-extra-count">0</b></span><span id="an-extra-penalty">0 pts deducted</span></div>
-                        <p class="analysis-tip" id="an-grade-help">Each note receives one final judgement based on timing, hold and release. Extra notes deduct 20 points each.</p>
+                        <details class="result-scoring-details">
+                            <summary>How scoring works</summary>
+                            <p class="analysis-tip" id="an-grade-help">Each note receives one final judgement based on timing, hold and release.</p>
+                            <p class="analysis-tip">Perfect 100 · Great 80 · Good 60 · Poor 30 · Miss 0. Extra notes deduct 20 points each.</p>
+                            <p class="analysis-tip">Ranks use the percentage of possible points earned: A+ 95–100, A 90–94, A− 85–89, B+ 80–84, B 75–79, B− 70–74, C+ 65–69, C 60–64, C− 55–59, D+ 50–54, D 45–49, D− 40–44, F below 40.</p>
+                        </details>
                     </div>
                     <div class="analysis-chart-card result-improvement">
                         <h3>What to improve</h3>
@@ -374,7 +385,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 <div class="modal-overlay" id="modal-play-session">
     <div class="modal">
         <h2>Start Play Session?</h2>
-        <p>Match each note's timing and release to earn Perfect (100), Great (80), Good (60), Poor (30) or Miss (0) points. Extra notes deduct 20 points. Finish the arrangement to save your raw points and score out of 100.</p>
+        <p>Match each note's timing and release to earn Perfect (100), Great (80), Good (60), Poor (30) or Miss (0) points. Extra notes deduct 20 points. Finish the arrangement to save your score, rank and max combo.</p>
         <div class="modal-actions">
             <button class="btn secondary" id="btn-play-session-cancel" type="button">Not Now</button>
             <button class="btn primary" id="btn-play-session-start" type="button">Start Session</button>
