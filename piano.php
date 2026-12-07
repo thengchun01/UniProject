@@ -209,11 +209,6 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                 <div class="analysis-header">
                     <h2>Performance Results</h2>
                     <p id="analysis-meta">Complete a song to see your results.</p>
-                    <div class="analysis-actions">
-                        <button class="btn secondary" id="btn-analysis-csv" type="button" hidden>Export CSV</button>
-                        <button class="btn secondary" id="btn-analysis-export-midi" type="button" hidden>Export MIDI</button>
-                        <button class="btn secondary" id="btn-analysis-print" type="button" hidden>Print Report</button>
-                    </div>
                 </div>
 
                 <div class="analysis-grid" id="analysis-grid" hidden>
@@ -333,7 +328,6 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <p>Duration: <strong id="stat-duration">0s</strong></p>
         </div>
         <div class="modal-actions">
-            <button class="btn secondary" id="btn-export-midi" type="button">Export MIDI</button>
             <button class="btn primary" id="btn-modal-close" type="button">Close</button>
         </div>
     </div>
