@@ -586,7 +586,6 @@
             liveNotes: $("live-notes"),
             liveTime: $("live-time"),
             globalMidiUpload: $("global-midi-upload"),
-            btnExportMidi: $("btn-export-midi"),
             midiPlayerControls: $("midi-player-controls"),
             btnPlayPause: $("btn-play-pause"),
             midiProgress: $("midi-progress"),
@@ -2102,7 +2101,6 @@
             state.isRecording = false;
             state.currentSession = null;
             state.reviewSession = session || null;
-            show($("btn-analysis-export-midi"), !!(session && session.events && session.events.length));
             state.playChordPressed.clear();
             state.playPromptStartedAt = 0;
             playback.currentTime = playback.duration;
@@ -2149,7 +2147,7 @@
             if(graded&&counts.extra>0&&!advice.includes("additional keys"))advice+=" Try to avoid extra key presses, too.";
             setElementText($("an-improvement"),advice);
             const hasData=events.length>0;
-            show($("analysis-grid"),hasData);show($("analysis-empty"),!hasData);show($("btn-analysis-csv"),hasData);show($("btn-analysis-print"),hasData);
+            show($("analysis-grid"),hasData);show($("analysis-empty"),!hasData);
             const meta=[],songName=cleanSongName(context.songName)||cleanSongName(state.songName);
             if(songName)meta.push(songName);
             if(context.createdAt)meta.push(new Date(context.createdAt).toLocaleString());
@@ -2425,7 +2423,6 @@
         function openHistoryReview(session) {
             if (!session) return;
             state.reviewSession = session;
-            show($("btn-analysis-export-midi"), true);
             openHistoryAnalysis(session);
             openHistoryReplay(session);
         }
@@ -2489,28 +2486,6 @@
                     if (button.dataset.action === "review") openHistoryReview(session);
                 });
             });
-        }
-
-        function exportSessionMidi(session) {
-            const MidiCtor = getMidiCtor();
-            if (!MidiCtor) return;
-            const midi = new MidiCtor();
-            const track = midi.addTrack();
-            session.events.forEach(event => {
-                track.addNote({
-                    midi: event.midi,
-                    time: event.timestamp_ms / 1000,
-                    duration: Math.max(event.duration_ms / 1000, 0.08),
-                    velocity: Math.min(1, (event.velocity || 80) / 127)
-                });
-            });
-            const blob = new Blob([midi.toArray()], { type: "audio/midi" });
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement("a");
-            anchor.href = url;
-            anchor.download = session.session_id + ".mid";
-            anchor.click();
-            URL.revokeObjectURL(url);
         }
 
         async function connectMidi() {
@@ -2760,7 +2735,6 @@
             show($("analysis-grid"), false);
             show($("analysis-empty"), true);
             state.reviewSession = null;
-            show($("btn-analysis-export-midi"), false);
             if (ui.globalMidiUpload) ui.globalMidiUpload.value = "";
             document.querySelectorAll(".active-key,.train-hint,.last-note").forEach(key => key.classList.remove("active-key", "train-hint", "last-note"));
             resetPracticeLoop();
@@ -2997,10 +2971,6 @@
         $("btn-unload-song")?.addEventListener("click",unload);
         $("btn-discard-song")?.addEventListener("click",unload);
         $("btn-modal-close")?.addEventListener("click", () => ui.modalSession?.classList.remove("open"));
-        ui.btnExportMidi?.addEventListener("click", () => {
-            const sessions = getSessions();
-            if (sessions.length) exportSessionMidi(sessions[0]);
-        });
         $("btn-zoom-in")?.addEventListener("click", () => {
             state.sheetZoom = Math.min(2.5, Number((state.sheetZoom + 0.15).toFixed(2)));
             applySheetZoom();
@@ -3157,28 +3127,6 @@
         });
         $("keybindsResetDialog")?.addEventListener("click", (event) => {
             if (event.target.id === "keybindsResetDialog") event.target.close();
-        });
-        $("btn-analysis-csv")?.addEventListener("click", () => {
-            const rows = [["Expected", "Pressed", "Correct", "TimingDeltaMs", "TimeScore","ExpectedDurationMs","ActualDurationMs","HoldScore","Extra","Grade","ReleaseDeltaMs","HoldCoveragePct","GradePoints"]].concat(
-                state.analysisEvents.map(event => [
-                    event.expectedMidi == null ? "" : midiName(event.expectedMidi),
-                    event.pressedMidi == null ? "Missed" : midiName(event.pressedMidi),
-                    event.correct,
-                    event.timingDeltaMs,
-                    event.timeScore ?? "",event.expectedDurationMs??"",event.actualDurationMs??"",event.holdScore??"",event.extra?"Yes":"No",event.grade??"",event.releaseDeltaMs??"",event.holdCoverage??"",event.extra?-20:(window.TastoGradePoints[window.TastoGradeOf(event)]??"")
-                ])
-            );
-            const blob = new Blob([rows.map(row => row.join(",")).join("\n")], { type: "text/csv" });
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement("a");
-            anchor.href = url;
-            anchor.download = "analysis_" + Date.now() + ".csv";
-            anchor.click();
-            URL.revokeObjectURL(url);
-        });
-        $("btn-analysis-print")?.addEventListener("click", () => window.print());
-        $("btn-analysis-export-midi")?.addEventListener("click", () => {
-            if (state.reviewSession) exportSessionMidi(state.reviewSession);
         });
 
         window.addEventListener("keydown", async event => {
