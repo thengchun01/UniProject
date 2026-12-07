@@ -130,19 +130,17 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                 <div class="piano-timeline" id="piano-timeline" hidden>
                     <div class="piano-timeline-head">
                         <div class="piano-timeline-actions">
-                            <label id="practice-flow-label" class="practice-flow-label">Practice mode
-                                <select id="practice-flow" aria-describedby="practice-flow-help">
-                                    <option value="tempo">Follow tempo</option>
-                                    <option value="wait">Wait for input</option>
-                                </select>
+                            <label id="practice-flow-label" class="practice-flow-label">
+                                <input id="practice-flow" type="checkbox" aria-describedby="practice-flow-help"> Step-by-step
                             </label>
-                            <button id="btn-play-pause" class="btn primary" type="button">Play</button>
+                            <button id="btn-play-pause" class="btn primary" type="button" title="Play / Pause (Space or Esc)">Play</button>
+                            <span class="piano-transport-shortcut">Space / Esc</span>
                             <button id="btn-transport-reset" class="btn secondary" type="button">Restart</button>
                             <button id="btn-cancel-attempt" class="btn secondary danger" type="button" hidden>Cancel attempt</button>
                         </div>
                         <span id="midi-time">0:00 / 0:00</span>
                     </div>
-                    <p id="practice-flow-help" class="practice-flow-help">Follow the original song timing.</p>
+                    <p id="practice-flow-help" class="practice-flow-help">Step-by-step waits for the correct notes; otherwise follow the original tempo.</p>
                     <div class="piano-timeline-track" id="piano-timeline-track">
                         <div class="piano-loop-region" id="piano-loop-region" hidden></div>
                         <input type="range" id="midi-progress" min="0" max="100" value="0" step="0.01" aria-label="Song position. Click to seek or drag to select a loop in Practice.">
