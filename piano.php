@@ -100,10 +100,9 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <button class="btn secondary" id="preplay-load-piece" type="button">Load preview</button>
             </div>
         </div>
-        <p class="preplay-instructions" id="preplay-instructions">Choose a song version, load it, and use Preview to listen before starting.</p>
+        <p class="preplay-instructions" id="preplay-instructions">Choose a song version to preview its tracks.</p>
         <button class="btn primary preplay-start" id="btn-start-game" type="button" hidden>Start playing</button>
     </section>
     <?php endif; ?>
