@@ -1028,6 +1028,9 @@
             if (!state.octaveFold) {
                 const target = centerMidi || 60;
                 setTimeout(() => {
+                    if(rhythm.waitClock?.waiting()||(!playback.isPlaying&&waitForInputEnabled()&&state.customTrackLoaded)){
+                        rhythm.focusKey="";refreshRhythmHints();return;
+                    }
                     const key = ui.keyboard?.querySelector('.key[data-midi="' + target + '"]');
                     if (!key) return;
                     const left = Math.max(0, key.offsetLeft - ui.keyboard.clientWidth / 2);
@@ -1036,6 +1039,7 @@
                 }, 80);
             }
             updateScrollZoneLimits();
+            rhythm.focusKey="";refreshRhythmHints();
         }
 
         function uiMidiFor(actualMidi, source) {
@@ -1125,6 +1129,7 @@
             }
             const key = ui.keyboard?.querySelector('.key[data-midi="' + uiMidiFor(actualMidi, source) + '"]');
             if (key) key.classList.remove("active-key");
+            if(rhythm.waitClock?.waiting())refreshRhythmHints();
 
             if (state.isRecording && state.activeNotes.has(actualMidi)) {
                 const note = state.activeNotes.get(actualMidi);
@@ -1401,9 +1406,16 @@
             state.rhythmSheetMarkers.forEach(marker=>marker.setAttribute("visibility","hidden"));
         }
         function refreshRhythmHints(){
-            ui.keyboard?.querySelectorAll(".train-hint,.rhythm-held").forEach(k=>k.classList.remove("train-hint","rhythm-held"));
             updateHoldGauges();
-            if(!state.customTrackLoaded||!(isPracticeMode()||isPlayMode()))return;
+            const pendingKeys=new Set(),heldKeys=new Set();
+            const applyHints=()=>{
+                ui.keyboard?.querySelectorAll(".key[data-midi]").forEach(key=>{
+                    const midi=Number(key.dataset.midi);
+                    key.classList.toggle("train-hint",pendingKeys.has(midi));
+                    key.classList.toggle("rhythm-held",heldKeys.has(midi)&&!pendingKeys.has(midi));
+                });
+            };
+            if(!state.customTrackLoaded||!(isPracticeMode()||isPlayMode())){applyHints();return;}
             const t=rhythmTime(),entries=rhythm.judge?.entries||[];
             if(!isFallingPractice())for(const e of entries){
                 if(e.status==="pending")continue;
@@ -1412,9 +1424,19 @@
                 if(marker.getAttribute("fill")!==color)marker.setAttribute("fill",color);
                 if(marker.getAttribute("visibility")!=="visible")marker.setAttribute("visibility","visible");
             }
-            const group=rhythm.waitClock?.currentGroup();
-            const near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&(!rhythm.waitClock||group?.entries.has(e))&&e.note.time<=t+.30&&t<e.note.time+e.note.duration));
-            near.forEach(e=>{const midi=state.octaveFold?60+e.note.midi%12:e.note.midi;ui.keyboard?.querySelector('.key[data-midi="'+midi+'"]')?.classList.add(e.status==="held"?"rhythm-held":"train-hint");});
+            const clock=rhythm.waitClock,group=clock?.currentGroup();
+            let near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&(!clock||group?.entries.has(e))&&e.note.time<=t+.30&&t<e.note.time+e.note.duration));
+            if(clock?.waiting()){
+                // Waiting is a persistent input gate, not a timed hint.
+                near=[...entries.filter(e=>e.status==="held"),...clock.required()];
+            }else if(!playback.isPlaying&&isPracticeMode()&&waitForInputEnabled()){
+                // Even after a manual Pause, keep the next chord visible.
+                const end=practiceLoop.enabled?practiceLoop.end:playback.duration;
+                const next=getVisibleExpectedNotes().filter(n=>n.time>=t-.001&&n.time<end);
+                if(next.length)near=next.filter(n=>n.time-next[0].time<.02).map(note=>({note,status:"pending"}));
+            }
+            near.forEach(e=>{const midi=state.octaveFold?60+e.note.midi%12:e.note.midi;(e.status==="held"?heldKeys:pendingKeys).add(midi);});
+            applyHints();
             const first=near.find(e=>e.status==="pending")||near[0];
             if(first&&!state.octaveFold&&ui.keyboard){
                 const r=ui.keyboard.querySelector('.key[data-midi="'+first.note.midi+'"]')?.getBoundingClientRect(),v=ui.keyboard.getBoundingClientRect(),key=String(first.note.time);
@@ -2801,7 +2823,7 @@
         ui.btnPlayPause?.addEventListener("click",async()=>{
             if(isPlayMode()){showPlaySessionPrompt();return;}
             if(!isPracticeMode()||!state.customTrackLoaded)return;
-            if(playback.isPlaying){stopPlayback();updateSessionControls();judgement("Paused · resume or select another section");return;}
+            if(playback.isPlaying){playback.currentTime=Math.max(0,Math.min(playback.duration,rhythmTime()));stopPlayback();updateSessionControls();refreshRhythmHints();judgement("Paused · resume or select another section");return;}
             try{await initAudio();if(isPracticeMode()&&!playback.isPlaying)startPlayback();}catch(e){PSMModal.toast("Audio could not start: "+e.message,"error");}
         });
         $("btn-transport-reset")?.addEventListener("click",async()=>{
@@ -2841,12 +2863,12 @@
             try{localStorage.setItem("tasto-practice-flow",practiceFlow);}catch{}
             event.target.blur();
             if(wasPlaying)seekPractice(position,true);
-            else{updateSessionControls();judgement(waitForInputEnabled()?"Wait for input enabled · press Play to begin":"Follow tempo enabled · press Play to begin");}
+            else{updateSessionControls();refreshRhythmHints();judgement(waitForInputEnabled()?"Wait for input enabled · press Play to begin":"Follow tempo enabled · press Play to begin");}
         });
         $("practice-guide")?.addEventListener("change",()=>{if(playback.isPlaying&&isPracticeMode()&&!waitForInputEnabled())seekPractice(playback.currentTime,true);});
         window.addEventListener("blur",()=>{
             releaseAllManualNotes();
-            if(playback.isPlaying&&isPracticeMode()){stopPlayback();updateSessionControls();judgement("Paused · window lost focus");}
+            if(playback.isPlaying&&isPracticeMode()){playback.currentTime=Math.max(0,Math.min(playback.duration,rhythmTime()));stopPlayback();updateSessionControls();refreshRhythmHints();judgement("Paused · window lost focus");}
         });
         document.addEventListener("visibilitychange",()=>{
             if(document.hidden&&(state.playSessionActive||startingAttempt)){
