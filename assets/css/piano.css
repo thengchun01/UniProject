@@ -2113,7 +2113,7 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 #piano-app[data-pre-play="1"] .piano-wrapper,
 #piano-app[data-pre-play="1"] .piano-workspace-status,
 #piano-app[data-pre-play="1"] #practice-flow-label,
-#piano-app[data-pre-play="1"] #practice-guide-label,
+
 #piano-app[data-pre-play="1"] #practice-flow-help,
 #piano-app[data-pre-play="1"] .piano-loop-tools,
 #piano-app[data-pre-play="1"] .piano-judgement-row,
@@ -2132,7 +2132,7 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 #piano-app[data-standalone-play="1"] #practice-flow-help,
 #piano-app[data-standalone-play="1"] #practice-guide-label,
 #piano-app[data-standalone-play="1"] #piano-judgement-row{display:none!important}
-#piano-app[data-standalone-play="1"] .piano-page{max-width:1400px}
+#piano-app[data-standalone-play="1"]{max-width:1400px}
 #piano-app[data-standalone-play="1"] .piano-workspace-status{max-width:1000px;margin:10px auto}
 #piano-app[data-standalone-play="1"] .piano-workspace{max-width:1200px;margin:auto}
 #piano-app[data-standalone-play="1"] .piano-timeline{display:block!important}
