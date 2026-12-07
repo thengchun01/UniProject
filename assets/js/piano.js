@@ -1229,7 +1229,10 @@
             return window.PSMModal?await PSMModal.confirm({title:"Discard unfinished attempt?",message:"This attempt has not been completed and will not be saved to History.",confirmText:"Discard attempt",danger:true}):window.confirm("Discard this unfinished attempt?");
         }
         function clearPieceUrl(){
-            const url=new URL(window.location.href);url.searchParams.delete("piece_id");url.searchParams.delete("mode");window.history.replaceState(null,"",url);
+            const url=new URL(window.location.href);
+            if(root.dataset.prePlay!=="1"&&root.dataset.standalonePlay!=="1")url.searchParams.delete("piece_id");
+            if(root.dataset.standalonePlay!=="1")url.searchParams.delete("mode");
+            window.history.replaceState(null,"",url);
         }
         async function loadMidiFile(file, midiId = null, requestId = null) {
             const MidiCtor = getMidiCtor();
@@ -3161,6 +3164,7 @@
             buildMainPiano();
         });
 
+        if(root.dataset.prePlay==="1"&&$("practice-guide"))$("practice-guide").checked=true;
         buildMainPiano();
         renderStaff();
         loadHistory();
