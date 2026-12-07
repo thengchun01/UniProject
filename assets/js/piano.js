@@ -3211,6 +3211,8 @@
             if (!pieceId) { PSMModal.toast("Choose a song version first.", "error"); return; }
             const target = new URL(root.dataset.prePlayUrl, window.location.href);
             target.searchParams.set("piece_id", String(pieceId));
+            const source = new URLSearchParams(window.location.search).get("from");
+            if (source) target.searchParams.set("from", source);
             window.location.href = target.toString();
         });
         $("btn-start-game")?.addEventListener("click", () => {
@@ -3230,6 +3232,7 @@
             event.preventDefault();
             const target = new URL(root.dataset.prePlayUrl, window.location.href);
             target.searchParams.set("piece_id", String(state.midiId));
+            target.searchParams.set("from", "piano");
             window.location.href = target.toString();
         });
 
