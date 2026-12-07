@@ -1324,7 +1324,7 @@
         function waitingMessage(){
             const required=rhythm.waitClock?.required()||[];
             const names=[...new Set(required.map(e=>midiName(e.note.midi)))];
-            return names.length?"Waiting for "+names.join(" + "):"Continue playing";
+            return names.length?"Waiting for "+names.join(" + ")+(names.length>1?" · hold together":""):"Continue playing";
         }
         function nextPracticeChord(t){
             const end=practiceLoop.enabled?practiceLoop.end:playback.duration;
@@ -1373,7 +1373,8 @@
                 judgement(clock.waiting()?waitingMessage()+" · try the highlighted keys":"Play the next highlighted note","warn");
                 return;
             }
-            rhythm.judge.press(key,midi,t,group.entries);
+            const accepted=rhythm.judge.press(key,midi,t,group.entries);
+            if(!accepted){refreshRhythmHints();return;}
             // In Follow tempo, only the resume chord acts as a wait gate.
             // The normal clock resumes after every key in that chord is hit.
             if(rhythm.resumeGate&&clock.currentGroup()!==group){
@@ -1611,8 +1612,10 @@
                 const t=rhythmTime();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
                 if(t<-.25)judgement("Get ready · "+Math.ceil(-t));
                 if(rhythm.waitClock?.waiting()){
-                    const message=waitingMessage();
-                    if($("piano-judgement")?.textContent!==message)judgement(message);
+                    const group=rhythm.waitClock.currentGroup();
+                    const chord=group&&[...group.entries][0]?.chord;
+                    const message=chord?.attempts.size?"Hold the chord together · "+chord.attempts.size+" / "+chord.required.size+" keys":waitingMessage();
+                    if($("piano-judgement")?.textContent!==message)judgement(message,chord?.attempts.size?"warn":"neutral");
                 }
                 rhythm.judge.advance(t);
                 while(rhythm.guideIndex<rhythm.guideNotes.length&&rhythm.guideNotes[rhythm.guideIndex].time<=t){

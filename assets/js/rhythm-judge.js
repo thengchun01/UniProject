@@ -14,6 +14,15 @@ class RhythmJudge{
   this.bySource=new Map(this.entries.map(e=>[e.note.source||e.note,e]));
   this.fold=fold;this.onResult=onResult;this.onFeedback=onFeedback;
   this.held=new Map();this.pending=new Set();this.cursor=0;this.settled=0;
+  this.chords=[];this.stagedKeys=new Map();
+  for(const e of this.entries){
+   let chord=this.chords[this.chords.length-1];
+   if(!chord||e.note.time-chord.time>=.02){
+    chord={time:e.note.time,entries:[],attempts:new Map(),required:new Set(),end:Infinity};this.chords.push(chord);
+   }
+   chord.entries.push(e);chord.required.add(this.pitch(e.note.midi));
+   chord.end=Math.min(chord.end,e.note.time+e.note.duration);e.chord=chord;
+  }
  }
  pitch(n){return this.fold?n%12:n;}
  canHit(e,t){return e.status==="pending"&&t>=e.note.time-.25&&t<e.note.time+e.note.duration;}
@@ -44,28 +53,81 @@ class RhythmJudge{
   while(this.cursor<this.entries.length&&this.entries[this.cursor].note.time<=t+.25){
    const e=this.entries[this.cursor++];if(e.status==="pending")this.pending.add(e);
   }
-  for(const e of this.pending)if(t>=e.note.time+e.note.duration)this.missed(e,t);
+  for(const e of this.pending){
+   const chord=e.chord;
+   if(chord.required.size>1&&t>=chord.end){
+    // A chord can only be recovered while all of its notes can still overlap.
+    this.clearChordAttempt(chord);
+    for(const member of chord.entries)if(member.status==="pending")this.missed(member,t);
+   }else if(t>=e.note.time+e.note.duration)this.missed(e,t);
+  }
   for(const group of this.held.values())for(const e of group)if(e.status==="held"&&t>e.note.time+e.note.duration+Math.max(.15,Math.min(.25,e.note.duration*.2)))this.releaseEntry(e,t,true);
  }
+ clearChordAttempt(chord){
+  for(const attempt of chord.attempts.values())this.stagedKeys.delete(attempt.key);
+  chord.attempts.clear();
+ }
+ commitPress(key,midi,t,entries){
+  for(const e of entries){
+   e.status="held";e.pressedAt=t;e.pressedMidi=midi;e.onsetGrade=onsetGrade(t-e.note.time);e.grade=e.onsetGrade;this.pending.delete(e);
+  }
+  this.held.set(key,entries);
+ }
+ stageChord(best,key,midi,t,allowed){
+  const chord=best.chord,pitch=this.pitch(midi);
+  if(chord.attempts.has(pitch))return false;
+  chord.attempts.set(pitch,{key,midi,t});this.stagedKeys.set(key,{chord,pitch});
+  if(chord.attempts.size<chord.required.size){
+   this.onFeedback("Hold the chord together · "+chord.attempts.size+" / "+chord.required.size+" keys","warn");
+   return false;
+  }
+  const attempts=[...chord.attempts.values()];
+  const spread=Math.max(...attempts.map(a=>a.t))-Math.min(...attempts.map(a=>a.t));
+  // In Step-by-step the musical clock pauses; all required pitches must
+  // overlap physically, but assembling the chord slowly is allowed.
+  // In real-time modes additionally limit the onset spread to 120 ms.
+  if(!allowed&&spread>.1200001){
+   this.clearChordAttempt(chord);
+   this.onFeedback("Chord too spread out · release and press the notes together","warn");
+   return false;
+  }
+  if(chord.entries.some(e=>!this.canHit(e,t)||(allowed&&!allowed.has(e)))){
+   this.clearChordAttempt(chord);return false;
+  }
+  for(const attempt of attempts){
+   const entries=chord.entries.filter(e=>this.pitch(e.note.midi)===this.pitch(attempt.midi));
+   this.commitPress(attempt.key,attempt.midi,attempt.t,entries);
+  }
+  this.clearChordAttempt(chord);
+  const grade=chord.entries.reduce((g,e)=>lowerGrade(g,e.onsetGrade),"perfect");
+  this.onFeedback("Chord accepted · hold until each note ends",grade,grade);
+  return true;
+ }
  press(key,midi,t,allowed=null){
-  if(this.held.has(key))return;this.advance(t);
+  if(this.held.has(key)||this.stagedKeys.has(key))return false;this.advance(t);
   let best=null,distance=Infinity;
   for(const e of this.pending){
    if((allowed&&!allowed.has(e))||!this.canHit(e,t)||this.pitch(e.note.midi)!==this.pitch(midi))continue;
    const d=Math.abs(e.note.time-t);if(d<distance){best=e;distance=d;}
   }
-  if(!best){if(allowed){this.onFeedback("Try the highlighted note or chord","warn");return;}if(t<-.25)return;this.held.set(key,[]);this.onResult({rhythm:true,grade:"extra",extra:true,expectedMidi:midi,pressedMidi:midi,correct:false,missed:false,timeScore:0,holdScore:0,timingDeltaMs:0,timestamp_ms:Math.max(0,Math.round(t*1000))});this.onFeedback("Extra / off-time note · "+noteName(midi),"miss","extra");return;}
-  const group=[];
-  for(const e of this.pending){
-   if((!allowed||allowed.has(e))&&this.canHit(e,t)&&this.pitch(e.note.midi)===this.pitch(midi)&&(allowed||Math.abs(e.note.time-best.note.time)<.02)){
-    e.status="held";e.pressedAt=t;e.pressedMidi=midi;e.onsetGrade=onsetGrade(t-e.note.time);e.grade=e.onsetGrade;group.push(e);this.pending.delete(e);
-   }
-  }
-  this.held.set(key,group);const delta=t-best.note.time,grade=best.grade;
+  if(!best){if(allowed){this.onFeedback("Try the highlighted note or chord","warn");return false;}if(t<-.25)return false;this.held.set(key,[]);this.onResult({rhythm:true,grade:"extra",extra:true,expectedMidi:midi,pressedMidi:midi,correct:false,missed:false,timeScore:0,holdScore:0,timingDeltaMs:0,timestamp_ms:Math.max(0,Math.round(t*1000))});this.onFeedback("Extra / off-time note · "+noteName(midi),"miss","extra");return false;}
+  if(best.chord.required.size>1)return this.stageChord(best,key,midi,t,allowed);
+  const group=best.chord.entries.filter(e=>(!allowed||allowed.has(e))&&this.canHit(e,t)&&this.pitch(e.note.midi)===this.pitch(midi));
+  this.commitPress(key,midi,t,group);
+  const delta=t-best.note.time,grade=best.grade;
   this.onFeedback(noteName(midi)+" · "+(Math.abs(delta)<=.06?"On time":delta<0?"Early":"Late")+" ("+Math.round(Math.abs(delta)*1000)+" ms) · hold until the note ends",grade,grade);
+  return true;
  }
- release(key,t){const group=this.held.get(key);if(!group)return;this.held.delete(key);for(const e of group)if(e.status==="held")this.releaseEntry(e,t);}
- finish(t){for(const e of this.entries){if(e.status==="pending")this.missed(e,t);else if(e.status==="held")this.releaseEntry(e,t,true);}this.held.clear();this.pending.clear();}
+ release(key,t){
+  const staged=this.stagedKeys.get(key);
+  if(staged){
+   staged.chord.attempts.delete(staged.pitch);this.stagedKeys.delete(key);
+   this.onFeedback("Play the chord together · keep the required keys held","warn");
+   return;
+  }
+  const group=this.held.get(key);if(!group)return;this.held.delete(key);for(const e of group)if(e.status==="held")this.releaseEntry(e,t);
+ }
+ finish(t){for(const e of this.entries){if(e.status==="pending")this.missed(e,t);else if(e.status==="held")this.releaseEntry(e,t,true);}this.held.clear();this.pending.clear();for(const chord of this.chords)this.clearChordAttempt(chord);}
 }
 // A practice-only musical clock. Time spent waiting is discarded rather
 // than caught up later. Chords within 20 ms share one gate.
