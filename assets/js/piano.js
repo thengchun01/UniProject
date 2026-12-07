@@ -2424,8 +2424,7 @@
             switchTab("analysis");
         }
 
-        // Single per-song entry point: analysis charts + replay player +
-        // MIDI export, all inside the analysis view.
+        // Single per-song entry point: analysis charts and replay player.
         function openHistoryReview(session) {
             if (!session) return;
             state.reviewSession = session;
