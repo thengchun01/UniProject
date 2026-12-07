@@ -2095,3 +2095,53 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 .live-game-time{margin-top:6px;text-align:right}
 .history-game-rank{font-size:18px}
 @media(max-width:540px){.result-game-header{grid-template-columns:1fr;gap:4px;padding:12px}.result-rank-tile{border-right:0;border-bottom:1px solid var(--studio-border);min-height:100px}.result-game-metrics{text-align:center}.result-game-judgements{gap:4px}.result-game-judgement small{font-size:9px;letter-spacing:0}.result-game-judgement{padding:9px 2px}.result-game-metric strong{font-size:28px}}
+
+
+/* Shared song preparation page and standalone rhythm-play route. */
+.preplay-setup{max-width:1120px;margin:18px auto;padding:0 22px}
+.preplay-picker{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:24px;align-items:end;padding:24px;border:1px solid var(--studio-border);border-radius:14px;background:var(--studio-panel)}
+.preplay-picker h2{margin:0 0 8px;color:var(--studio-text);font-size:clamp(22px,3vw,30px)}
+.preplay-picker p:not(.eyebrow){margin:0;color:var(--studio-muted);line-height:1.55}
+.preplay-picker-controls{display:grid;grid-template-columns:1fr auto;gap:8px}
+.preplay-picker-controls label{grid-column:1/-1;color:var(--studio-muted);font-size:13px;font-weight:700}
+.preplay-picker-controls select{min-width:0;width:100%;padding:10px 12px;border:1px solid var(--studio-border);border-radius:8px;background:var(--studio-panel-2);color:var(--studio-text)}
+.preplay-instructions{max-width:1120px;margin:12px auto;color:var(--studio-muted);padding:0 22px}
+.preplay-start{margin:0 22px 20px;min-width:180px}
+#piano-app[data-pre-play="1"] #main-tabs,
+#piano-app[data-pre-play="1"] .practice-display-toolbar,
+#piano-app[data-pre-play="1"] .visualizer,
+#piano-app[data-pre-play="1"] .piano-wrapper,
+#piano-app[data-pre-play="1"] .piano-workspace-status,
+#piano-app[data-pre-play="1"] #practice-flow-label,
+#piano-app[data-pre-play="1"] #practice-guide-label,
+#piano-app[data-pre-play="1"] #practice-flow-help,
+#piano-app[data-pre-play="1"] .piano-loop-tools,
+#piano-app[data-pre-play="1"] .piano-judgement-row,
+#piano-app[data-pre-play="1"] #sheet-hold-panel{display:none!important}
+#piano-app[data-pre-play="1"] .piano-workspace{max-width:1120px;margin:auto}
+#piano-app[data-pre-play="1"] .piano-main{padding:12px 22px}
+#piano-app[data-pre-play="1"] .score-board{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr);gap:14px}
+#piano-app[data-pre-play="1"] #midi-player-controls{display:block!important}
+#piano-app[data-pre-play="1"] #track-list-container{display:grid!important}
+#piano-app[data-pre-play="1"] .piano-timeline{display:block!important}
+#piano-app[data-pre-play="1"] .piano-timeline-head{padding:12px 0}
+#piano-app[data-standalone-play="1"] #main-tabs,
+#piano-app[data-standalone-play="1"] #midi-player-controls,
+#piano-app[data-standalone-play="1"] .piano-loop-tools,
+#piano-app[data-standalone-play="1"] #practice-flow-label,
+#piano-app[data-standalone-play="1"] #practice-flow-help,
+#piano-app[data-standalone-play="1"] #practice-guide-label,
+#piano-app[data-standalone-play="1"] #piano-judgement-row{display:none!important}
+#piano-app[data-standalone-play="1"] .piano-page{max-width:1400px}
+#piano-app[data-standalone-play="1"] .piano-workspace-status{max-width:1000px;margin:10px auto}
+#piano-app[data-standalone-play="1"] .piano-workspace{max-width:1200px;margin:auto}
+#piano-app[data-standalone-play="1"] .piano-timeline{display:block!important}
+#piano-app[data-standalone-play="1"] #play-live-panel{display:block!important}
+@media(max-width:720px){
+ .preplay-setup{padding:0 12px}
+ .preplay-picker{grid-template-columns:1fr;padding:18px;gap:16px}
+ .preplay-instructions{padding:0 12px}
+ .preplay-start{margin-left:12px}
+ #piano-app[data-pre-play="1"] .score-board{grid-template-columns:1fr}
+ #piano-app[data-pre-play="1"] .piano-main{padding:8px 12px}
+}
