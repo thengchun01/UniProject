@@ -2028,3 +2028,29 @@ html[data-theme=dark] .piano-judgement-row[data-result=perfect]{--grade-color:#8
 /* Audio belongs with the transport; track muting stays in the track card. */
 .piano-timeline-actions .midi-audio-toggle{white-space:nowrap;padding:4px 8px;border:1px solid var(--studio-border);border-radius:6px;font-size:12px;cursor:pointer}
 .piano-timeline-actions .midi-audio-toggle input{accent-color:var(--studio-accent);margin:0}
+
+.results-score-row{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.results-score-row .analysis-stat-card small{font-size:12px;text-transform:none;letter-spacing:0}
+.results-score-row .analysis-stat-card span{margin-top:8px;font-size:clamp(19px,2.5vw,29px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.result-main-score{border-color:var(--studio-accent)}
+.live-raw-score{font-size:11px;color:var(--studio-muted);margin:5px 0 8px;font-variant-numeric:tabular-nums}
+.result-judgements [data-grade=perfect]{--result-grade:#16a34a}
+.result-judgements [data-grade=great]{--result-grade:#0891b2}
+.result-judgements [data-grade=good]{--result-grade:#65a30d}
+.result-judgements [data-grade=poor]{--result-grade:#d97706}
+.result-judgements [data-grade=miss]{--result-grade:#dc2626}
+.result-judgements [data-grade=unknown]{--result-grade:#9ca3af}
+.result-distribution{display:flex;gap:2px;height:10px;border-radius:6px;overflow:hidden;background:var(--studio-panel-2);margin:6px 0 12px}
+.result-distribution span{min-width:0;background:var(--result-grade)}
+.result-grade-row{display:grid;grid-template-columns:8px minmax(110px,1fr) minmax(60px,90px) minmax(24px,55px) minmax(65px,100px);align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--studio-border)}
+.result-grade-dot{width:8px;height:28px;border-radius:4px;background:var(--result-grade)}
+.result-grade-name{display:grid;gap:2px;min-width:0}
+.result-grade-name strong{font-size:13px;color:var(--studio-text)}
+.result-grade-name small,.result-grade-rate,.result-grade-points{font-size:11px;color:var(--studio-muted)}
+.result-grade-row b,.result-grade-points{text-align:right;font-variant-numeric:tabular-nums}
+.result-grade-row b{font-size:17px}
+.result-extra-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0 2px;font-size:12px;color:var(--studio-muted)}
+.result-improvement p,.results-legacy-note{font-size:13px;line-height:1.5}
+.results-legacy-note{margin:0;color:var(--studio-muted)}
+.result-improvement .analysis-tip{font-size:11px}
+@media(max-width:520px){.result-grade-row{grid-template-columns:6px minmax(90px,1fr) 30px 65px;gap:6px}.result-grade-rate{display:none}.result-grade-name small{font-size:10px}.result-grade-points{font-size:10px}}

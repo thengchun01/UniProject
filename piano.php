@@ -114,12 +114,14 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     <div class="stat-card play-live-card" id="play-live-panel" hidden>
                         <div class="stat-label">Play Score</div>
                         <div class="live-score-main"><span id="live-score">0</span><small>/100</small></div>
+                        <div class="live-raw-score" id="live-raw-score">0 / 0 points</div>
                         <div class="song-info-grid">
-                            <span>Accuracy</span><b id="live-accuracy">0%</b>
-                            <span>Notes</span><b id="live-notes">0 / 0</b>
+                            <span>Notes judged</span><b id="live-notes">0 / 0</b>
                             <span>Time</span><b id="live-time">0:00</b>
-                            <span>Timing</span><b id="live-timing">0%</b>
-                            <span>Hold accuracy</span><b id="live-hold">0%</b>
+                            <span>Perfect</span><b id="live-perfect">0</b>
+                            <span>Great</span><b id="live-great">0</b>
+                            <span>Good</span><b id="live-good">0</b>
+                            <span>Poor / Miss</span><b id="live-poor-miss">0 / 0</b>
                             <span>Combo</span><b id="live-combo">0</b>
                         </div>
                     </div>
@@ -202,8 +204,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
             <section id="view-analysis" class="view-panel">
                 <div class="analysis-header">
-                    <h2>Performance Analysis</h2>
-                    <p id="analysis-meta">Complete a play session to see accuracy and timing here.</p>
+                    <h2>Performance Results</h2>
+                    <p id="analysis-meta">Complete a song to see your results.</p>
                     <div class="analysis-actions">
                         <button class="btn secondary" id="btn-analysis-csv" type="button" hidden>Export CSV</button>
                         <button class="btn secondary" id="btn-analysis-export-midi" type="button" hidden>Export MIDI</button>
@@ -212,27 +214,33 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                 </div>
 
                 <div class="analysis-grid" id="analysis-grid" hidden>
-                    <div class="analysis-stat-row">
-                        <div class="analysis-stat-card"><span id="an-total-notes">0</span><small>Notes Played</small></div>
-                        <div class="analysis-stat-card"><span id="an-score">0/100</span><small>Total Score</small></div>
-                        <div class="analysis-stat-card"><span id="an-accuracy">0%</span><small>Accuracy</small></div>
-                        <div class="analysis-stat-card"><span id="an-avg-timing">0ms</span><small>Avg Timing</small><em id="an-avg-tip" class="analysis-tip">100% timing at 1000ms or faster</em></div>
-                        <div class="analysis-stat-card"><span id="an-best-streak">0</span><small>Best Streak</small></div>
-                        <div class="analysis-stat-card" id="an-hold-card" hidden><span id="an-hold">0%</span><small>Hold accuracy</small></div>
+                    <div class="analysis-stat-row results-score-row">
+                        <div class="analysis-stat-card result-main-score"><small>Score</small><span id="an-score">0/100</span><em class="analysis-tip" id="an-score-caption">Standardized score</em></div>
+                        <div class="analysis-stat-card"><small>Raw points</small><span id="an-raw-score">0 / 0</span><em class="analysis-tip">Earned / maximum points</em></div>
+                        <div class="analysis-stat-card"><small>Notes judged</small><span id="an-total-notes">0 / 0</span></div>
                     </div>
-                    <div class="analysis-chart-row">
-                        <div class="analysis-chart-card">
-                            <h3>Pitch Accuracy</h3>
-                            <div class="chart-scroll-wrap"><svg id="chart-pitch" class="analysis-svg" height="160"></svg></div>
+                    <p class="results-legacy-note" id="an-legacy-note" hidden></p>
+                    <div class="analysis-chart-card result-judgements">
+                        <h3>Note judgements</h3>
+                        <div class="result-distribution" id="an-grade-bar" aria-label="Distribution of note judgements"></div>
+                        <div class="result-grade-list">
+                            <?php foreach (['perfect'=>['Perfect',100,'Excellent timing and hold'],'great'=>['Great',80,'Very close to the target'],'good'=>['Good',60,'Correct with room to improve'],'poor'=>['Poor',30,'Late or inaccurate hold'],'miss'=>['Miss',0,'Note not successfully played']] as $grade=>$info): ?>
+                                <div class="result-grade-row" data-grade="<?= e($grade) ?>">
+                                    <i class="result-grade-dot"></i>
+                                    <div class="result-grade-name"><strong><?= e($info[0]) ?></strong><small><?= e($info[2]) ?></small></div>
+                                    <span class="result-grade-rate"><?= (int)$info[1] ?> pts/note</span>
+                                    <b id="an-grade-<?= e($grade) ?>">0</b>
+                                    <span id="an-points-<?= e($grade) ?>" class="result-grade-points">0 pts</span>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
-                        <div class="analysis-chart-card">
-                            <h3>Timing Spread</h3>
-                            <div class="chart-scroll-wrap"><svg id="chart-timing" class="analysis-svg" width="380" height="160"></svg></div>
-                        </div>
+                        <div class="result-extra-row"><span>Extra notes <b id="an-extra-count">0</b></span><span id="an-extra-penalty">0 pts deducted</span></div>
+                        <p class="analysis-tip" id="an-grade-help">Each note receives one final judgement based on timing, hold and release. Extra notes deduct 20 points each.</p>
                     </div>
-                    <div class="analysis-chart-card">
-                        <h3>Streak Timeline</h3>
-                        <div id="streak-heatmap" class="streak-heatmap"></div>
+                    <div class="analysis-chart-card result-improvement">
+                        <h3>What to improve</h3>
+                        <p id="an-improvement">Finish a song to receive feedback.</p>
+                        <p class="analysis-tip">Use the replay below to review marked notes, then practise those sections.</p>
                     </div>
                 </div>
 
@@ -366,7 +374,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 <div class="modal-overlay" id="modal-play-session">
     <div class="modal">
         <h2>Start Play Session?</h2>
-        <p>After a two-second count-in, the song moves in real time. Press each key on the beat and release at the end of its note. Early, late, missed and extra notes affect your score. Finish the arrangement to save it in History.</p>
+        <p>Match each note's timing and release to earn Perfect (100), Great (80), Good (60), Poor (30) or Miss (0) points. Extra notes deduct 20 points. Finish the arrangement to save your raw points and score out of 100.</p>
         <div class="modal-actions">
             <button class="btn secondary" id="btn-play-session-cancel" type="button">Not Now</button>
             <button class="btn primary" id="btn-play-session-start" type="button">Start Session</button>

@@ -182,6 +182,29 @@ function snapPracticeRange(notes,a,b,duration){
  const selected=groups.slice(i,groups.indexOf(last)+1);
  return {start:first.start,end:Math.max(...selected.map(g=>g.end)),lastOnset:last.last};
 }
+const GRADE_POINTS=Object.freeze({perfect:100,great:80,good:60,poor:30,miss:0});
+function gradeOf(e){
+ if(e.extra)return "extra";
+ if(e.missed||e.correct===false)return "miss";
+ return Object.prototype.hasOwnProperty.call(GRADE_POINTS,e.grade)?e.grade:null;
+}
+function gradeSummary(events,expectedCount){
+ const counts={perfect:0,great:0,good:0,poor:0,miss:0,extra:0,unknown:0};
+ let earned=0,consumed=0,hasGrades=false;
+ for(const e of events){
+  if(e.rhythm===true&&typeof e.grade==="string")hasGrades=true;
+  const g=gradeOf(e);
+  if(g==="extra"){counts.extra++;continue;}
+  consumed++;
+  if(!g){counts.unknown++;continue;}
+  counts[g]++;earned+=GRADE_POINTS[g];
+ }
+ const expected=Math.max(consumed,Math.floor(Number(expectedCount)||0)),maximum=expected*100,penalty=counts.extra*20,raw=Math.max(0,earned-penalty);
+ return {scoring_version:"grades-v1",grade_counts:counts,raw_score:raw,max_score:maximum,earned_points:earned,extra_penalty:penalty,score:maximum?Math.round(raw/maximum*100):0,consumed,expected,available:counts.unknown===0,hasGrades};
+}
+global.TastoGradePoints=GRADE_POINTS;
+global.TastoGradeOf=gradeOf;
+global.TastoGradeSummary=gradeSummary;
 global.TastoSnapPracticeRange=snapPracticeRange;
 global.TastoRhythmJudge=RhythmJudge;
 global.TastoWaitForInputClock=WaitForInputClock;

@@ -1934,7 +1934,8 @@
             const timeScore=denominator?Math.round(scored.reduce((sum,e)=>sum+(e.timeScore??timingScoreFromDeltaMs(e.timingDeltaMs)),0)/denominator):0;
             const holdScore=denominator&&modern?Math.round(scored.reduce((sum,e)=>sum+(e.holdScore||0),0)/denominator):0;
             const score=denominator?Math.round(modern?accuracy*.5+timeScore*.3+holdScore*.2:accuracy*.8+timeScore*.2):0;
-            return {score,accuracy,timeScore,holdScore:modern?holdScore:undefined,correct,total:denominator,consumed:scored.length,duration_ms:durationMs||0};
+            const g=window.TastoGradeSummary(events,expectedCount),graded=options.gradeScoring===true&&g.available;
+            return {score:graded?g.score:score,accuracy,timeScore,holdScore:modern?holdScore:undefined,correct,total:denominator,consumed:scored.length,duration_ms:durationMs||0,...(graded?{scoring_version:g.scoring_version,grade_counts:g.grade_counts,raw_score:g.raw_score,max_score:g.max_score,earned_points:g.earned_points,extra_penalty:g.extra_penalty}:{})};
         }
         function updateSessionControls(){
             const loaded=state.customTrackLoaded,active=state.playSessionActive||startingAttempt,practice=isPracticeMode(),playing=playback.isPlaying;
@@ -1953,14 +1954,17 @@
             setElementText($("piano-workspace-help"),practice?(loaded?(waitForInputEnabled()?"Play at your own pace. The song waits for every required note or chord; nothing is saved.":"Seek or select a loop. Play along for timing and hold feedback; nothing is saved."):"Play freely or load a song to practise."):(loaded?"Match the pitch, onset and release. Only a completed song is saved.":"Load a song or personal MIDI to start a scored rhythm session."));
             updateLoopUI();updateHoldGauges();
         }
+        const formatPoints=n=>Number(n||0).toLocaleString();
         function updateLivePlayStats(){
-            const expectedCount=state.playExpectedNotes.length||getVisibleExpectedNotes().length;
-            const stats=calculatePerformance(state.analysisEvents,expectedCount,Math.round(playback.currentTime*1000),{useExpectedTotal:false});
+            const expected=state.playExpectedNotes.length||getVisibleExpectedNotes().length;
+            const stats=window.TastoGradeSummary(state.analysisEvents,expected);
             show(ui.livePanel,isPlayMode()&&state.customTrackLoaded);
-            setElementText(ui.liveScore,String(stats.score));setElementText(ui.liveAccuracy,stats.accuracy+"%");
-            setElementText($("live-timing"),stats.timeScore+"%");setElementText($("live-hold"),(stats.holdScore||0)+"%");
-            let combo=0;for(const e of state.analysisEvents)combo=e.correct&&e.holdCorrect&&e.timeScore>=50?combo+1:0;
-            setElementText($("live-combo"),String(combo));setElementText(ui.liveNotes,Math.min(stats.consumed,expectedCount)+" / "+expectedCount);setElementText(ui.liveTime,formatTime(playback.currentTime));
+            setElementText(ui.liveScore,String(stats.score));
+            setElementText($("live-raw-score"),formatPoints(stats.raw_score)+" / "+formatPoints(stats.max_score)+" points");
+            for(const grade of ["perfect","great","good"])setElementText($("live-"+grade),String(stats.grade_counts[grade]));
+            setElementText($("live-poor-miss"),stats.grade_counts.poor+" / "+stats.grade_counts.miss);
+            let combo=0;for(const e of state.analysisEvents)combo=["perfect","great","good"].includes(window.TastoGradeOf(e))?combo+1:0;
+            setElementText($("live-combo"),String(combo));setElementText(ui.liveNotes,Math.min(stats.consumed,expected)+" / "+expected);setElementText(ui.liveTime,formatTime(playback.currentTime));
         }
 
         function showPlaySessionPrompt() {
@@ -2075,7 +2079,7 @@
                 session.expected_notes = state.playExpectedNotes.length;
                 session.analysis = state.analysisEvents.slice();
                 session.summary = {
-                    ...calculatePerformance(state.analysisEvents, state.playExpectedNotes.length, session.duration_ms, { useExpectedTotal: true }),
+                    ...calculatePerformance(state.analysisEvents, state.playExpectedNotes.length, session.duration_ms, { useExpectedTotal: true, gradeScoring:true }),
                     total_notes: session.events.length,
                     expected_notes: state.playExpectedNotes.length,
                     song_name: session.song_name,
@@ -2085,7 +2089,8 @@
                     songName: session.song_name,
                     expectedCount: session.expected_notes,
                     durationMs: session.duration_ms,
-                    createdAt: session.created_at
+                    createdAt: session.created_at,
+                    savedSummary:session.summary
                 };
                 saveSession(session, { showModal: false });
             }
@@ -2105,124 +2110,44 @@
             if (session) openHistoryReplay(session);
         }
 
-        function buildAnalysis() {
-            const events = state.analysisEvents;
-            const context = state.analysisContext || {};
-            const expectedCount = context.expectedCount || state.playExpectedNotes.length || events.length;
-            const durationMs = context.durationMs ?? Math.round(playback.currentTime * 1000);
-            const summary = calculatePerformance(events, expectedCount, durationMs, { useExpectedTotal: true });
-            const total = events.length;
-            const avgTiming = total
-                ? Math.round(events.reduce((sum, event) => sum + Math.abs(event.timingDeltaMs || 0), 0) / total)
-                : 0;
-            let bestStreak = 0;
-            let streak = 0;
-            events.forEach(event => {
-                if (event.correct) {
-                    streak++;
-                    bestStreak = Math.max(bestStreak, streak);
-                } else {
-                    streak = 0;
-                }
-            });
-
-            setElementText($("an-total-notes"), String(total));
-            setElementText($("an-score"), summary.score + "/100");
-            setElementText($("an-accuracy"), summary.accuracy + "%");
-            setElementText($("an-avg-timing"), avgTiming + "ms");
-            const rhythmResult=events.some(e=>e.rhythm);
-            setElementText($("an-avg-tip"),rhythmResult?"Perfect ±60 ms · Great ±120 ms · Good ±250 ms · late recovery until note end":"100% timing at "+PERFECT_TIMING_WINDOW_MS+"ms average or faster");
-            show($("an-hold-card"),rhythmResult);setElementText($("an-hold"),(summary.holdScore||0)+"%");
-            setElementText($("an-best-streak"), String(bestStreak));
-            show($("analysis-grid"), total > 0);
-            show($("analysis-empty"), total === 0);
-            show($("btn-analysis-csv"), total > 0);
-            show($("btn-analysis-print"), total > 0);
-            const meta = [];
-            const songName = cleanSongName(context.songName) || cleanSongName(state.songName);
-            if (songName) meta.push(songName);
-            if (context.createdAt) meta.push(new Date(context.createdAt).toLocaleString());
-            if (expectedCount) meta.push(expectedCount + " expected notes");
-            setElementText($("analysis-meta"), total > 0 ? meta.join(" - ") : "Complete a play session to see accuracy and timing here.");
-            renderPitchChart(events);
-            renderTimingChart(events);
-            renderStreakHeatmap(events);
-        }
-
-        function renderPitchChart(events) {
-            const svg = $("chart-pitch");
-            if (!svg) return;
-            svg.innerHTML = "";
-            const grouped = new Map();
-            events.forEach(event => {
-                const key = midiName(event.expectedMidi);
-                if (!grouped.has(key)) grouped.set(key, { total: 0, correct: 0 });
-                const item = grouped.get(key);
-                item.total++;
-                if (event.correct) item.correct++;
-            });
-            const rows = Array.from(grouped.entries());
-            const width = Math.max(380, rows.length * 34 + 48);
-            const height = 160;
-            svg.setAttribute("width", String(width));
-            const maxH = 110;
-            rows.forEach(([name, item], index) => {
-                const pct = item.total ? item.correct / item.total : 0;
-                const barH = Math.max(3, Math.round(pct * maxH));
-                const x = 24 + index * 34;
-                const y = height - 30 - barH;
-                const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-                rect.setAttribute("x", String(x));
-                rect.setAttribute("y", String(y));
-                rect.setAttribute("width", "22");
-                rect.setAttribute("height", String(barH));
-                rect.setAttribute("rx", "3");
-                rect.setAttribute("fill", pct >= 0.8 ? "#58d68d" : pct >= 0.5 ? "#f6c85f" : "#ef6b6b");
-                svg.appendChild(rect);
-                const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
-                label.setAttribute("x", String(x + 11));
-                label.setAttribute("y", String(height - 8));
-                label.setAttribute("text-anchor", "middle");
-                label.setAttribute("font-size", "9");
-                label.setAttribute("fill", "#9aa8b7");
-                label.textContent = name;
-                svg.appendChild(label);
-            });
-        }
-
-        function renderTimingChart(events) {
-            const svg = $("chart-timing");
-            if (!svg) return;
-            svg.innerHTML = "";
-            const values = events.map(event => Math.abs(event.timingDeltaMs || 0));
-            const bins = new Array(8).fill(0);
-            values.forEach(value => {
-                bins[Math.min(7, Math.floor(value / 80))]++;
-            });
-            const max = Math.max(1, ...bins);
-            bins.forEach((value, index) => {
-                const h = Math.max(3, Math.round((value / max) * 108));
-                const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-                rect.setAttribute("x", String(28 + index * 40));
-                rect.setAttribute("y", String(130 - h));
-                rect.setAttribute("width", "26");
-                rect.setAttribute("height", String(h));
-                rect.setAttribute("rx", "3");
-                rect.setAttribute("fill", "#36c2b4");
-                svg.appendChild(rect);
-            });
-        }
-
-        function renderStreakHeatmap(events) {
-            const holder = $("streak-heatmap");
-            if (!holder) return;
-            holder.innerHTML = "";
-            events.forEach(event => {
-                const cell = document.createElement("span");
-                cell.className = "streak-cell " + (event.correct ? "correct" : "wrong");
-                cell.title = (event.correct ? "Correct" : "Wrong") + ": " + midiName(event.expectedMidi);
-                holder.appendChild(cell);
-            });
+        function buildAnalysis(){
+            const events=state.analysisEvents,context=state.analysisContext||{};
+            const expected=context.expectedCount||state.playExpectedNotes.length||events.filter(e=>!e.extra).length;
+            const stats=window.TastoGradeSummary(events,expected),counts=stats.grade_counts,stored=context.savedSummary||{};
+            const graded=stats.available&&(stats.hasGrades||stored.scoring_version==="grades-v1");
+            const oldScore=stored.score??calculatePerformance(events,expected,context.durationMs||0,{useExpectedTotal:true}).score;
+            setElementText($("an-score"),(graded?stats.score:oldScore)+"/100");
+            setElementText($("an-score-caption"),graded?"Standardized score":"Original saved score");
+            setElementText($("an-raw-score"),graded?formatPoints(stats.raw_score)+" / "+formatPoints(stats.max_score):"Unavailable");
+            setElementText($("an-total-notes"),stats.consumed+" / "+stats.expected);
+            show($("an-legacy-note"),stored.scoring_version!=="grades-v1"&&events.length>0);
+            setElementText($("an-legacy-note"),graded?"Recalculated from saved grades using the new points scale. Original score: "+oldScore+"/100.":"This older session has no complete grade records. Its original score is preserved; raw points and missing grades cannot be reconstructed.");
+            const bar=$("an-grade-bar");if(bar)bar.replaceChildren();
+            for(const grade of Object.keys(window.TastoGradePoints)){
+                const count=counts[grade],points=window.TastoGradePoints[grade];
+                setElementText($("an-grade-"+grade),String(count));
+                setElementText($("an-points-"+grade),graded?formatPoints(count*points)+" pts":"—");
+                if(bar&&count){const segment=document.createElement("span");segment.dataset.grade=grade;segment.style.flex=String(count);segment.title=gradeLabel(grade)+": "+count;bar.append(segment);}
+            }
+            if(bar&&counts.unknown){const segment=document.createElement("span");segment.dataset.grade="unknown";segment.style.flex=String(counts.unknown);segment.title="Ungraded: "+counts.unknown;bar.append(segment);}
+            setElementText($("an-extra-count"),String(counts.extra));
+            setElementText($("an-extra-penalty"),graded?formatPoints(stats.extra_penalty)+" pts deducted":"—");
+            setElementText($("an-grade-help"),graded?"Each note receives one final judgement based on timing, hold and release. Extra notes deduct 20 points each; raw points cannot fall below zero.":counts.unknown+" notes have no recorded grade. Counts show only available judgements.");
+            let advice="Keep practising to maintain your consistency.";
+            if(!graded)advice="Review the replay to identify notes to practise. This older session does not have full grade information.";
+            else if(counts.miss>=Math.max(1,counts.poor+counts.good))advice="Focus on the missed notes first. Practise the marked sections using Step-by-step.";
+            else if(counts.poor+counts.good>0)advice="Practise the Poor and Good notes to improve your timing and key-release accuracy.";
+            else if(counts.extra>0)advice="Avoid pressing additional keys that are not part of the song.";
+            else if(counts.great>0)advice="Aim for more Perfect notes by matching the press and release more closely.";
+            if(graded&&counts.extra>0&&!advice.includes("additional keys"))advice+=" Try to avoid extra key presses, too.";
+            setElementText($("an-improvement"),advice);
+            const hasData=events.length>0;
+            show($("analysis-grid"),hasData);show($("analysis-empty"),!hasData);show($("btn-analysis-csv"),hasData);show($("btn-analysis-print"),hasData);
+            const meta=[],songName=cleanSongName(context.songName)||cleanSongName(state.songName);
+            if(songName)meta.push(songName);
+            if(context.createdAt)meta.push(new Date(context.createdAt).toLocaleString());
+            if(expected)meta.push(expected+" notes");
+            setElementText($("analysis-meta"),hasData?meta.join(" · "):"Complete a song to see your results.");
         }
 
         function switchTab(mode) {
@@ -2382,7 +2307,7 @@
             if (!ui.historyReplayMistakes) return;
             ui.historyReplayMistakes.innerHTML = "";
             const analysis = session.analysis || [];
-            const mistakes = analysis.filter(event => !event.correct || event.missed);
+            const mistakes = analysis.filter(event => ["miss","poor","good","extra"].includes(window.TastoGradeOf(event))||!event.correct);
             const durationMs = Math.max(1, getSessionDurationSeconds(session) * 1000);
             const markersByTime = new Map();
             mistakes.forEach((event, mistakeIndex) => {
@@ -2390,7 +2315,7 @@
                 const timeMs = analysisEventTimeMs(event, sourceIndex < 0 ? mistakeIndex : sourceIndex, analysis.length, durationMs);
                 const markerKey = String(Math.round(timeMs));
                 const markerData = markersByTime.get(markerKey) || { timeMs, labels: [] };
-                if (Number.isFinite(event.expectedMidi)) markerData.labels.push(midiName(event.expectedMidi));
+                if (Number.isFinite(event.expectedMidi)) markerData.labels.push(midiName(event.expectedMidi)+" ("+gradeLabel(window.TastoGradeOf(event)||"miss")+")");
                 markersByTime.set(markerKey, markerData);
             });
             markersByTime.forEach(markerData => {
@@ -2400,7 +2325,7 @@
                 marker.className = "history-replay-mistake";
                 marker.style.left = percent + "%";
                 marker.textContent = "x";
-                marker.title = "Mistake at " + formatTime(timeMs / 1000)
+                marker.title = "Review at " + formatTime(timeMs / 1000)
                     + (markerData.labels.length ? " - expected " + markerData.labels.join(", ") : "");
                 ui.historyReplayMistakes.appendChild(marker);
             });
@@ -2483,7 +2408,8 @@
                 songName: sessionSongName(session),
                 expectedCount: summary.expected_notes ?? session.expected_notes ?? state.analysisEvents.length,
                 durationMs: summary.duration_ms ?? session.duration_ms ?? 0,
-                createdAt: session.created_at
+                createdAt: session.created_at,
+                savedSummary:summary
             };
             switchTab("analysis");
         }
@@ -2541,12 +2467,12 @@
                 item.className = "session-item";
                 const summary = session.summary || {};
                 const songName = sessionSongName(session);
-                const score = summary.score ?? 0;
-                const accuracy = summary.accuracy ?? 0;
+                const score=summary.score??0;
+                const rawLabel=summary.scoring_version==="grades-v1"&&Number.isFinite(summary.raw_score)&&Number.isFinite(summary.max_score)?'<span>Points <b>'+formatPoints(summary.raw_score)+' / '+formatPoints(summary.max_score)+'</b></span>':'<span>Original scoring</span>';
                 const duration = formatTime((summary.duration_ms || session.duration_ms || 0) / 1000);
                 const expected = summary.expected_notes ?? session.expected_notes ?? summary.total_notes ?? 0;
                 const createdAt = session.created_at ? new Date(session.created_at).toLocaleString() : "Saved session";
-                item.innerHTML = '<div><strong class="session-title">' + escapeHtml(songName) + '</strong><div class="session-metrics"><span>' + escapeHtml(createdAt) + '</span><span>Score <b>' + score + '</b></span><span>Accuracy <b>' + accuracy + '%</b></span><span>Time <b>' + duration + '</b></span><span>Notes <b>' + expected + '</b></span></div></div><div class="piano-actions"><button class="btn secondary" data-action="review" data-id="' + session.session_id + '">Review</button></div>';
+                item.innerHTML = '<div><strong class="session-title">' + escapeHtml(songName) + '</strong><div class="session-metrics"><span>' + escapeHtml(createdAt) + '</span><span>Score <b>' + score + '/100</b></span>' + rawLabel + '<span>Time <b>' + duration + '</b></span><span>Notes <b>' + expected + '</b></span></div></div><div class="piano-actions"><button class="btn secondary" data-action="review" data-id="' + session.session_id + '">Review</button></div>';
                 ui.historyList.appendChild(item);
             });
             ui.historyList.querySelectorAll("button").forEach(button => {
@@ -3226,13 +3152,13 @@
             if (event.target.id === "keybindsResetDialog") event.target.close();
         });
         $("btn-analysis-csv")?.addEventListener("click", () => {
-            const rows = [["Expected", "Pressed", "Correct", "TimingDeltaMs", "TimeScore","ExpectedDurationMs","ActualDurationMs","HoldScore","Extra","Grade","ReleaseDeltaMs","HoldCoveragePct"]].concat(
+            const rows = [["Expected", "Pressed", "Correct", "TimingDeltaMs", "TimeScore","ExpectedDurationMs","ActualDurationMs","HoldScore","Extra","Grade","ReleaseDeltaMs","HoldCoveragePct","GradePoints"]].concat(
                 state.analysisEvents.map(event => [
                     event.expectedMidi == null ? "" : midiName(event.expectedMidi),
                     event.pressedMidi == null ? "Missed" : midiName(event.pressedMidi),
                     event.correct,
                     event.timingDeltaMs,
-                    event.timeScore ?? "",event.expectedDurationMs??"",event.actualDurationMs??"",event.holdScore??"",event.extra?"Yes":"No",event.grade??"",event.releaseDeltaMs??"",event.holdCoverage??""
+                    event.timeScore ?? "",event.expectedDurationMs??"",event.actualDurationMs??"",event.holdScore??"",event.extra?"Yes":"No",event.grade??"",event.releaseDeltaMs??"",event.holdCoverage??"",event.extra?-20:(window.TastoGradePoints[window.TastoGradeOf(event)]??"")
                 ])
             );
             const blob = new Blob([rows.map(row => row.join(",")).join("\n")], { type: "text/csv" });
