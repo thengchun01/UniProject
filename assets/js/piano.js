@@ -3227,22 +3227,36 @@
             if (!selected.length) { PSMModal.alert({title:"Choose at least one track",message:"Select one or more tracks to play."}); return; }
             const target = new URL(root.dataset.playUrl, window.location.href);
             target.searchParams.set("piece_id", String(pieceId));
-            if (local) target.searchParams.set("local", local);
+            if (local) {
+                target.searchParams.set("local", local);
+                target.searchParams.set("name", currentMidiFile?.name || "Prepared song.mid");
+            }
             target.searchParams.set("tracks", selected.join(","));
             window.location.href = target.toString();
+        });
+        async function prepareCustomMidi(file, source) {
+            const cache = await caches.open("tasto-prepared-midi");
+            const key = new URL("prepared-midi-" + crypto.randomUUID(), location.href);
+            await cache.put(key.href, new Response(file));
+            const target = new URL(root.dataset.prePlayUrl, location.href);
+            target.searchParams.set("local", key.pathname.split("/").pop());
+            target.searchParams.set("name", file.name);
+            target.searchParams.set("from", source);
+            location.assign(target);
+        }
+        $("preplay-import")?.addEventListener("click", () => $("preplay-file").click());
+        $("preplay-file")?.addEventListener("change", async event => {
+            const file = event.target.files[0];
+            if (!file) return;
+            try { await prepareCustomMidi(file, new URLSearchParams(location.search).get("from") || "game"); }
+            catch { PSMModal.toast("Could not open this MIDI file.", "error"); }
+            event.target.value = "";
         });
         $("btn-open-preplay")?.addEventListener("click", async event => {
             if (state.customTrackLoaded && !state.midiId && currentMidiFile) {
                 event.preventDefault();
                 try {
-                    const cache = await caches.open("tasto-prepared-midi");
-                    const key = new URL("prepared-midi-" + crypto.randomUUID(), location.href);
-                    await cache.put(key.href, new Response(currentMidiFile));
-                    const target = new URL(root.dataset.prePlayUrl, location.href);
-                    target.searchParams.set("local", key.pathname.split("/").pop());
-                    target.searchParams.set("name", currentMidiFile.name);
-                    target.searchParams.set("from", "piano");
-                    location.assign(target);
+                    await prepareCustomMidi(currentMidiFile, "piano");
                 } catch { PSMModal.toast("Could not prepare this MIDI file.", "error"); }
                 return;
             }
