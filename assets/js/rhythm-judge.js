@@ -2,45 +2,70 @@
 (function(global){
 "use strict";
 const noteName=m=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][m%12]+(Math.floor(m/12)-1);
+const clamp=v=>Math.max(0,Math.min(1,v));
+const grades=["poor","good","great","perfect"];
+const label=g=>g.charAt(0).toUpperCase()+g.slice(1);
+function onsetGrade(delta){const ms=Math.abs(delta)*1000;return ms<=60.00001?"perfect":ms<=120.00001?"great":ms<=250.00001?"good":"poor";}
+function holdGrade(score){return score>=95?"perfect":score>=80?"great":score>=55?"good":"poor";}
+function lowerGrade(a,b){return grades[Math.min(grades.indexOf(a),grades.indexOf(b))];}
 class RhythmJudge{
  constructor(notes,fold,onResult,onFeedback){
-  this.entries=notes.map(note=>({note,status:"pending",result:null}));
+  this.entries=notes.slice().sort((a,b)=>a.time-b.time||a.midi-b.midi).map(note=>({note,status:"pending",result:null,grade:null}));
   this.bySource=new Map(this.entries.map(e=>[e.note.source||e.note,e]));
   this.fold=fold;this.onResult=onResult;this.onFeedback=onFeedback;
-  this.held=new Map();this.cursor=0;this.settled=0;
+  this.held=new Map();this.pending=new Set();this.cursor=0;this.settled=0;
  }
  pitch(n){return this.fold?n%12:n;}
- settle(e,result){if(e.status==="done")return;e.status="done";e.result=result;this.settled++;this.onResult(result);}
+ canHit(e,t){return e.status==="pending"&&t>=e.note.time-.25&&t<e.note.time+e.note.duration;}
+ settle(e,result){if(e.status==="done")return;e.status="done";e.result=result;e.grade=result.grade;this.pending.delete(e);this.settled++;this.onResult(result);}
  missed(e,t){
-  this.settle(e,{rhythm:true,expectedMidi:e.note.midi,pressedMidi:null,correct:false,missed:true,timingDeltaMs:250,timeScore:0,holdScore:0,holdCorrect:false,expectedDurationMs:Math.round(e.note.duration*1000),actualDurationMs:0,expectedTimeMs:Math.round(e.note.time*1000),timestamp_ms:Math.max(0,Math.round(t*1000))});
-  this.onFeedback("Missed "+noteName(e.note.midi),"miss");
+  this.settle(e,{rhythm:true,grade:"miss",expectedMidi:e.note.midi,pressedMidi:null,correct:false,missed:true,timingDeltaMs:Math.round((t-e.note.time)*1000),timeScore:0,holdScore:0,holdCorrect:false,expectedDurationMs:Math.round(e.note.duration*1000),actualDurationMs:0,expectedTimeMs:Math.round(e.note.time*1000),timestamp_ms:Math.max(0,Math.round(t*1000))});
+  this.onFeedback("Missed "+noteName(e.note.midi),"miss","miss");
  }
  releaseEntry(e,t,overheld=false){
-  const n=e.note,held=Math.max(0,t-e.pressedAt),delta=e.pressedAt-n.time,err=held-n.duration,releaseError=t-n.time-n.duration;
-  const releaseTolerance=Math.max(.08,Math.min(.25,n.duration*.2));
-  const holdOK=!overheld&&Math.abs(err)<=Math.max(.08,n.duration*.2)&&Math.abs(releaseError)<=releaseTolerance;
-  const durationScore=100*Math.max(0,1-Math.max(0,Math.abs(err)-.025)/Math.max(.12,n.duration));
-  const releaseScore=100*Math.max(0,1-Math.max(0,Math.abs(releaseError)-.08)/.17);
+  const n=e.note,end=n.time+n.duration,held=Math.max(0,t-e.pressedAt),delta=e.pressedAt-n.time;
+  const coverage=clamp((Math.min(t,end)-Math.max(e.pressedAt,n.time))/Math.max(.001,n.duration));
+  const releaseError=t-end,releaseTolerance=Math.max(.08,Math.min(.25,n.duration*.2));
+  const releaseOK=!overheld&&Math.abs(releaseError)<=releaseTolerance;
+  const durationScore=100*clamp(coverage+Math.min(.025/n.duration,.05));
+  const releaseScore=100*clamp(1-Math.max(0,Math.abs(releaseError)-.08)/.17);
   const holdScore=overheld?0:Math.round(Math.min(durationScore,releaseScore));
-  const timeScore=Math.round(100*Math.max(0,1-Math.max(0,Math.abs(delta)-.06)/.19));
-  this.settle(e,{rhythm:true,expectedMidi:n.midi,pressedMidi:e.pressedMidi,correct:true,missed:false,timingDeltaMs:Math.round(delta*1000),timeScore,holdScore,holdCorrect:holdOK,expectedDurationMs:Math.round(n.duration*1000),actualDurationMs:Math.round(held*1000),releaseDeltaMs:Math.round((t-n.time-n.duration)*1000),expectedTimeMs:Math.round(n.time*1000),timestamp_ms:Math.max(0,Math.round(e.pressedAt*1000))});
-  this.onFeedback(noteName(n.midi)+" · "+(holdOK?"Good hold":overheld||releaseError>releaseTolerance?"Released late":err>0?"Held too long":"Released early")+" ("+Math.round(held*1000)+" / "+Math.round(n.duration*1000)+" ms; release "+(releaseError>=0?"+":"")+Math.round(releaseError*1000)+" ms)",holdOK?"good":"warn");
+  const holdOK=releaseOK&&coverage>=.8;
+  const onset=e.onsetGrade;
+  const timeScore=onset==="perfect"?100:onset==="great"?85:onset==="good"?65:Math.round(10+30*clamp((end-e.pressedAt)/n.duration));
+  const grade=lowerGrade(onset,holdGrade(holdScore));
+  this.settle(e,{rhythm:true,grade,onsetGrade:onset,expectedMidi:n.midi,pressedMidi:e.pressedMidi,correct:true,missed:false,timingDeltaMs:Math.round(delta*1000),timeScore,holdScore,holdCorrect:holdOK,expectedDurationMs:Math.round(n.duration*1000),actualDurationMs:Math.round(held*1000),releaseDeltaMs:Math.round(releaseError*1000),holdCoverage:Math.round(coverage*100),expectedTimeMs:Math.round(n.time*1000),timestamp_ms:Math.max(0,Math.round(e.pressedAt*1000))});
+  const detail=overheld||releaseError>releaseTolerance?"Released late":releaseError< -releaseTolerance?"Released early":coverage<.8?"Released on time · partial hold":"Good hold";
+  this.onFeedback(noteName(n.midi)+" · "+detail+" ("+Math.round(coverage*100)+"% held; release "+(releaseError>=0?"+":"")+Math.round(releaseError*1000)+" ms)",grade,grade);
  }
  advance(t){
-  while(this.cursor<this.entries.length&&this.entries[this.cursor].note.time<t-.25){const e=this.entries[this.cursor++];if(e.status==="pending")this.missed(e,t);}
+  // Start looking for a note 250 ms before its onset. Long notes remain
+  // recoverable until their own end, even if shorter later notes expire first.
+  while(this.cursor<this.entries.length&&this.entries[this.cursor].note.time<=t+.25){
+   const e=this.entries[this.cursor++];if(e.status==="pending")this.pending.add(e);
+  }
+  for(const e of this.pending)if(t>=e.note.time+e.note.duration)this.missed(e,t);
   for(const group of this.held.values())for(const e of group)if(e.status==="held"&&t>e.note.time+e.note.duration+Math.max(.15,Math.min(.25,e.note.duration*.2)))this.releaseEntry(e,t,true);
  }
  press(key,midi,t){
-  if(this.held.has(key))return;this.advance(t);let best=null,distance=Infinity;
-  for(let i=this.cursor;i<this.entries.length;i++){const e=this.entries[i],n=e.note;if(n.time>t+.25)break;if(e.status!=="pending"||this.pitch(n.midi)!==this.pitch(midi))continue;const d=Math.abs(n.time-t);if(d<=.25&&d<distance){best=e;distance=d;}}
-  if(!best){if(t<-.25)return;this.held.set(key,[]);this.onResult({rhythm:true,extra:true,expectedMidi:midi,pressedMidi:midi,correct:false,missed:false,timeScore:0,holdScore:0,timingDeltaMs:0,timestamp_ms:Math.max(0,Math.round(t*1000))});this.onFeedback("Extra / off-time note · "+noteName(midi),"miss");return;}
+  if(this.held.has(key))return;this.advance(t);
+  let best=null,distance=Infinity;
+  for(const e of this.pending){
+   if(!this.canHit(e,t)||this.pitch(e.note.midi)!==this.pitch(midi))continue;
+   const d=Math.abs(e.note.time-t);if(d<distance){best=e;distance=d;}
+  }
+  if(!best){if(t<-.25)return;this.held.set(key,[]);this.onResult({rhythm:true,grade:"extra",extra:true,expectedMidi:midi,pressedMidi:midi,correct:false,missed:false,timeScore:0,holdScore:0,timingDeltaMs:0,timestamp_ms:Math.max(0,Math.round(t*1000))});this.onFeedback("Extra / off-time note · "+noteName(midi),"miss","extra");return;}
   const group=[];
-  for(let i=this.cursor;i<this.entries.length;i++){const e=this.entries[i];if(e.note.time>best.note.time+.02)break;if(e.status==="pending"&&this.pitch(e.note.midi)===this.pitch(midi)&&Math.abs(e.note.time-best.note.time)<.02){e.status="held";e.pressedAt=t;e.pressedMidi=midi;group.push(e);}}
-  this.held.set(key,group);const delta=t-best.note.time;
-  this.onFeedback(noteName(midi)+" · "+(Math.abs(delta)<=.06?"On time":delta<0?"Early":"Late")+" ("+Math.round(Math.abs(delta)*1000)+" ms) · hold the key",Math.abs(delta)<=.06?"good":"warn");
+  for(const e of this.pending){
+   if(this.canHit(e,t)&&this.pitch(e.note.midi)===this.pitch(midi)&&Math.abs(e.note.time-best.note.time)<.02){
+    e.status="held";e.pressedAt=t;e.pressedMidi=midi;e.onsetGrade=onsetGrade(t-e.note.time);e.grade=e.onsetGrade;group.push(e);this.pending.delete(e);
+   }
+  }
+  this.held.set(key,group);const delta=t-best.note.time,grade=best.grade;
+  this.onFeedback(noteName(midi)+" · "+(Math.abs(delta)<=.06?"On time":delta<0?"Early":"Late")+" ("+Math.round(Math.abs(delta)*1000)+" ms) · hold until the note ends",grade,grade);
  }
  release(key,t){const group=this.held.get(key);if(!group)return;this.held.delete(key);for(const e of group)if(e.status==="held")this.releaseEntry(e,t);}
- finish(t){for(const e of this.entries){if(e.status==="pending")this.missed(e,t);else if(e.status==="held")this.releaseEntry(e,t,true);}this.held.clear();}
+ finish(t){for(const e of this.entries){if(e.status==="pending")this.missed(e,t);else if(e.status==="held")this.releaseEntry(e,t,true);}this.held.clear();this.pending.clear();}
 }
 global.TastoRhythmJudge=RhythmJudge;
 })(typeof window!=="undefined"?window:globalThis);

@@ -1977,7 +1977,13 @@ html[data-theme="dark"] .studio-page-hero .studio-hero-copy .eyebrow { color:#c4
 .piano-judgement{font-size:12px;font-weight:600;color:var(--studio-muted);min-height:18px}
 .piano-judgement[data-result=good]{color:#15803d}.piano-judgement[data-result=warn]{color:#a16207}.piano-judgement[data-result=miss]{color:#b91c1c}
 html[data-theme=dark] .piano-judgement[data-result=good]{color:#86efac}html[data-theme=dark] .piano-judgement[data-result=warn]{color:#fde68a}html[data-theme=dark] .piano-judgement[data-result=miss]{color:#fca5a5}
-.visualizer[data-judgement=good] .playhead{background:#16a34a}.visualizer[data-judgement=warn] .playhead{background:#eab308}.visualizer[data-judgement=miss] .playhead{background:#dc2626}
+/* The score stays readable even on a missed note. Keep the playhead translucent. */
+#visualizer{--rhythm-mark:var(--studio-accent)}
+#visualizer[data-judgement=perfect],#visualizer[data-judgement=good]{--rhythm-mark:#16a34a}
+#visualizer[data-judgement=great]{--rhythm-mark:#0891b2}
+#visualizer[data-judgement=poor],#visualizer[data-judgement=warn]{--rhythm-mark:#d97706}
+#visualizer[data-judgement=miss],#visualizer[data-judgement=extra]{--rhythm-mark:#dc2626}
+#visualizer #playhead{background:color-mix(in srgb,var(--rhythm-mark) 14%,transparent);border-left:1px solid color-mix(in srgb,var(--rhythm-mark) 65%,transparent);width:18px}
 .key.rhythm-held{box-shadow:inset 0 0 0 3px #22c55e!important}
 #game-menu a.game-menu-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-decoration:none;color:var(--studio-text)}
 @media(max-width:700px){.piano-loop-tip{margin-left:0;width:100%}.piano-timeline{padding:8px}.piano-loop-tools{gap:5px}}
@@ -1987,3 +1993,20 @@ html[data-theme=dark] .piano-judgement[data-result=good]{color:#86efac}html[data
 #piano-app #view-active{height:auto;min-height:0}
 #piano-app #view-active .visualizer{min-height:220px}
 #piano-app .piano-timeline{box-sizing:border-box}
+
+/* Compact hold-duration guide above the sheet, separate from the score. */
+.sheet-hold-panel{flex:none;padding:8px 10px;margin:0 0 8px;border:1px solid var(--studio-border);border-radius:8px;background:var(--studio-panel);color:var(--studio-text)}
+.sheet-hold-header{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;font-size:12px;margin-bottom:5px}
+.sheet-hold-header span,.sheet-hold-empty,.sheet-hold-item small{font-size:11px;color:var(--studio-muted)}
+.sheet-hold-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px 12px}
+.sheet-hold-item{--hold-color:var(--studio-accent);min-width:0}
+.sheet-hold-item[data-grade=perfect]{--hold-color:#16a34a}.sheet-hold-item[data-grade=great]{--hold-color:#0891b2}.sheet-hold-item[data-grade=good]{--hold-color:#65a30d}.sheet-hold-item[data-grade=poor]{--hold-color:#d97706}
+.sheet-hold-item-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.sheet-hold-track{height:6px;border-radius:4px;overflow:hidden;background:var(--studio-panel-2);margin:3px 0}
+.sheet-hold-fill{height:100%;width:0;background:var(--hold-color);border-radius:4px}
+.piano-judgement-row{display:flex;align-items:center;gap:8px;min-height:24px;--grade-color:var(--studio-muted)}
+.piano-hit-grade{color:var(--grade-color);font-size:13px;line-height:1.4;font-weight:800;white-space:nowrap}
+.piano-judgement-row[data-result=perfect]{--grade-color:#15803d}.piano-judgement-row[data-result=great]{--grade-color:#0e7490}.piano-judgement-row[data-result=good]{--grade-color:#4d7c0f}.piano-judgement-row[data-result=poor]{--grade-color:#a16207}.piano-judgement-row[data-result=miss],.piano-judgement-row[data-result=extra]{--grade-color:#b91c1c}
+html[data-theme=dark] .piano-judgement-row[data-result=perfect]{--grade-color:#86efac}html[data-theme=dark] .piano-judgement-row[data-result=great]{--grade-color:#67e8f9}html[data-theme=dark] .piano-judgement-row[data-result=good]{--grade-color:#bef264}html[data-theme=dark] .piano-judgement-row[data-result=poor]{--grade-color:#fde68a}html[data-theme=dark] .piano-judgement-row[data-result=miss],html[data-theme=dark] .piano-judgement-row[data-result=extra]{--grade-color:#fca5a5}
+.piano-judgement-row .piano-judgement{color:var(--grade-color)}
+.falling-note-dot.is-perfect{background:#16a34a}.falling-note-dot.is-great{background:#0891b2}.falling-note-dot.is-good{background:#65a30d}.falling-note-dot.is-poor{background:#d97706}.falling-note-dot.is-miss{background:#dc2626}

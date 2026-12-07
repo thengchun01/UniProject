@@ -148,7 +148,10 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         <button id="practice-clear-loop" class="btn secondary" type="button">Clear loop</button>
                         <span class="piano-loop-tip">Click to seek · drag across timeline to select a loop</span>
                     </div>
-                    <div class="piano-judgement" id="piano-judgement" role="status" aria-live="polite">Play along to check timing and hold duration.</div>
+                    <div class="piano-judgement-row" id="piano-judgement-row" data-result="neutral">
+                        <strong id="piano-hit-grade" class="piano-hit-grade" hidden></strong>
+                        <div class="piano-judgement" id="piano-judgement" role="status" aria-live="polite">Play along to check timing and hold duration.</div>
+                    </div>
                 </div>
                 <div class="practice-display-toolbar" id="practice-display-toolbar">
                     <div class="practice-display-options" role="group" aria-label="Practice display">
@@ -156,6 +159,11 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         <button type="button" class="practice-display-btn" data-practice-display="falling" aria-pressed="false"><?= psm_icon('music') ?> Falling notes</button>
                     </div>
                     <span class="practice-display-help" id="practice-display-help">Read the score and follow the highlighted keys.</span>
+                </div>
+                <div id="sheet-hold-panel" class="sheet-hold-panel" hidden>
+                    <div class="sheet-hold-header"><strong>Hold guide</strong><span>Release when the remaining-time bar empties.</span></div>
+                    <div id="sheet-hold-gauges" class="sheet-hold-gauges"></div>
+                    <span id="sheet-hold-empty" class="sheet-hold-empty">Press Play to see the note timers.</span>
                 </div>
                 <div class="visualizer" id="visualizer">
                     <div class="sheet-zoom-controls">
@@ -177,7 +185,13 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     <div class="falling-note-field" id="falling-note-field">
                         <canvas id="falling-note-canvas" aria-label="Upcoming notes aligned with the piano keys"></canvas>
                     </div>
-                    <div class="falling-note-legend"><span><i class="falling-note-dot"></i> Upcoming notes</span><span><i class="falling-note-dot is-target"></i> Play now</span><span><i class="falling-note-dot is-hit"></i> Correct key</span></div>
+                    <div class="falling-note-legend">
+                        <span><i class="falling-note-dot"></i> Upcoming</span>
+                        <span><i class="falling-note-dot is-target"></i> Play now</span>
+                        <?php foreach(['perfect'=>'Perfect','great'=>'Great','good'=>'Good','poor'=>'Poor','miss'=>'Miss'] as $grade=>$label): ?>
+                            <span><i class="falling-note-dot is-<?= e($grade) ?>"></i> <?= e($label) ?></span>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             </section>
 

@@ -701,7 +701,11 @@
         // expected chord; it never scores or advances the song independently.
         const falling = {notes:[],frame:0,targetKey:null,targetTime:0,from:0,transitionAt:0,lastStatus:"",lookAhead:4};
         const fallingView=$("falling-note-view"),fallingCanvas=$("falling-note-canvas");
-        const fallingColors=["#8b5cf6","#0891b2","#16a34a","#c2410c","#db2777","#2563eb"];
+        const fallingColors=["#8b5cf6","#6366f1","#8b5cf6","#6366f1","#a855f7","#4f46e5"];
+        const rhythmGradeColors={perfect:"#16a34a",great:"#0891b2",good:"#65a30d",poor:"#d97706",miss:"#dc2626",extra:"#dc2626"};
+        const holdRows=new Map();
+        const gradeColor=(entry,fallback)=>rhythmGradeColors[entry?.result?.grade||entry?.grade]||fallback;
+        const gradeLabel=grade=>grade?grade.charAt(0).toUpperCase()+grade.slice(1):"";
         try {if(localStorage.getItem("tasto-practice-display")==="falling")state.practiceDisplay="falling";}catch{}
         function isFallingPractice(){return (isPracticeMode()||isPlayMode())&&state.customTrackLoaded&&state.practiceDisplay==="falling";}
         function applyPracticeDisplay(){
@@ -717,6 +721,7 @@
             setElementText($("practice-display-help"),active?"Play each falling note or chord at the strike line.":"Read the score and follow the highlighted keys.");
             if(active){falling.targetKey=null;falling.notes=getVisiblePlaybackNotes();if(!falling.frame)falling.frame=requestAnimationFrame(drawFalling);}
             else{cancelAnimationFrame(falling.frame);falling.frame=0;}
+            updateHoldGauges();
         }
         function setFallingStatus(text){
             if(text===falling.lastStatus)return;
@@ -760,17 +765,19 @@
                     if(isPracticeMode()&&practiceLoop.enabled&&(n.time<practiceLoop.start||n.time>=practiceLoop.end))continue;
                     const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
                     const entry=rhythm.judge?.bySource.get(n);
-                    const expected=Math.abs(n.time-time)<=.25;
+                    const expected=time>=n.time-.25&&time<n.time+n.duration;
                     const pressed=entry?.status==="held"||entry?.result?.correct;
-                    const missed=entry?.result?.missed;
                     const y=hitY-(n.time-time)*pps;
                     const bottom=Math.min(hitY,y),top=y-Math.max(10,n.duration*pps);
                     if(bottom<0||top>height)continue;
                     const drawTop=Math.max(0,top),h=Math.max(2,bottom-drawTop);
                     const w=Math.max(4,k.w*(k.black?.76:.69)),x=k.x+(k.w-w)/2;
-                    ctx.fillStyle=missed?"#ef4444":entry?.result?.correct&&!entry.result.holdCorrect?"#f59e0b":pressed?"#22c55e":expected?"#eab308":fallingColors[(n.trackIndex||0)%fallingColors.length];
+                    ctx.fillStyle=gradeColor(entry,expected?"#eab308":fallingColors[(n.trackIndex||0)%fallingColors.length]);
                     ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,drawTop,w,h,Math.min(4,h/2,w/2));else ctx.rect(x,drawTop,w,h);ctx.fill();
-                    if(h>=18&&w>=19){ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(midiName(n.midi),x+w/2,drawTop+13,w-2);}
+                    if(pressed){ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.5;ctx.stroke();}
+                    if(h>=18&&w>=19){ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(midiName(n.midi),x+w/2,drawTop+13,w-2);
+                        if(h>=34&&w>=28&&entry?.grade)ctx.fillText(gradeLabel(entry.grade),x+w/2,drawTop+25,w-2);
+                    }
                 }
             }
             ctx.strokeStyle="#eab308";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(keyLeft,hitY);ctx.lineTo(keyRight,hitY);ctx.stroke();ctx.restore();
@@ -1038,7 +1045,7 @@
         function resolveActualMidi(midi, source) {
             if (!state.octaveFold || (source !== "mouse" && source !== "keyboard" && source !== "touch")) return midi;
             const t=rhythmTime();
-            const candidates=rhythm.judge?.entries.filter(e=>e.status==="pending"&&Math.abs(e.note.time-t)<=.25).map(e=>e.note)||[];
+            const candidates=rhythm.judge?.entries.filter(e=>rhythm.judge.canHit(e,t)).map(e=>e.note).sort((a,b)=>Math.abs(a.time-t)-Math.abs(b.time-t))||[];
             const match=candidates.find(note=>note.midi%12===midi%12);
             if ((isPlayMode()||isPracticeMode()) && match) return match.midi;
             return midi + (state.baseOctave - 4) * 12;
@@ -1296,9 +1303,43 @@
         }
 
         function rhythmTime(){return playback.isPlaying?(performance.now()-rhythm.origin)/1000:playback.currentTime;}
-        function judgement(text,kind="neutral"){
+        function judgement(text,kind="neutral",grade=null){
             const el=$("piano-judgement");if(el){if(el.textContent!==text)el.textContent=text;el.dataset.result=kind;}
-            if($("visualizer"))$("visualizer").dataset.judgement=kind;
+            const label=$("piano-hit-grade");if(label){label.hidden=!grade;label.textContent=gradeLabel(grade);}
+            if($("piano-judgement-row"))$("piano-judgement-row").dataset.result=grade||kind;
+            if($("visualizer"))$("visualizer").dataset.judgement=grade||kind;
+        }
+        function updateHoldGauges(){
+            const panel=$("sheet-hold-panel"),container=$("sheet-hold-gauges"),empty=$("sheet-hold-empty");
+            if(!panel||!container||!empty)return;
+            const visible=state.customTrackLoaded&&(isPracticeMode()||isPlayMode())&&!isFallingPractice();
+            panel.hidden=!visible;
+            const t=rhythmTime(),judge=rhythm.judge;
+            const active=visible&&playback.isPlaying&&judge?judge.entries.filter(e=>e.status==="held"||(e.status==="pending"&&t>=e.note.time-.25&&t<e.note.time+e.note.duration)):[];
+            // Chords can have different releases. Give each active pitch its own timer.
+            const shown=active.slice(0,8),wanted=new Set(shown);
+            for(const [entry,row] of holdRows){if(!wanted.has(entry)){row.root.remove();holdRows.delete(entry);}}
+            for(const e of shown){
+                const n=e.note,remaining=Math.max(0,n.time+n.duration-t);
+                let row=holdRows.get(e);
+                if(!row){
+                    const root=document.createElement("div");root.className="sheet-hold-item";
+                    const head=document.createElement("div");head.className="sheet-hold-item-head";
+                    const name=document.createElement("strong");name.textContent=midiName(n.midi);
+                    const time=document.createElement("span");head.append(name,time);
+                    const track=document.createElement("div");track.className="sheet-hold-track";
+                    const fill=document.createElement("div");fill.className="sheet-hold-fill";track.append(fill);
+                    const detail=document.createElement("small");root.append(head,track,detail);container.append(root);
+                    row={root,time,fill,detail};holdRows.set(e,row);
+                }
+                const started=t>=n.time,held=e.status==="held";
+                row.time.textContent=remaining.toFixed(1)+" s";
+                row.fill.style.width=Math.max(0,Math.min(1,remaining/n.duration))*100+"%";
+                row.root.dataset.grade=held?e.grade:"waiting";
+                row.detail.textContent=held?(remaining<=0?"Release now":gradeLabel(e.grade)+" · keep holding"):(started?"Press now":"Get ready");
+            }
+            empty.hidden=shown.length>0&&active.length<=8;
+            empty.textContent=active.length>8?"+"+(active.length-8)+" more active notes":playback.isPlaying?"Waiting for the next notes…":"Press Play to see the note timers.";
         }
         function updateLoopUI(){
             const max=playback.duration||0,a=$("practice-loop-start"),b=$("practice-loop-end"),c=$("practice-loop");
@@ -1332,16 +1373,17 @@
         }
         function refreshRhythmHints(){
             ui.keyboard?.querySelectorAll(".train-hint,.rhythm-held").forEach(k=>k.classList.remove("train-hint","rhythm-held"));
+            updateHoldGauges();
             if(!state.customTrackLoaded||!(isPracticeMode()||isPlayMode()))return;
             const t=rhythmTime(),entries=rhythm.judge?.entries||[];
             if(!isFallingPractice())for(const e of entries){
                 if(e.status==="pending")continue;
                 const marker=state.rhythmSheetMarkers.get(e.note.source||e.note);if(!marker)continue;
-                const color=e.status==="held"?"#22c55e":e.result?.missed?"#ef4444":e.result?.holdCorrect&&e.result?.timeScore>=50?"#16a34a":"#eab308";
+                const color=gradeColor(e,"#eab308");
                 if(marker.getAttribute("fill")!==color)marker.setAttribute("fill",color);
                 if(marker.getAttribute("visibility")!=="visible")marker.setAttribute("visibility","visible");
             }
-            const near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&e.note.time>=t-.25&&e.note.time<=t+.30));
+            const near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&e.note.time<=t+.30&&t<e.note.time+e.note.duration));
             near.forEach(e=>{const midi=state.octaveFold?60+e.note.midi%12:e.note.midi;ui.keyboard?.querySelector('.key[data-midi="'+midi+'"]')?.classList.add(e.status==="held"?"rhythm-held":"train-hint");});
             const first=near.find(e=>e.status==="pending")||near[0];
             if(first&&!state.octaveFold&&ui.keyboard){
@@ -1358,6 +1400,7 @@
         function stopPlayback(natural){
             playback.isPlaying=false;rhythm.run++;cancelAnimationFrame(rhythm.frame);rhythm.frame=0;
             rhythm.judge=null;rhythm.notes=[];rhythm.focusKey="";
+            updateHoldGauges();
             try{rhythm.guide?.releaseAll();}catch{}
             playback.timers.forEach(timer=>clearTimeout(timer));playback.timers.clear();playback.activeNotes.clear();
             ui.keyboard?.querySelectorAll(".train-hint,.rhythm-held").forEach(k=>k.classList.remove("train-hint","rhythm-held"));
@@ -1716,7 +1759,7 @@
             [ui.btnTracksEnableAll,ui.btnTracksDisableAll,$("btn-mode-full"),$("btn-mode-fold")].forEach(b=>{if(b)b.disabled=active||playing;});
             setElementText($("piano-workspace-state"),practice?(loaded?"Song practice":"Free practice"):(active?"Rhythm session in progress":"Rhythm play"));
             setElementText($("piano-workspace-help"),practice?(loaded?"Seek or select a loop. Play along for timing and hold feedback; nothing is saved.":"Play freely or load a song to practise."):(loaded?"Match the pitch, onset and release. Only a completed song is saved.":"Load a song or personal MIDI to start a scored rhythm session."));
-            updateLoopUI();
+            updateLoopUI();updateHoldGauges();
         }
         function updateLivePlayStats(){
             const expectedCount=state.playExpectedNotes.length||getVisibleExpectedNotes().length;
@@ -1895,7 +1938,7 @@
             setElementText($("an-accuracy"), summary.accuracy + "%");
             setElementText($("an-avg-timing"), avgTiming + "ms");
             const rhythmResult=events.some(e=>e.rhythm);
-            setElementText($("an-avg-tip"),rhythmResult?"Perfect onset ±60 ms · hit window ±250 ms":"100% timing at "+PERFECT_TIMING_WINDOW_MS+"ms average or faster");
+            setElementText($("an-avg-tip"),rhythmResult?"Perfect ±60 ms · Great ±120 ms · Good ±250 ms · late recovery until note end":"100% timing at "+PERFECT_TIMING_WINDOW_MS+"ms average or faster");
             show($("an-hold-card"),rhythmResult);setElementText($("an-hold"),(summary.holdScore||0)+"%");
             setElementText($("an-best-streak"), String(bestStreak));
             show($("analysis-grid"), total > 0);
@@ -2955,13 +2998,13 @@
             if (event.target.id === "keybindsResetDialog") event.target.close();
         });
         $("btn-analysis-csv")?.addEventListener("click", () => {
-            const rows = [["Expected", "Pressed", "Correct", "TimingDeltaMs", "TimeScore","ExpectedDurationMs","ActualDurationMs","HoldScore","Extra"]].concat(
+            const rows = [["Expected", "Pressed", "Correct", "TimingDeltaMs", "TimeScore","ExpectedDurationMs","ActualDurationMs","HoldScore","Extra","Grade","ReleaseDeltaMs","HoldCoveragePct"]].concat(
                 state.analysisEvents.map(event => [
                     event.expectedMidi == null ? "" : midiName(event.expectedMidi),
                     event.pressedMidi == null ? "Missed" : midiName(event.pressedMidi),
                     event.correct,
                     event.timingDeltaMs,
-                    event.timeScore ?? "",event.expectedDurationMs??"",event.actualDurationMs??"",event.holdScore??"",event.extra?"Yes":"No"
+                    event.timeScore ?? "",event.expectedDurationMs??"",event.actualDurationMs??"",event.holdScore??"",event.extra?"Yes":"No",event.grade??"",event.releaseDeltaMs??"",event.holdCoverage??""
                 ])
             );
             const blob = new Blob([rows.map(row => row.join(",")).join("\n")], { type: "text/csv" });
