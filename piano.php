@@ -2,6 +2,14 @@
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__.'/includes/studio-lock.php';
 $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
+$isPrePlayRoute = defined('PSM_PREPLAY_ROUTE') && PSM_PREPLAY_ROUTE;
+$isStandalonePlayRoute = defined('PSM_STANDALONE_PLAY_ROUTE') && PSM_STANDALONE_PLAY_ROUTE;
+if (!$isPrePlayRoute && !$isStandalonePlayRoute && ($_GET['mode'] ?? '') === 'play') {
+    $query = $requestedPieceId > 0 ? '?piece_id=' . $requestedPieceId : '';
+    redirect_to('pre-play.php' . $query);
+}
+if ($isPrePlayRoute) $_GET['mode'] = 'setup';
+if ($isStandalonePlayRoute) $_GET['mode'] = 'play';
 $studio=StudioProgress::snapshot();
 $canSequence=$studio['ready'] && $studio['gates']['midi']['allowed'];
 if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
@@ -22,33 +30,39 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 <?php include 'includes/header.php'; ?>
 
 <link rel="stylesheet" href="<?= e(url_path('assets/css/sequencer.css').'?v='.filemtime(__DIR__.'/assets/css/sequencer.css')) ?>">
-<section class="piano-page" id="piano-app" data-piece-id="<?= $requestedPieceId ?>" data-can-sequence="<?= $canSequence?'1':'0' ?>">
+<section class="piano-page" id="piano-app" data-piece-id="<?= $requestedPieceId ?>" data-can-sequence="<?= $canSequence?'1':'0' ?>" data-pre-play="<?= $isPrePlayRoute?'1':'0' ?>" data-standalone-play="<?= $isStandalonePlayRoute?'1':'0' ?>" data-pre-play-url="<?= e(url_path('pre-play.php')) ?>" data-play-url="<?= e(url_path('play.php')) ?>">
     <span id="disp-mode" hidden>Practice</span>
     <span id="disp-note" hidden>--</span>
 
     <header class="piano-hero studio-page-hero">
         <div class="studio-hero-main">
         <div class="piano-title-block studio-hero-copy">
-            <p class="eyebrow">Piano</p>
-            <h1 class="section-title">Piano Practice Studio</h1>
+            <p class="eyebrow"><?= $isPrePlayRoute?'Song Setup':($isStandalonePlayRoute?'Song Rhythm':'Piano') ?></p>
+            <h1 class="section-title"><?= $isPrePlayRoute?'Prepare your song':($isStandalonePlayRoute?'Song Rhythm':'Piano Practice Studio') ?></h1>
         </div>
 
         <div class="piano-actions studio-hero-actions">
-            <button class="btn secondary" id="btn-load-library" type="button"><?= psm_icon('music') ?> Load song</button>
-            <?php if($studio['ready'] && $studio['gates']['midi']['allowed']): ?>
-            <label for="global-midi-upload" class="btn secondary">Load MIDI</label>
-            <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
-            <?php else: ?><a class="btn secondary studio-locked" href="<?= e(url_path('tutorial.php')) ?>" <?= studio_lock_attrs('MIDI import locked',studio_gate_message($studio['gates']['midi'])) ?>><?= psm_icon('lock') ?> Import MIDI · All lessons</a><?php endif; ?>
-            <button class="btn secondary" id="btn-reset" type="button">Clear sheet</button>
+            <?php if($isPrePlayRoute): ?>
+                <a class="btn secondary" href="<?= e(url_path('songs.php')) ?>">Back to songs</a>
+            <?php elseif($isStandalonePlayRoute): ?>
+                <a class="btn secondary" id="btn-edit-play-setup" href="<?= e(url_path('pre-play.php'.($requestedPieceId?'?piece_id='.$requestedPieceId:''))) ?>">Song setup</a>
+            <?php else: ?>
+                <button class="btn secondary" id="btn-load-library" type="button"><?= psm_icon('music') ?> Load song</button>
+                <a class="btn primary" id="btn-open-preplay" href="<?= e(url_path('pre-play.php'.($requestedPieceId?'?piece_id='.$requestedPieceId:''))) ?>">Prepare to play</a>
+                <?php if($studio['ready'] && $studio['gates']['midi']['allowed']): ?>
+                <label for="global-midi-upload" class="btn secondary">Load MIDI</label>
+                <input type="file" id="global-midi-upload" accept=".mid,.midi" hidden>
+                <?php else: ?><a class="btn secondary studio-locked" href="<?= e(url_path('tutorial.php')) ?>" <?= studio_lock_attrs('MIDI import locked',studio_gate_message($studio['gates']['midi'])) ?>><?= psm_icon('lock') ?> Import MIDI · All lessons</a><?php endif; ?>
+                <button class="btn secondary" id="btn-reset" type="button">Clear sheet</button>
+            <?php endif; ?>
             <button class="btn primary" id="btn-midi" type="button">
                 <span class="status-dot"></span>
                 <span id="midi-status-text">Connect MIDI</span>
             </button>
         </div>
         </div>
-        <nav class="tabs studio-hero-modes" id="main-tabs" aria-label="Piano mode">
+        <nav class="tabs studio-hero-modes" id="main-tabs" aria-label="Piano mode"<?= ($isPrePlayRoute||$isStandalonePlayRoute)?' hidden':'' ?>>
             <button class="tab active" type="button" data-mode="practice">Practice</button>
-            <button class="tab" type="button" data-mode="play">Play</button>
             <button class="tab" type="button" data-mode="history">History</button>
             <?php if($canSequence): ?>
                 <button class="tab" type="button" data-mode="sequencer">Sequencer</button>
@@ -57,6 +71,31 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <?php endif; ?>
         </nav>
     </header>
+
+    <?php if($isPrePlayRoute): ?>
+    <section class="preplay-setup" aria-labelledby="preplay-title">
+        <div class="preplay-picker">
+            <div>
+                <p class="eyebrow">Before you play</p>
+                <h2 id="preplay-title">Choose a song and its tracks</h2>
+                <p>Preview the arrangement, then choose which parts you want to play along with.</p>
+            </div>
+            <div class="preplay-picker-controls">
+                <label for="preplay-piece-select">Song version</label>
+                <select id="preplay-piece-select">
+                    <option value="">Choose a song version…</option>
+                    <?php foreach($availablePieces as $piece): ?>
+                        <option value="<?= (int)$piece['midi_id'] ?>" <?= (int)$piece['midi_id']===$requestedPieceId?'selected':'' ?>>
+                            <?= e($piece['song_name'].' — '.$piece['file_name'].' · '.($piece['difficulty']?:'Standard')) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <button class="btn secondary" id="preplay-load-piece" type="button">Load preview</button>
+            </div>
+        </div>
+        <p class="preplay-instructions" id="preplay-instructions">Choose a song version, load it, and use Preview to listen before starting.</p>
+        <button class="btn primary preplay-start" id="btn-start-game" type="button" hidden>Start playing</button>
+    </section>
 
     <!-- Song loading banner (shown when piece_id is provided) -->
     <div id="song-load-banner" style="display:none; background:linear-gradient(90deg,#7c3aed22,#7c3aed11); border-left:4px solid var(--studio-accent); padding:10px 18px; font-size:0.9rem; align-items:center; gap:10px; flex-wrap:wrap;">
