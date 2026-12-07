@@ -523,3 +523,5 @@ html[data-theme="dark"] .songs-picker,html[data-theme="dark"] .songs-picker-clos
 /* Songs uses the shared Studio heading typography and action alignment. */
 .songs-page > .songs-hero.studio-page-hero { padding:0 0 16px; margin-bottom:18px; border-bottom:1px solid var(--border-color); }
 .songs-page > .songs-hero.studio-hero-gated { padding:16px; border-bottom:0; }
+
+.songs-piece-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:auto}.songs-piece-actions .btn-play-row{flex:1 1 auto;justify-content:center;margin:0}.songs-piece-actions .songs-practice-link{background:transparent;border:1px solid var(--border-color);color:var(--text-color)}.songs-piece-actions .songs-practice-link:hover{border-color:var(--primary-color);color:var(--primary-color)}

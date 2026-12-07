@@ -628,6 +628,7 @@
         const state = {
             mode: "practice",
             practiceDisplay: "sheet",
+            rhythmSheetMarkers:new Map(),
             octaveFold: false,
             showLabels: $("show-labels") ? $("show-labels").checked : true,
             staffNoteLabels: ui.toggleStaffLabels ? ui.toggleStaffLabels.checked : true,
@@ -846,6 +847,7 @@
             const VF = getVexFlow();
             ui.staffContainer.innerHTML = "";
             state.sheetMap = [];
+            state.rhythmSheetMarkers.clear();
             if (!selectedTracks.length) {
                 if (ui.playhead) ui.playhead.hidden = true;
                 return;
@@ -926,6 +928,15 @@
                             if (state.staffNoteLabels) {
                                 addSvgText(svg, noteX, rowY + rowHeight - 16, tick._sourceEvent.label, "sheet-note-label");
                             }
+                            // One small feedback dot per expected note, including chords.
+                            if(svg)tick._sourceEvent.notes.forEach((source,index,group)=>{
+                                const marker=document.createElementNS("http://www.w3.org/2000/svg","circle");
+                                marker.setAttribute("cx",String(noteX+(index-(group.length-1)/2)*7));
+                                marker.setAttribute("cy",String(rowY+rowHeight-5));
+                                marker.setAttribute("r","2.8");marker.setAttribute("visibility","hidden");
+                                marker.setAttribute("aria-hidden","true");marker.style.pointerEvents="none";
+                                svg.append(marker);state.rhythmSheetMarkers.set(source,marker);
+                            });
                         });
                     } catch (e) {}
                     x += measureWidth;
@@ -1244,7 +1255,7 @@
                                 midi: note.midi,
                                 time: note.time,
                                 beat,
-                                duration: Math.max(note.duration || 0.12, 0.08),
+                                duration: Math.max(Number(note.duration)||0.001,0.001),
                                 durationBeats,
                                 ticks: numericOrNull(note.ticks),
                                 durationTicks: numericOrNull(note.durationTicks),
@@ -1300,7 +1311,7 @@
         function resetPracticeLoop(){practiceLoop.enabled=false;practiceLoop.start=0;practiceLoop.end=playback.duration;updateLoopUI();}
         function seekPractice(t,resume=playback.isPlaying){
             if(!isPracticeMode()||!state.customTrackLoaded)return;
-            stopPlayback();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
+            stopPlayback();clearRhythmSheetMarks();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
             if(practiceLoop.enabled&&(playback.currentTime<practiceLoop.start||playback.currentTime>=practiceLoop.end))practiceLoop.enabled=false;
             updateLoopUI();updateTransport();focusSheetOnTime(playback.currentTime);refreshRhythmHints();
             judgement("Position "+formatTime(playback.currentTime)+" · ready to practise");updateSessionControls();
@@ -1316,10 +1327,20 @@
             updateLoopUI();updateTransport();focusSheetOnTime(playback.currentTime);updateSessionControls();
             if(resume)startPlayback();
         }
+        function clearRhythmSheetMarks(){
+            state.rhythmSheetMarkers.forEach(marker=>marker.setAttribute("visibility","hidden"));
+        }
         function refreshRhythmHints(){
             ui.keyboard?.querySelectorAll(".train-hint,.rhythm-held").forEach(k=>k.classList.remove("train-hint","rhythm-held"));
             if(!state.customTrackLoaded||!(isPracticeMode()||isPlayMode()))return;
             const t=rhythmTime(),entries=rhythm.judge?.entries||[];
+            if(!isFallingPractice())for(const e of entries){
+                if(e.status==="pending")continue;
+                const marker=state.rhythmSheetMarkers.get(e.note.source||e.note);if(!marker)continue;
+                const color=e.status==="held"?"#22c55e":e.result?.missed?"#ef4444":e.result?.holdCorrect&&e.result?.timeScore>=50?"#16a34a":"#eab308";
+                if(marker.getAttribute("fill")!==color)marker.setAttribute("fill",color);
+                if(marker.getAttribute("visibility")!=="visible")marker.setAttribute("visibility","visible");
+            }
             const near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&e.note.time>=t-.25&&e.note.time<=t+.30));
             near.forEach(e=>{const midi=state.octaveFold?60+e.note.midi%12:e.note.midi;ui.keyboard?.querySelector('.key[data-midi="'+midi+'"]')?.classList.add(e.status==="held"?"rhythm-held":"train-hint");});
             const first=near.find(e=>e.status==="pending")||near[0];
@@ -1347,7 +1368,8 @@
             try{rhythm.guide?.releaseAll();}catch{}
         }
         function startRhythm(start,scored){
-            stopPlayback();
+            stopPlayback();clearRhythmSheetMarks();
+            if(/^(BUTTON|INPUT|SELECT)$/.test(document.activeElement?.tagName||""))document.activeElement.blur();
             const end=!scored&&practiceLoop.enabled?practiceLoop.end:playback.duration;
             const notes=getVisibleExpectedNotes().filter(n=>n.time>=start-.001&&n.time<end).map(n=>({...n,source:n,duration:Math.min(n.duration,Math.max(.001,end-n.time))}));
             if(scored&&!notes.length){cancelPlaySession();return;}
@@ -1378,6 +1400,7 @@
                     rhythm.judge.finish(t);
                     if(scored){state.playExpectedIndex=rhythm.judge.settled;finishPlaySession();}
                     else{
+                        refreshRhythmHints();
                         const loop=practiceLoop.enabled;stopPlayback();playback.currentTime=loop?practiceLoop.start:end;updateTransport();focusSheetOnTime(playback.currentTime);
                         if(loop&&isPracticeMode())startPlayback();else{judgement("Practice complete · replay or choose another section","good");updateSessionControls();}
                     }
@@ -2668,7 +2691,7 @@
             try{localStorage.setItem("tasto-practice-display",state.practiceDisplay);}catch{}
             applyPracticeDisplay();
             if(!isFallingPractice()){renderStaff();updateTransport();focusSheetOnTime(playback.currentTime);}
-            refreshRhythmHints();
+            button.blur();refreshRhythmHints();
         }));
         $("falling-note-speed")?.addEventListener("change",event=>{falling.lookAhead=Number(event.target.value)||4;});
         // Copy the loaded practice arrangement, or load an exported editor copy.
@@ -2719,7 +2742,7 @@
         ui.midiProgress?.addEventListener("pointerup",e=>{
             if(!timelineDrag)return;const d=timelineDrag,t=timeAtPointer(e);timelineDrag=null;
             if(d.moved&&Math.abs(t-d.start)>=Math.min(.1,playback.duration)){setPracticeLoop(d.start,t,true);seekPractice(Math.min(d.start,t),d.resume);}else seekPractice(t,d.resume);
-            updateSessionControls();
+            ui.midiProgress.blur();updateSessionControls();
         });
         ui.midiProgress?.addEventListener("pointercancel",()=>{if(timelineDrag){const d=timelineDrag;timelineDrag=null;updateLoopUI();if(d.resume)startPlayback();updateSessionControls();}});
         $("practice-loop")?.addEventListener("change",e=>setPracticeLoop(practiceLoop.start,practiceLoop.end,e.target.checked));
@@ -2729,7 +2752,15 @@
         $("practice-set-b")?.addEventListener("click",()=>setPracticeLoop(practiceLoop.start,playback.currentTime,true));
         $("practice-clear-loop")?.addEventListener("click",()=>setPracticeLoop(0,playback.duration,false));
         $("practice-guide")?.addEventListener("change",()=>{if(playback.isPlaying&&isPracticeMode())seekPractice(playback.currentTime,true);});
-        window.addEventListener("blur",()=>{if(playback.isPlaying&&isPracticeMode()){stopPlayback();updateSessionControls();judgement("Paused · window lost focus");}});
+        window.addEventListener("blur",()=>{
+            releaseAllManualNotes();
+            if(playback.isPlaying&&isPracticeMode()){stopPlayback();updateSessionControls();judgement("Paused · window lost focus");}
+        });
+        document.addEventListener("visibilitychange",()=>{
+            if(document.hidden&&(state.playSessionActive||startingAttempt)){
+                cancelPlaySession();judgement("Attempt cancelled · page was hidden");
+            }
+        });
         ui.btnTracksEnableAll?.addEventListener("click", () => {
             ui.trackListContainer?.querySelectorAll("input[type=checkbox]").forEach(input => input.checked = true);
             renderStaff();
@@ -2952,12 +2983,12 @@
             if (midi === undefined || state.activeManualNotes.has(midi)) return;
             state.activeManualNotes.add(midi);
             await initAudio();
-            triggerNoteOn(midi, "keyboard");
+            if(state.activeManualNotes.has(midi)&&state.mode!=="sequencer")triggerNoteOn(midi, "keyboard");
         });
         window.addEventListener("keyup", event => {
             if(state.mode==="sequencer")return;
             const midi = currentKeyMap[event.key.toLowerCase()];
-            if (midi === undefined) return;
+            if (midi === undefined||!state.activeManualNotes.has(midi)) return;
             state.activeManualNotes.delete(midi);
             triggerNoteOff(midi, "keyboard");
         });

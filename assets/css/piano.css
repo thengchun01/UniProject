@@ -1981,3 +1981,9 @@ html[data-theme=dark] .piano-judgement[data-result=good]{color:#86efac}html[data
 .key.rhythm-held{box-shadow:inset 0 0 0 3px #22c55e!important}
 #game-menu a.game-menu-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-decoration:none;color:var(--studio-text)}
 @media(max-width:700px){.piano-loop-tip{margin-left:0;width:100%}.piano-timeline{padding:8px}.piano-loop-tools{gap:5px}}
+
+/* The timeline takes its own row instead of compressing the score or waterfall. */
+#piano-app .piano-main{overflow:visible}
+#piano-app #view-active{height:auto;min-height:0}
+#piano-app #view-active .visualizer{min-height:220px}
+#piano-app .piano-timeline{box-sizing:border-box}

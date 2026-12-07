@@ -16,16 +16,19 @@ class RhythmJudge{
   this.onFeedback("Missed "+noteName(e.note.midi),"miss");
  }
  releaseEntry(e,t,overheld=false){
-  const n=e.note,held=Math.max(0,t-e.pressedAt),delta=e.pressedAt-n.time,err=held-n.duration;
-  const holdOK=!overheld&&Math.abs(err)<=Math.max(.08,n.duration*.2);
-  const holdScore=overheld?0:Math.round(100*Math.max(0,1-Math.abs(err)/Math.max(.12,n.duration)));
+  const n=e.note,held=Math.max(0,t-e.pressedAt),delta=e.pressedAt-n.time,err=held-n.duration,releaseError=t-n.time-n.duration;
+  const releaseTolerance=Math.max(.08,Math.min(.25,n.duration*.2));
+  const holdOK=!overheld&&Math.abs(err)<=Math.max(.08,n.duration*.2)&&Math.abs(releaseError)<=releaseTolerance;
+  const durationScore=100*Math.max(0,1-Math.max(0,Math.abs(err)-.025)/Math.max(.12,n.duration));
+  const releaseScore=100*Math.max(0,1-Math.max(0,Math.abs(releaseError)-.08)/.17);
+  const holdScore=overheld?0:Math.round(Math.min(durationScore,releaseScore));
   const timeScore=Math.round(100*Math.max(0,1-Math.max(0,Math.abs(delta)-.06)/.19));
   this.settle(e,{rhythm:true,expectedMidi:n.midi,pressedMidi:e.pressedMidi,correct:true,missed:false,timingDeltaMs:Math.round(delta*1000),timeScore,holdScore,holdCorrect:holdOK,expectedDurationMs:Math.round(n.duration*1000),actualDurationMs:Math.round(held*1000),releaseDeltaMs:Math.round((t-n.time-n.duration)*1000),expectedTimeMs:Math.round(n.time*1000),timestamp_ms:Math.max(0,Math.round(e.pressedAt*1000))});
-  this.onFeedback(noteName(n.midi)+" · "+(holdOK?"Good hold":overheld||err>0?"Held too long":"Released early")+" ("+Math.round(held*1000)+" / "+Math.round(n.duration*1000)+" ms)",holdOK?"good":"warn");
+  this.onFeedback(noteName(n.midi)+" · "+(holdOK?"Good hold":overheld||releaseError>releaseTolerance?"Released late":err>0?"Held too long":"Released early")+" ("+Math.round(held*1000)+" / "+Math.round(n.duration*1000)+" ms; release "+(releaseError>=0?"+":"")+Math.round(releaseError*1000)+" ms)",holdOK?"good":"warn");
  }
  advance(t){
   while(this.cursor<this.entries.length&&this.entries[this.cursor].note.time<t-.25){const e=this.entries[this.cursor++];if(e.status==="pending")this.missed(e,t);}
-  for(const group of this.held.values())for(const e of group)if(e.status==="held"&&t>e.pressedAt+e.note.duration+Math.max(.15,e.note.duration*.2))this.releaseEntry(e,t,true);
+  for(const group of this.held.values())for(const e of group)if(e.status==="held"&&t>e.note.time+e.note.duration+Math.max(.15,Math.min(.25,e.note.duration*.2)))this.releaseEntry(e,t,true);
  }
  press(key,midi,t){
   if(this.held.has(key))return;this.advance(t);let best=null,distance=Infinity;
