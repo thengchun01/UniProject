@@ -2010,3 +2010,9 @@ html[data-theme=dark] .piano-judgement[data-result=good]{color:#86efac}html[data
 html[data-theme=dark] .piano-judgement-row[data-result=perfect]{--grade-color:#86efac}html[data-theme=dark] .piano-judgement-row[data-result=great]{--grade-color:#67e8f9}html[data-theme=dark] .piano-judgement-row[data-result=good]{--grade-color:#bef264}html[data-theme=dark] .piano-judgement-row[data-result=poor]{--grade-color:#fde68a}html[data-theme=dark] .piano-judgement-row[data-result=miss],html[data-theme=dark] .piano-judgement-row[data-result=extra]{--grade-color:#fca5a5}
 .piano-judgement-row .piano-judgement{color:var(--grade-color)}
 .falling-note-dot.is-perfect{background:#16a34a}.falling-note-dot.is-great{background:#0891b2}.falling-note-dot.is-good{background:#65a30d}.falling-note-dot.is-poor{background:#d97706}.falling-note-dot.is-miss{background:#dc2626}
+
+/* Practice transport mode, using the same theme tokens as the loop controls. */
+.practice-flow-label{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--studio-muted)}
+.practice-flow-label select{font:inherit;min-height:30px;border:1px solid var(--studio-border);border-radius:6px;background:var(--studio-panel-2);color:var(--studio-text);padding:4px 8px}
+.practice-flow-help{margin:0;font-size:11px;color:var(--studio-muted);line-height:1.4}
+#practice-guide:disabled{opacity:.5;cursor:not-allowed}

@@ -672,7 +672,10 @@
         };
 
         let loadGeneration=0, attemptGeneration=0, startingAttempt=false;
-        const rhythm={judge:null,origin:0,frame:0,run:0,guide:null,guideIndex:0,notes:[],lastUi:0,focusKey:""};
+        const rhythm={judge:null,origin:0,frame:0,run:0,guide:null,guideIndex:0,notes:[],lastUi:0,focusKey:"",waitClock:null};
+        let practiceFlow="tempo";
+        try{if(localStorage.getItem("tasto-practice-flow")==="wait")practiceFlow="wait";}catch{}
+        if($("practice-flow"))$("practice-flow").value=practiceFlow;
         const practiceLoop={enabled:false,start:0,end:0};
         let timelineDrag=null;
         const playback = {
@@ -754,7 +757,7 @@
             keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
             const time=playback.isPlaying?rhythmTime():playback.currentTime;
             if(time<0)setFallingStatus("Get ready · "+Math.ceil(-time));
-            else if(playback.isPlaying)setFallingStatus(isPlayMode()?"Play in time · release at the end of each bar":"Practise along with the timeline");
+            else if(playback.isPlaying)setFallingStatus(rhythm.waitClock?.waiting()?waitingMessage():isPlayMode()?"Play in time · release at the end of each bar":waitForInputEnabled()?"Wait for input · hold until the bar ends":"Practise along with the timeline");
             else setFallingStatus(falling.notes.length?(isPlayMode()?"Ready · press Start session":"Ready · press Play"):"Select at least one track.");
             // Notes fall toward the strike line. Duration is the length of each bar.
             if(state.customTrackLoaded){
@@ -765,7 +768,7 @@
                     if(isPracticeMode()&&practiceLoop.enabled&&(n.time<practiceLoop.start||n.time>=practiceLoop.end))continue;
                     const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
                     const entry=rhythm.judge?.bySource.get(n);
-                    const expected=time>=n.time-.25&&time<n.time+n.duration;
+                    const expected=time>=n.time-.25&&time<n.time+n.duration&&(!rhythm.waitClock||rhythm.waitClock.currentGroup()?.entries.has(entry));
                     const pressed=entry?.status==="held"||entry?.result?.correct;
                     const y=hitY-(n.time-time)*pps;
                     const bottom=Math.min(hitY,y),top=y-Math.max(10,n.duration*pps);
@@ -1045,7 +1048,7 @@
         function resolveActualMidi(midi, source) {
             if (!state.octaveFold || (source !== "mouse" && source !== "keyboard" && source !== "touch")) return midi;
             const t=rhythmTime();
-            const candidates=rhythm.judge?.entries.filter(e=>rhythm.judge.canHit(e,t)).map(e=>e.note).sort((a,b)=>Math.abs(a.time-t)-Math.abs(b.time-t))||[];
+            const candidates=(rhythm.waitClock?rhythm.waitClock.required():rhythm.judge?.entries||[]).filter(e=>rhythm.judge?.canHit(e,t)).map(e=>e.note).sort((a,b)=>Math.abs(a.time-t)-Math.abs(b.time-t));
             const match=candidates.find(note=>note.midi%12===midi%12);
             if ((isPlayMode()||isPracticeMode()) && match) return match.midi;
             return midi + (state.baseOctave - 4) * 12;
@@ -1077,7 +1080,7 @@
                     snapKeyboardToKey(actualMidi);
                 }
                 if((isPracticeMode()||isPlayMode())&&playback.isPlaying&&rhythm.judge)
-                    rhythm.judge.press(noteMapKey(midi,source),actualMidi,rhythmTime());
+                    pressRhythm(noteMapKey(midi,source),actualMidi);
             }
 
             if (state.isRecording && source!=="playback"&&source!=="replay"&&!state.activeNotes.has(actualMidi)) {
@@ -1302,7 +1305,32 @@
             }
         }
 
-        function rhythmTime(){return playback.isPlaying?(performance.now()-rhythm.origin)/1000:playback.currentTime;}
+        function waitForInputEnabled(){return isPracticeMode()&&practiceFlow==="wait";}
+        function rhythmTime(){
+            if(!playback.isPlaying)return playback.currentTime;
+            return rhythm.waitClock?rhythm.waitClock.time(performance.now()):(performance.now()-rhythm.origin)/1000;
+        }
+        function waitingMessage(){
+            const required=rhythm.waitClock?.required()||[];
+            const names=[...new Set(required.map(e=>midiName(e.note.midi)))];
+            return names.length?"Waiting for "+names.join(" + "):"Continue playing";
+        }
+        function pressRhythm(key,midi){
+            if(!rhythm.judge)return;
+            const t=rhythmTime(),clock=rhythm.waitClock;
+            if(!clock){rhythm.judge.press(key,midi,t);return;}
+            const group=clock.currentGroup();
+            if(!group||!clock.required().some(e=>rhythm.judge.canHit(e,t)&&rhythm.judge.pitch(e.note.midi)===rhythm.judge.pitch(midi))){
+                judgement(clock.waiting()?waitingMessage()+" · try the highlighted keys":"Play the next highlighted note","warn");
+                return;
+            }
+            rhythm.judge.press(key,midi,t,group.entries);
+            // The clock discards elapsed waiting time; clearing a chord never
+            // skips ahead or catches up to wall time.
+            if(clock.waiting())judgement(waitingMessage());
+            else judgement("Correct · follow the hold guide","good");
+            refreshRhythmHints();
+        }
         function judgement(text,kind="neutral",grade=null){
             const el=$("piano-judgement");if(el){if(el.textContent!==text)el.textContent=text;el.dataset.result=kind;}
             const label=$("piano-hit-grade");if(label){label.hidden=!grade;label.textContent=gradeLabel(grade);}
@@ -1315,7 +1343,8 @@
             const visible=state.customTrackLoaded&&(isPracticeMode()||isPlayMode())&&!isFallingPractice();
             panel.hidden=!visible;
             const t=rhythmTime(),judge=rhythm.judge;
-            const active=visible&&playback.isPlaying&&judge?judge.entries.filter(e=>e.status==="held"||(e.status==="pending"&&t>=e.note.time-.25&&t<e.note.time+e.note.duration)):[];
+            const group=rhythm.waitClock?.currentGroup();
+            const active=visible&&playback.isPlaying&&judge?judge.entries.filter(e=>e.status==="held"||(e.status==="pending"&&(!rhythm.waitClock||group?.entries.has(e))&&t>=e.note.time-.25&&t<e.note.time+e.note.duration)):[];
             // Chords can have different releases. Give each active pitch its own timer.
             const shown=active.slice(0,8),wanted=new Set(shown);
             for(const [entry,row] of holdRows){if(!wanted.has(entry)){row.root.remove();holdRows.delete(entry);}}
@@ -1336,7 +1365,7 @@
                 row.time.textContent=remaining.toFixed(1)+" s";
                 row.fill.style.width=Math.max(0,Math.min(1,remaining/n.duration))*100+"%";
                 row.root.dataset.grade=held?e.grade:"waiting";
-                row.detail.textContent=held?(remaining<=0?"Release now":gradeLabel(e.grade)+" · keep holding"):(started?"Press now":"Get ready");
+                row.detail.textContent=held?(remaining<=0?"Release now":gradeLabel(e.grade)+" · keep holding"):(started||rhythm.waitClock?.waiting()?"Press now":"Get ready");
             }
             empty.hidden=shown.length>0&&active.length<=8;
             empty.textContent=active.length>8?"+"+(active.length-8)+" more active notes":playback.isPlaying?"Waiting for the next notes…":"Press Play to see the note timers.";
@@ -1383,7 +1412,8 @@
                 if(marker.getAttribute("fill")!==color)marker.setAttribute("fill",color);
                 if(marker.getAttribute("visibility")!=="visible")marker.setAttribute("visibility","visible");
             }
-            const near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&e.note.time<=t+.30&&t<e.note.time+e.note.duration));
+            const group=rhythm.waitClock?.currentGroup();
+            const near=entries.filter(e=>e.status==="held"||(e.status==="pending"&&(!rhythm.waitClock||group?.entries.has(e))&&e.note.time<=t+.30&&t<e.note.time+e.note.duration));
             near.forEach(e=>{const midi=state.octaveFold?60+e.note.midi%12:e.note.midi;ui.keyboard?.querySelector('.key[data-midi="'+midi+'"]')?.classList.add(e.status==="held"?"rhythm-held":"train-hint");});
             const first=near.find(e=>e.status==="pending")||near[0];
             if(first&&!state.octaveFold&&ui.keyboard){
@@ -1399,7 +1429,7 @@
         }
         function stopPlayback(natural){
             playback.isPlaying=false;rhythm.run++;cancelAnimationFrame(rhythm.frame);rhythm.frame=0;
-            rhythm.judge=null;rhythm.notes=[];rhythm.focusKey="";
+            rhythm.judge=null;rhythm.waitClock=null;rhythm.notes=[];rhythm.focusKey="";
             updateHoldGauges();
             try{rhythm.guide?.releaseAll();}catch{}
             playback.timers.forEach(timer=>clearTimeout(timer));playback.timers.clear();playback.activeNotes.clear();
@@ -1421,24 +1451,31 @@
             rhythm.judge=new window.TastoRhythmJudge(notes,state.octaveFold,result=>{
                 if(scored&&state.playSessionActive){state.analysisEvents.push(result);state.playExpectedIndex=rhythm.judge.settled;}
             },judgement);
-            rhythm.origin=performance.now()+((scored?2:0)-start)*1000;
+            const now=performance.now();
+            rhythm.origin=now+((scored?2:0)-start)*1000;
+            rhythm.waitClock=!scored&&waitForInputEnabled()?new window.TastoWaitForInputClock(rhythm.judge.entries,start,now):null;
             if(scored&&state.currentSession)state.currentSession.startedAt=rhythm.origin;
             playback.currentTime=start;playback.isPlaying=true;
-            if(!scored&&$("practice-guide")?.checked&&window.Tone){
+            if(!scored&&!rhythm.waitClock&&$("practice-guide")?.checked&&window.Tone){
                 try{if(!rhythm.guide)rhythm.guide=new Tone.PolySynth(Tone.Synth,{volume:-13,oscillator:{type:"triangle"}}).toDestination();}catch{}
             }
             const run=++rhythm.run;
-            updateSessionControls();updateTransport();judgement(scored?"Get ready · 2":"Play along · match timing and release");
+            updateSessionControls();updateTransport();judgement(scored?"Get ready · 2":rhythm.waitClock?"Wait for input · play the highlighted notes":"Play along · match timing and release");
+            function timestampForUI(){return performance.now();}
             function tick(){
                 if(run!==rhythm.run||!playback.isPlaying||!rhythm.judge)return;
                 const t=rhythmTime();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
                 if(t<-.25)judgement("Get ready · "+Math.ceil(-t));
+                if(rhythm.waitClock?.waiting()){
+                    const message=waitingMessage();
+                    if($("piano-judgement")?.textContent!==message)judgement(message);
+                }
                 rhythm.judge.advance(t);
                 while(rhythm.guideIndex<notes.length&&notes[rhythm.guideIndex].time<=t){
                     const n=notes[rhythm.guideIndex++];
-                    if(!scored&&$("practice-guide")?.checked&&rhythm.guide&&t-n.time<.25)try{rhythm.guide.triggerAttackRelease(midiName(n.midi),Math.max(.02,n.time+n.duration-t),Tone.now(),Math.min(.75,n.velocity/127));}catch{}
+                    if(!scored&&!rhythm.waitClock&&$("practice-guide")?.checked&&rhythm.guide&&t-n.time<.25)try{rhythm.guide.triggerAttackRelease(midiName(n.midi),Math.max(.02,n.time+n.duration-t),Tone.now(),Math.min(.75,n.velocity/127));}catch{}
                 }
-                if(t-rhythm.lastUi>=.05){rhythm.lastUi=t;updateTransport();refreshRhythmHints();if(scored)updateLivePlayStats();}
+                if(timestampForUI()-rhythm.lastUi>=50){rhythm.lastUi=timestampForUI();updateTransport();refreshRhythmHints();if(scored)updateLivePlayStats();}
                 if(t>=end+(scored?.25:0)){
                     rhythm.judge.finish(t);
                     if(scored){state.playExpectedIndex=rhythm.judge.settled;finishPlaySession();}
@@ -1753,12 +1790,15 @@
             if(ui.btnPlayPause){ui.btnPlayPause.disabled=!canStart;ui.btnPlayPause.style.opacity=canStart?"1":".55";ui.btnPlayPause.textContent=practice?(playing?"Pause":"Play"):(active?"Session in progress":"Start session");}
             const restart=$("btn-transport-reset");if(restart)restart.disabled=!hasNotes||startingAttempt;
             show($("btn-cancel-attempt"),!practice&&active);show($("piano-timeline"),loaded&&visible);show($("piano-loop-tools"),practice);show($("practice-guide-label"),practice);
+            show($("practice-flow-label"),practice);show($("practice-flow-help"),practice);
+            if($("practice-guide")){$("practice-guide").disabled=waitForInputEnabled();$("practice-guide").title=waitForInputEnabled()?"Reference audio is disabled in Wait for input mode":"";}
+            setElementText($("practice-flow-help"),waitForInputEnabled()?"The song waits at each required note or chord. Hold gauges follow the paused song clock; reference audio is off.":"Follow the original song timing. Reference audio is optional.");
             show($("btn-reset"),!loaded);show($("btn-unload-song"),loaded);
             setElementText($("song-session-label"),practice?"Practice tracks":"Song session");
             ui.trackListContainer?.querySelectorAll("input").forEach(input=>input.disabled=active);
             [ui.btnTracksEnableAll,ui.btnTracksDisableAll,$("btn-mode-full"),$("btn-mode-fold")].forEach(b=>{if(b)b.disabled=active||playing;});
             setElementText($("piano-workspace-state"),practice?(loaded?"Song practice":"Free practice"):(active?"Rhythm session in progress":"Rhythm play"));
-            setElementText($("piano-workspace-help"),practice?(loaded?"Seek or select a loop. Play along for timing and hold feedback; nothing is saved.":"Play freely or load a song to practise."):(loaded?"Match the pitch, onset and release. Only a completed song is saved.":"Load a song or personal MIDI to start a scored rhythm session."));
+            setElementText($("piano-workspace-help"),practice?(loaded?(waitForInputEnabled()?"Play at your own pace. The song waits for every required note or chord; nothing is saved.":"Seek or select a loop. Play along for timing and hold feedback; nothing is saved."):"Play freely or load a song to practise."):(loaded?"Match the pitch, onset and release. Only a completed song is saved.":"Load a song or personal MIDI to start a scored rhythm session."));
             updateLoopUI();updateHoldGauges();
         }
         function updateLivePlayStats(){
@@ -2794,7 +2834,16 @@
         $("practice-set-a")?.addEventListener("click",()=>setPracticeLoop(playback.currentTime,practiceLoop.end,true));
         $("practice-set-b")?.addEventListener("click",()=>setPracticeLoop(practiceLoop.start,playback.currentTime,true));
         $("practice-clear-loop")?.addEventListener("click",()=>setPracticeLoop(0,playback.duration,false));
-        $("practice-guide")?.addEventListener("change",()=>{if(playback.isPlaying&&isPracticeMode())seekPractice(playback.currentTime,true);});
+        $("practice-flow")?.addEventListener("change",event=>{
+            if(!isPracticeMode())return;
+            const wasPlaying=playback.isPlaying,position=wasPlaying?Math.max(0,rhythmTime()):playback.currentTime;
+            practiceFlow=event.target.value==="wait"?"wait":"tempo";
+            try{localStorage.setItem("tasto-practice-flow",practiceFlow);}catch{}
+            event.target.blur();
+            if(wasPlaying)seekPractice(position,true);
+            else{updateSessionControls();judgement(waitForInputEnabled()?"Wait for input enabled · press Play to begin":"Follow tempo enabled · press Play to begin");}
+        });
+        $("practice-guide")?.addEventListener("change",()=>{if(playback.isPlaying&&isPracticeMode()&&!waitForInputEnabled())seekPractice(playback.currentTime,true);});
         window.addEventListener("blur",()=>{
             releaseAllManualNotes();
             if(playback.isPlaying&&isPracticeMode()){stopPlayback();updateSessionControls();judgement("Paused · window lost focus");}

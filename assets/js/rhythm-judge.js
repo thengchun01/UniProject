@@ -47,17 +47,17 @@ class RhythmJudge{
   for(const e of this.pending)if(t>=e.note.time+e.note.duration)this.missed(e,t);
   for(const group of this.held.values())for(const e of group)if(e.status==="held"&&t>e.note.time+e.note.duration+Math.max(.15,Math.min(.25,e.note.duration*.2)))this.releaseEntry(e,t,true);
  }
- press(key,midi,t){
+ press(key,midi,t,allowed=null){
   if(this.held.has(key))return;this.advance(t);
   let best=null,distance=Infinity;
   for(const e of this.pending){
-   if(!this.canHit(e,t)||this.pitch(e.note.midi)!==this.pitch(midi))continue;
+   if((allowed&&!allowed.has(e))||!this.canHit(e,t)||this.pitch(e.note.midi)!==this.pitch(midi))continue;
    const d=Math.abs(e.note.time-t);if(d<distance){best=e;distance=d;}
   }
-  if(!best){if(t<-.25)return;this.held.set(key,[]);this.onResult({rhythm:true,grade:"extra",extra:true,expectedMidi:midi,pressedMidi:midi,correct:false,missed:false,timeScore:0,holdScore:0,timingDeltaMs:0,timestamp_ms:Math.max(0,Math.round(t*1000))});this.onFeedback("Extra / off-time note · "+noteName(midi),"miss","extra");return;}
+  if(!best){if(allowed){this.onFeedback("Try the highlighted note or chord","warn");return;}if(t<-.25)return;this.held.set(key,[]);this.onResult({rhythm:true,grade:"extra",extra:true,expectedMidi:midi,pressedMidi:midi,correct:false,missed:false,timeScore:0,holdScore:0,timingDeltaMs:0,timestamp_ms:Math.max(0,Math.round(t*1000))});this.onFeedback("Extra / off-time note · "+noteName(midi),"miss","extra");return;}
   const group=[];
   for(const e of this.pending){
-   if(this.canHit(e,t)&&this.pitch(e.note.midi)===this.pitch(midi)&&Math.abs(e.note.time-best.note.time)<.02){
+   if((!allowed||allowed.has(e))&&this.canHit(e,t)&&this.pitch(e.note.midi)===this.pitch(midi)&&(allowed||Math.abs(e.note.time-best.note.time)<.02)){
     e.status="held";e.pressedAt=t;e.pressedMidi=midi;e.onsetGrade=onsetGrade(t-e.note.time);e.grade=e.onsetGrade;group.push(e);this.pending.delete(e);
    }
   }
@@ -67,5 +67,40 @@ class RhythmJudge{
  release(key,t){const group=this.held.get(key);if(!group)return;this.held.delete(key);for(const e of group)if(e.status==="held")this.releaseEntry(e,t);}
  finish(t){for(const e of this.entries){if(e.status==="pending")this.missed(e,t);else if(e.status==="held")this.releaseEntry(e,t,true);}this.held.clear();this.pending.clear();}
 }
+// A practice-only musical clock. Time spent waiting is discarded rather
+// than caught up later. Chords within 20 ms share one gate.
+class WaitForInputClock{
+ constructor(entries,start,now){
+  this.groups=[];this.index=0;this.position=start;this.lastWall=now;
+  for(const e of entries){
+   let group=this.groups[this.groups.length-1];
+   if(!group||e.note.time-group.time>=.02){group={time:e.note.time,entries:new Set()};this.groups.push(group);}
+   group.entries.add(e);
+  }
+ }
+ currentGroup(){
+  while(this.index<this.groups.length){
+   const g=this.groups[this.index];
+   if([...g.entries].some(e=>e.status==="pending"))return g;
+   this.index++;
+  }
+  return null;
+ }
+ time(now){
+  const elapsed=Math.max(0,now-this.lastWall)/1000;
+  this.lastWall=Math.max(now,this.lastWall);
+  const group=this.currentGroup(),next=this.position+elapsed;
+  this.position=group?Math.max(this.position,Math.min(next,group.time)):next;
+  return this.position;
+ }
+ waiting(){
+  const g=this.currentGroup();
+  return !!g&&this.position>=g.time-1e-7;
+ }
+ required(){
+  return [...(this.currentGroup()?.entries||[])].filter(e=>e.status==="pending");
+ }
+}
 global.TastoRhythmJudge=RhythmJudge;
+global.TastoWaitForInputClock=WaitForInputClock;
 })(typeof window!=="undefined"?window:globalThis);
