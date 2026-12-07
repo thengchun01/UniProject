@@ -2108,9 +2108,6 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 .preplay-instructions{max-width:1120px;margin:12px auto;color:var(--studio-muted);padding:0 22px}
 .preplay-start{margin:0 22px 20px;min-width:180px}
 #piano-app[data-pre-play="1"] #main-tabs,
-#piano-app[data-pre-play="1"] .practice-display-toolbar,
-#piano-app[data-pre-play="1"] .visualizer,
-#piano-app[data-pre-play="1"] .piano-wrapper,
 #piano-app[data-pre-play="1"] .piano-workspace-status,
 #piano-app[data-pre-play="1"] #practice-flow-label,
 
