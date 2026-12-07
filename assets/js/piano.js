@@ -675,6 +675,7 @@
         let practiceFlow="tempo";
         let pausedPracticeChord=null;
         try{if(localStorage.getItem("tasto-practice-flow")==="wait")practiceFlow="wait";}catch{}
+        if(root.dataset.prePlay==="1")practiceFlow="tempo";
         if($("practice-flow"))$("practice-flow").checked=practiceFlow==="wait";
         const practiceLoop={enabled:false,start:0,end:0,lastOnset:Infinity};
         let timelineDrag=null;
@@ -1944,14 +1945,14 @@
         function updateSessionControls(){
             const loaded=state.customTrackLoaded,active=state.playSessionActive||startingAttempt,practice=isPracticeMode(),playing=playback.isPlaying;
             const visible=practice||isPlayMode(),hasNotes=loaded&&getVisibleExpectedNotes().length>0,canStart=hasNotes&&!startingAttempt;
-            if(ui.btnPlayPause){ui.btnPlayPause.disabled=!canStart;ui.btnPlayPause.style.opacity=canStart?"1":".55";ui.btnPlayPause.textContent=playing?"Pause":practice?(pausedPracticeChord?"Resume":"Play"):active?"Resume":"Start session";}
+            if(ui.btnPlayPause){ui.btnPlayPause.disabled=!canStart;ui.btnPlayPause.style.opacity=canStart?"1":".55";ui.btnPlayPause.textContent=playing?"Pause":practice?(pausedPracticeChord?"Resume":root.dataset.prePlay==="1"?"Preview":"Play"):active?"Resume":"Start session";}
             const restart=$("btn-transport-reset");if(restart)restart.disabled=!hasNotes||startingAttempt;
             show($("btn-cancel-attempt"),!practice&&active);show($("piano-timeline"),loaded&&visible);show($("piano-loop-tools"),practice);show($("practice-guide-label"),visible);show($("btn-start-game"),root.dataset.prePlay==="1"&&loaded);
             show($("practice-flow-label"),practice);show($("practice-flow-help"),practice);
             if($("practice-guide")){$("practice-guide").disabled=waitForInputEnabled();$("practice-guide").title=waitForInputEnabled()?"Audio is disabled in Step-by-step mode":"";}
             setElementText($("practice-flow-help"),waitForInputEnabled()?"Play the highlighted keys to start or continue. Audio is off in Step-by-step.":"Follow the original song timing. Audio is optional.");
             show($("btn-reset"),!loaded);show($("btn-unload-song"),loaded);
-            setElementText($("song-session-label"),practice?"Practice tracks":"Song session");
+            setElementText($("song-session-label"),root.dataset.prePlay==="1"?"Choose tracks":practice?"Practice tracks":"Song session");
             ui.trackListContainer?.querySelectorAll("input").forEach(input=>input.disabled=active);
             [ui.btnTracksEnableAll,ui.btnTracksDisableAll,$("btn-mode-full"),$("btn-mode-fold")].forEach(b=>{if(b)b.disabled=active||playing;});
             setElementText($("piano-workspace-state"),practice?(loaded?"Song practice":"Free practice"):(active?"Rhythm session in progress":"Rhythm play"));
