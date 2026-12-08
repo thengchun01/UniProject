@@ -14,6 +14,11 @@ try {
   if(!$name)throw new RuntimeException('Song not found.');
   $key=(string)(int)$key;$cost=StudioProgress::SONG_COST;
   if(StudioProgress::songAllowed($db,$uid,(int)$key))$cost=0;
+ }elseif(in_array($type,['midi_slot','project_slot'],true)){
+  if(!$gates['song']['allowed'])throw new RuntimeException('Complete the song-library milestone to open the shop.');
+  if(!ctype_digit($key))throw new RuntimeException('Invalid slot.');
+  if(!StudioProgress::unlocked($db,$uid,$type,$key) && (int)$key!==StudioProgress::slots($db,$uid,$type)+1)throw new RuntimeException('Refresh the shop for the next slot.');
+  $cost=StudioProgress::SLOT_COST;
  }elseif($type==='game'){
   if(!$gates['game']['allowed'])throw new RuntimeException('Complete '.StudioProgress::gateLabel($gates['game']).' and previous lessons first.');
   if(!in_array($key,StudioProgress::GAMES,true))throw new RuntimeException('Game not found.');
