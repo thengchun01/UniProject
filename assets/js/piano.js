@@ -1499,8 +1499,10 @@
         }
         function clearPauseLayer() {
             root.classList.remove("round-paused");
-            if (synth) synth.mute = false;
-            if (rhythm.guide) rhythm.guide.mute = false;
+            if (rhythm.pausedVolumes) {
+                for (const [voice, level] of rhythm.pausedVolumes) voice.volume.value = level;
+                rhythm.pausedVolumes = null;
+            }
         }
         function countdownTick() {
             const context = window.Tone?.context?.rawContext;
@@ -1540,8 +1542,11 @@
             rhythm.pausedAt=t;
             root.classList.add("round-paused");
             synth?.releaseAll();
-            if (synth) synth.mute = true;
-            if (rhythm.guide) rhythm.guide.mute = true;
+            rhythm.pausedVolumes = [synth, rhythm.guide].filter(Boolean).map(voice => {
+                const level = voice.volume.value;
+                voice.volume.value = -Infinity;
+                return [voice, level];
+            });
             playback.currentTime=Math.max(0,Math.min(playback.duration,t));
             playback.isPlaying=false;cancelAnimationFrame(rhythm.frame);rhythm.frame=0;
             try{rhythm.guide?.releaseAll();}catch{}
