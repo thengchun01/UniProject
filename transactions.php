@@ -554,7 +554,7 @@ function txn_proof_control(string $kind, int $id, string $state, ?string $proof,
                 <input type="file" hidden data-txn-upload="COMMISSION" data-lesson="<?= $id ?>" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
             <?php endif; ?>
         <?php elseif ($proof && $state!=='UNPAID'): ?>
-            <a class="txn-status-label is-clickable" href="<?= e(url_path($proof)) ?>" target="_blank" rel="noopener" title="Open proof"><?= e($label) ?> <?= psm_icon('external') ?></a>
+            <a class="txn-status-label is-clickable" href="<?= e(url_path('api/view_proof.php?file='.rawurlencode(basename($proof)))) ?>" target="_blank" rel="noopener" title="Open proof"><?= e($label) ?> <?= psm_icon('external') ?></a>
         <?php else: ?>
             <span class="txn-status-label"><?= e($label) ?></span>
         <?php endif; ?>
@@ -872,7 +872,7 @@ include __DIR__ . '/includes/header.php';
                                     if($commissionId)$renderedCommissions[$commissionId]=true;
                                     if($monthly['state']==='MIXED') {
                                         echo '<span class="txn-status-label">Legacy records · Review required</span>';
-                                        foreach($monthly['proofs'] as $proof) echo ' <a class="text-button" href="'.e(url_path($proof)).'" target="_blank" rel="noopener">Previous proof</a>';
+                                        foreach($monthly['proofs'] as $proof) echo ' <a class="text-button" href="'.e(url_path('api/view_proof.php?file='.rawurlencode(basename($proof)))).'" target="_blank" rel="noopener">Previous proof</a>';
                                     } else {
                                         txn_proof_control('COMMISSION',$commissionId,$monthly['state'],$monthly['proof'],$role==='ADMIN',$role==='TEACHER');
                                     }
