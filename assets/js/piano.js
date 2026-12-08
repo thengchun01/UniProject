@@ -758,8 +758,10 @@
             }
             ctx.save();ctx.beginPath();ctx.rect(keyLeft,0,Math.max(0,keyRight-keyLeft),height);ctx.clip();
             keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
-            const time=playback.isPlaying?rhythmTime():playback.currentTime;
-            if(time<0)setFallingStatus("Get ready · "+Math.ceil(-time));
+            const waitingToStart = isPlayMode() && !state.playSessionActive;
+            const time = waitingToStart ? -3 : (rhythm.pausedAt ?? (playback.isPlaying ? rhythmTime() : playback.currentTime));
+            if(waitingToStart)setFallingStatus("Ready · press Start session");
+            else if(time<0)setFallingStatus("Get ready");
             else if(playback.isPlaying)setFallingStatus(rhythm.waitClock?.waiting()?waitingMessage():isPlayMode()?"Play in time · release at the end of each bar":waitForInputEnabled()?"Wait for input · hold until the bar ends":"Practise along with the timeline");
             else setFallingStatus(rhythm.pausedAt!==null?"Paused · Space / Esc to resume":practiceInputChord()?.length?"Play the highlighted keys to start or resume":falling.notes.length?(isPlayMode()?"Ready · press Start session":"Ready · press Play"):"Select at least one track.");
             // Notes fall toward the strike line. Duration is the length of each bar.
@@ -1349,6 +1351,7 @@
         function pressRhythm(key,midi){
             if(!rhythm.judge)return;
             const t=rhythmTime(),clock=rhythm.waitClock;
+            if (isPlayMode() && t < 0) return;
             if(!clock){rhythm.judge.press(key,midi,t);return;}
             const group=clock.currentGroup();
             if(!group||!clock.required().some(e=>rhythm.judge.canHit(e,t)&&rhythm.judge.pitch(e.note.midi)===rhythm.judge.pitch(midi))){
@@ -1595,7 +1598,7 @@
                 const t=rhythmTime();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
                 const countdown = $("round-countdown");
                 if (countdown && scored) {
-                    countdown.hidden = t >= 0;
+                    countdown.hidden = t >= 0 || isFallingPractice();
                     if (t < 0 && countdown.textContent !== String(Math.ceil(-t))) countdown.textContent = String(Math.ceil(-t));
                 }
                 if(t<-.25)judgement("Get ready · "+Math.ceil(-t));
