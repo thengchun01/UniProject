@@ -27,8 +27,10 @@ if (is_database_connected()) {
 $user = current_user();
 $role = normalize_role($user['role'] ?? 'GUEST');
 $studio=StudioProgress::snapshot();
+$rhythmSelect = ($_GET['mode'] ?? '') === 'rhythm';
+if ($rhythmSelect && (!$studio['ready'] || empty($studio['gates']['game']['allowed']))) redirect_to('game.php');
 $songGate=$studio['gates']['song'];$songBlocked=!$studio['ready']||!$songGate['allowed'];
-$canUpload = in_array($role, ['ADMIN', 'TEACHER'], true);
+$canUpload = !$rhythmSelect && in_array($role, ['ADMIN', 'TEACHER'], true);
 $songOptions = [];
 if ($canUpload && is_database_connected()) {
     try {
@@ -79,16 +81,27 @@ include __DIR__ . '/includes/header.php';
         <?php if($songBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($songGate,'Songs locked') ?></div><?php endif; ?>
         <div class="studio-hero-main">
             <div class="studio-hero-copy">
-                <p class="eyebrow">Practice Library</p>
-                <h1 class="section-title">Song Collection</h1>
+                <p class="eyebrow"><?= $rhythmSelect?'Song Rhythm · Step 1 of 2':'Practice Library' ?></p>
+                <h1 class="section-title"><?= $rhythmSelect?'Choose a song':'Song Collection' ?></h1>
                 <p class="studio-hero-meta"><?= $studio['tokens'] ?> Music Tokens · <?= $songBlocked?'Unlock after '.e(StudioProgress::gateLabel($songGate)):'Song library available' ?></p>
                 <?php if(!$studio['ready']): ?><p class="studio-hero-meta">Run database/studio_progression.sql first.</p><?php endif; ?>
             </div>
             <div class="studio-hero-actions">
+                <?php if ($rhythmSelect): ?>
+                <a href="<?= e(url_path('game.php')) ?>" class="btn secondary">Back to Games</a>
+                <?php else: ?>
                 <a href="<?= BASE_URL ?>piano.php" class="btn primary">Open Piano Studio</a>
+                <?php endif; ?>
             </div>
         </div>
     </header>
+    <?php if ($rhythmSelect): ?>
+        <nav class="songs-source-tabs" aria-label="Choose song source">
+            <a class="active" aria-current="page" href="<?= e(url_path('songs.php?mode=rhythm')) ?>">Song Collection</a>
+            <a href="<?= e(url_path('my-songs.php?mode=rhythm')) ?>">My Songs</a>
+        </nav>
+        <p class="songs-selection-hint">Choose a song and version to preview its arrangement before starting the game.</p>
+    <?php endif; ?>
 
     <?php if ($dbError): ?>
         <div class="songs-alert songs-alert--error">
@@ -207,6 +220,7 @@ include __DIR__ . '/includes/header.php';
     const DIFF_ORDER = { 'Beginner': 1, 'Intermediate': 2, 'Advanced': 3 };
     const DIFF_COLOR = { 'Beginner': '#4caf50', 'Intermediate': '#ff9800', 'Advanced': '#f44336' };
     const ALL_SONGS  = <?= $songListJson ?>;
+    const RHYTHM_SELECT = <?= $rhythmSelect?'true':'false' ?>;
 
     let filtered = [...ALL_SONGS];
     let sortVal = 'default';
@@ -351,6 +365,10 @@ include __DIR__ . '/includes/header.php';
         if (!picker) return;
         const pieces = ALL_SONGS.filter(r => r.song_name === songName && r.has_data);
         if (!pieces.length) return;
+        if (RHYTHM_SELECT && pieces.length === 1) {
+            location.href = BASE_URL + 'pre-play.php?piece_id=' + pieces[0].midi_id + '&from=game';
+            return;
+        }
         pickerOpener = opener || null;
         pickerTitle.textContent = songName;
         pickerSub.textContent = pieces.length + ' version' + (pieces.length === 1 ? '' : 's') + ' — pick one to play';
@@ -367,14 +385,14 @@ include __DIR__ . '/includes/header.php';
                     : '<p class="songs-piece-meta">Built-in piece</p>');
             const a = document.createElement('a');
             a.className = 'btn-play-row';
-            a.href = BASE_URL + 'pre-play.php?piece_id=' + p.midi_id + '&from=songs';
-            a.innerHTML = `<?= psm_icon('play') ?> Play`;
+            a.href = BASE_URL + 'pre-play.php?piece_id=' + p.midi_id + '&from=' + (RHYTHM_SELECT ? 'game' : 'songs');
+            a.innerHTML = RHYTHM_SELECT ? 'Preview' : `<?= psm_icon('play') ?> Play`;
             const practice = document.createElement('a');
             practice.className = 'btn-play-row songs-practice-link';
             practice.href = BASE_URL + 'piano.php?piece_id=' + p.midi_id + '&mode=practice';
             practice.innerHTML = `<?= psm_icon('book') ?> Practice`;
             const actions=document.createElement('div');actions.className='songs-piece-actions';
-            actions.append(practice,a);card.appendChild(actions);
+            if (!RHYTHM_SELECT) actions.append(practice); actions.append(a);card.appendChild(actions);
             pickerCards.appendChild(card);
         });
         picker.hidden = false;
