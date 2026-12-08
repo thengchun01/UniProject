@@ -1552,6 +1552,7 @@
             try{rhythm.guide?.releaseAll();}catch{}
             updateSessionControls();updateTransport();refreshRhythmHints();updateLivePlayStats();
             judgement("Paused · press Space, Esc or Resume to continue");
+            if (root.dataset.standalonePlay === "1") window.StudioRound?.pause({resume:resumeScoredPlay,restart:()=>{cancelPlaySession();beginPlaySession();},exit:()=>{cancelPlaySession();location.href=root.dataset.gameMenuUrl||"game.php";}});
         }
         let resumeFrame = 0;
         function cancelResumeCountdown() {
@@ -3433,539 +3434,188 @@
         }
     }
 
-    function initNoteRecognitionGame() {
-        if (!$("gm-recognition")) return;
-        let difficulty = "easy";
-        let cardTotal = 10;
-        let notesPerCard = 1;
-        let cards = [];
-        let index = 0;
-        let solved = 0;
-        let startTime = 0;
-        let cardStart = 0;
-        let totalMs = 0;
-        let timer = null;
-        let active = false;
-        let current = [];
-        let pressed = new Set();
-        let mistakes = [];
-        const positions = [];
-        const piano = $("gr-piano");
-        const staff = $("gr-staff-el");
-        const focus = $("gr-focus-zone");
-        const sheetWrap = $("gr-sheet-wrap");
+    // Both training games share a lifecycle, but never share round state or prompts.
+    function initNoteRecognitionGame() { return initCardGame("recognition", "gr", true); }
+    function initIdentifyGame() { return initCardGame("identify", "gi", false); }
 
-        $("gr-diff-easy")?.addEventListener("click", () => {
-            difficulty = "easy";
-            $("gr-diff-easy")?.classList.add("active");
-            $("gr-diff-hard")?.classList.remove("active");
-        });
-        $("gr-diff-hard")?.addEventListener("click", () => {
-            difficulty = "hard";
-            $("gr-diff-hard")?.classList.add("active");
-            $("gr-diff-easy")?.classList.remove("active");
-        });
-        $("gr-cards-down")?.addEventListener("click", () => {
-            cardTotal = Math.max(3, cardTotal <= 5 ? 3 : cardTotal - 5);
-            setElementText($("gr-cards-val"), String(cardTotal));
-        });
-        $("gr-cards-up")?.addEventListener("click", () => {
-            cardTotal = Math.min(50, cardTotal < 5 ? 5 : cardTotal + 5);
-            setElementText($("gr-cards-val"), String(cardTotal));
-        });
-        $("gr-conc-down")?.addEventListener("click", () => {
-            notesPerCard = Math.max(1, notesPerCard - 1);
-            setElementText($("gr-conc-val"), String(notesPerCard));
-        });
-        $("gr-conc-up")?.addEventListener("click", () => {
-            notesPerCard = Math.min(6, notesPerCard + 1);
-            setElementText($("gr-conc-val"), String(notesPerCard));
-        });
+    function initCardGame(gameKey, prefix, staffMode) {
+        const section = $("gm-" + gameKey);
+        if (!section) return;
+        const el = suffix => $(prefix + "-" + suffix);
+        const piano = staffMode ? $("gr-piano") : $("gi-piano-keys");
+        const card = el("card"), total = 10, low = 60, high = 71;
+        let cards = [], index = 0, solved = 0, misses = 0, cardStarted = 0, started = 0;
+        let active = false, paused = false, pausedAt = 0, timer = 0, advance = 0, answered = false;
+        let score, sessionId, difficulty, attempts = [];
+        const held = new Map();
 
-        function makeCards() {
-            const start = difficulty === "easy" ? 60 : 48;
-            const length = difficulty === "easy" ? 12 : 36;
-            const pool = Array.from({ length }, (_, i) => start + i);
-            return Array.from({ length: cardTotal }, () => pick(pool, notesPerCard));
+        function releaseKeys() {
+            held.clear();
+            try { synth?.releaseAll(); } catch {}
+            piano.querySelectorAll(".active-key").forEach(key => key.classList.remove("active-key"));
         }
-
-        function pick(pool, count) {
-            const copy = pool.slice();
-            const chosen = [];
-            while (chosen.length < count && copy.length) {
-                chosen.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]);
-            }
-            return chosen;
+        function stop() {
+            active = false; paused = false; answered = false;
+            clearInterval(timer); clearTimeout(advance);
+            releaseKeys();
         }
+        function showSettings() {
+            stop(); show(el("active"), false); show(el("end"), false); show(el("settings"), true);
+        }
+        function returnToMenu() { $("gm-menu-back")?.click(); }
 
-        function renderCards() {
-            if (!staff) return;
-            const VF = getVexFlow();
-            staff.innerHTML = "";
-            positions.length = 0;
-            if (!VF) return;
-            const perMeasure = 4;
-            const staveW = 205;
-            const firstExtra = 80;
-            const measures = [];
-            for (let i = 0; i < cards.length; i += perMeasure) measures.push(cards.slice(i, i + perMeasure));
-            const renderer = new VF.Renderer(staff, VF.Renderer.Backends.SVG);
-            renderer.resize(firstExtra + measures.length * staveW + 40, 126);
+        function drawStaff(midi) {
+            const holder = $("gr-staff-el"), VF = getVexFlow();
+            holder.replaceChildren();
+            if (!VF) { holder.textContent = midiName(midi); return; }
+            const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
+            renderer.resize(220, 130);
             const context = renderer.getContext();
-            let x = 10;
-            measures.forEach((measure, measureIndex) => {
-                const width = measureIndex === 0 ? staveW + firstExtra : staveW;
-                const stave = new VF.Stave(x, 12, width);
-                if (measureIndex === 0) stave.addClef("treble").addTimeSignature("4/4");
-                stave.setContext(context).draw();
-                const tickables = [];
-                measure.forEach(chord => {
-                    try {
-                        const keys = chord.map(midi => vfKeyForMidi(midi).key);
-                        const note = new VF.StaveNote({ clef: "treble", keys, duration: "q" });
-                        chord.forEach((midi, idx) => {
-                            if (vfKeyForMidi(midi).sharp) note.addModifier(new VF.Accidental("#"), idx);
-                        });
-                        note._card = chord;
-                        tickables.push(note);
-                    } catch (e) {}
-                });
-                for (let i = tickables.length; i < perMeasure; i++) {
-                    tickables.push(new VF.StaveNote({ clef: "treble", keys: ["b/4"], duration: "qr" }));
-                }
-                const voice = new VF.Voice({ num_beats: 4, beat_value: 4 }).setStrict(false);
-                voice.addTickables(tickables);
-                try {
-                    new VF.Formatter().joinVoices([voice]).format([voice], width - (measureIndex === 0 ? firstExtra + 10 : 18));
-                    voice.draw(context, stave);
-                    tickables.forEach(tick => {
-                        if (tick._card) positions.push({ x: tick.getAbsoluteX(), card: tick._card });
-                    });
-                } catch (e) {}
-                x += width;
-            });
+            const stave = new VF.Stave(10, 25, 200);
+            stave.addClef("treble").setContext(context).draw();
+            const pitch = vfKeyForMidi(midi);
+            const note = new VF.StaveNote({clef:"treble",keys:[pitch.key],duration:"q"});
+            if (pitch.sharp) note.addModifier(new VF.Accidental("#"), 0);
+            const voice = new VF.Voice({num_beats:4,beat_value:4}).setStrict(false);
+            voice.addTickables([note]);
+            new VF.Formatter().joinVoices([voice]).format([voice], 100);
+            voice.draw(context, stave);
         }
-
-        function buildGamePiano() {
-            createPianoKeys(piano, {
-                start: difficulty === "easy" ? 60 : 48,
-                end: difficulty === "easy" ? 71 : 83,
-                centered: true,
-                onDown: noteOn,
-                onUp: noteOff
-            });
+        function showCard() {
+            answered = false; cardStarted = Date.now();
+            card.dataset.feedback = "";
+            setElementText(el("progress"), "Card " + (index + 1) + " / " + total);
+            setElementText(el("hint"), "Play the matching key");
+            if (staffMode) drawStaff(cards[index]);
+            else setElementText(el("note-name"), midiName(cards[index]));
+            updateTimer();
         }
-
-        function noteOn(midi) {
-            if (synth) {
-                try { synth.triggerAttack(midiName(midi), Tone.now(), 0.74); } catch (e) {}
-            }
-            piano?.querySelector('.key[data-midi="' + midi + '"]')?.classList.add("active-key");
-            if (!active || cardSolved) return;
-            const matched = difficulty === "easy" ? current.some(note => note % 12 === midi % 12) : current.includes(midi);
-            if (!matched) {
-                recognitionScore.judge(false, focus, "Miss");
-                mistakes.push({
-                    card: index + 1,
-                    pressed: midiName(midi),
-                    expected: current.map(midiName),
-                    elapsed_ms: Date.now() - startTime
-                });
-                return;
-            }
-            pressed.add(difficulty === "easy" ? midi % 12 : midi);
-            const needed = new Set(current.map(note => difficulty === "easy" ? note % 12 : note));
-            if (Array.from(needed).every(note => pressed.has(note)) && !cardSolved) {
-                cardSolved = true;
-                recognitionScore.judge(true, focus, "Correct");
-                setTimeout(() => { if (active && cardSolved) nextCard(); }, 160);
-            }
-        }
-
-        function noteOff(midi) {
-            if (synth) {
-                try { synth.triggerRelease(midiName(midi), Tone.now()); } catch (e) {}
-            }
-            pressed.delete(difficulty === "easy" ? midi % 12 : midi);
-            piano?.querySelector('.key[data-midi="' + midi + '"]')?.classList.remove("active-key");
-        }
-
-        function focusCard() {
-            if (!focus || !positions[index]) return;
-            focus.hidden = false;
-            focus.style.left = Math.max(0, positions[index].x - 26) + "px";
-            sheetWrap?.scrollTo({ left: Math.max(0, positions[index].x - sheetWrap.clientWidth * 0.4), behavior: "smooth" });
-        }
-
-        let cardSolved = false;
-        function setCard() {
-            cardSolved = false;
-            current = cards[index];
-            pressed.clear();
-            cardStart = Date.now();
-
-            focusCard();
-            setElementText($("gr-beat"), difficulty === "easy" ? current.map(midiName).join(" + ") : "Read the staff");
-        }
-
-        function nextCard() {
-            totalMs += Date.now() - cardStart;
-            if (cardSolved) solved++;
-            if (index + 1 >= cardTotal) {
-                endGame();
-                return;
-            }
-            index++;
-            setCard();
-        }
-
         function updateTimer() {
-            if (!active) return;
-            const remaining = StudioRound.seconds("recognition") - (Date.now()-cardStart)/1000;
-            setElementText($("gr-beat"), (difficulty==="easy" ? current.map(midiName).join(" + ")+" · " : "")+Math.max(0,Math.ceil(remaining))+"s");
-            if (remaining <= 0 && !cardSolved) {
-                recognitionScore.judge(false, focus, "Time up");
-                mistakes.push({card: index + 1, timeout: true});
-                nextCard();
+            if (!active || paused || answered) return;
+            const left = StudioRound.seconds(gameKey) - (Date.now() - cardStarted) / 1000;
+            setElementText(el("beat"), Math.max(0, Math.ceil(left)) + "s");
+            if (left <= 0) {
+                misses++; attempts.push({card:index+1, expected:midiName(cards[index]), timeout:true});
+                score.judge(false, card, "Time up");
+                card.dataset.feedback = "wrong";
+                setElementText(el("hint"), "Time up — try this note again");
+                cardStarted = Date.now();
             }
         }
-
-        let recognitionSessionId, recognitionScore;
-        function startGame() {
-            recognitionScore = StudioRound.createScore("gr");
-            difficulty = StudioRound.level("recognition");
-            show($("gr-settings"), false);
-            show($("gr-end"), false);
-            show($("gr-active"), true);
-            buildGamePiano();
-            StudioRound.start(beginRecognition, () => {
-                show($("gr-active"), false);
-                show($("gr-settings"), true);
-                $("gr-settings").querySelector("select")?.focus();
-            });
+        function nextCard() {
+            if (!active || paused || !answered) return;
+            if (++index >= total) finish();
+            else showCard();
         }
-        function beginRecognition() {
-            notesPerCard = difficulty === "hard" ? 2 : 1;
-            recognitionSessionId = newSessionId();
-            active = true;
-            index = 0;
-            solved = 0;
-            totalMs = 0;
-            mistakes = [];
-            startTime = Date.now();
-            cards = makeCards();
-            show($("gr-settings"), false);
-            show($("gr-end"), false);
-            show($("gr-active"), true);
-            renderCards();
-            clearInterval(timer);
-            timer = setInterval(updateTimer, 500);
-            setCard();
+        function noteOn(midi, source = "pointer") {
+            if (!active || paused || midi < low || midi > high || held.has(source+":"+midi)) return;
+            held.set(source+":"+midi, midi);
+            try { synth?.triggerAttack(midiName(midi), Tone.now(), .74); } catch {}
+            piano.querySelector('.key[data-midi="'+midi+'"]')?.classList.add("active-key");
+            if (answered) return;
+            const hit = midi === cards[index];
+            attempts.push({card:index+1, expected:midiName(cards[index]), pressed:midiName(midi), correct:hit});
+            score.judge(hit, card, hit ? "Correct" : "Miss");
+            card.dataset.feedback = hit ? "correct" : "wrong";
+            if (!hit) { misses++; setElementText(el("hint"), "Not quite — try again"); return; }
+            answered = true; solved++;
+            setElementText(el("hint"), "Correct!");
+            clearTimeout(advance);
+            advance = setTimeout(nextCard, 280);
         }
-
-        function endGame() {
-            if (!active) return;
-            active = false;
-            clearInterval(timer);
-            const elapsed = Math.round((Date.now() - startTime) / 1000);
-            const accuracy = Math.round((solved / Math.max(1, solved + mistakes.length)) * 100);
-            const avgSeconds = solved ? (Math.round(totalMs / solved / 100) / 10).toFixed(1) : "--";
-            StudioRound.result($("gr-report"), "recognition", recognitionScore.points, accuracy, recognitionScore.bestCombo);
-            setElementText($("gre-time"), formatTime(elapsed));
-            setElementText($("gre-avg"), avgSeconds + (avgSeconds === "--" ? "" : "s"));
-            setElementText($("gre-solved"), solved + " / " + cardTotal);
-            show($("gr-active"), false);
-            show($("gr-end"), true);
-            syncActivityToDatabase({
-                activity_type: "GAME",
-                title: "Game: Note Recognition",
-                session_id: recognitionSessionId,
-                mode_key: "game:recognition",
-                shortcut_url: "game.php?mode=recognition",
-                score: recognitionScore.points,
-                accuracy,
-                duration_seconds: elapsed,
-                summary: {
-                    game: "Note Recognition",
-                    best_streak: recognitionScore.bestCombo,
-                    difficulty,
-                    cards_solved: solved,
-                    total_cards: cardTotal,
-                    notes_per_card: notesPerCard,
-                    mistakes: mistakes.length,
-                    average_seconds_per_card: avgSeconds
+        function noteOff(midi, source = "pointer") {
+            if (!held.delete(source+":"+midi)) return;
+            if ([...held.values()].includes(midi)) return;
+            try { synth?.triggerRelease(midiName(midi), Tone.now()); } catch {}
+            piano.querySelector('.key[data-midi="'+midi+'"]')?.classList.remove("active-key");
+        }
+        function begin() {
+            difficulty = StudioRound.level(gameKey);
+            const pool = Array.from({length:12}, (_,i)=>low+i).filter(m=>difficulty!=="easy" || !isBlackKey(m));
+            cards = [];
+            for (let i=0;i<total;i++) {
+                const choices = pool.filter(m=>m!==cards[i-1]);
+                cards.push(choices[Math.floor(Math.random()*choices.length)]);
+            }
+            sessionId = newSessionId(); score = StudioRound.createScore(prefix);
+            index = solved = misses = 0; attempts = [];
+            active = true; paused = false; started = Date.now();
+            show(el("settings"), false); show(el("end"), false); show(el("active"), true);
+            showCard(); timer = setInterval(updateTimer, 200);
+        }
+        function start() {
+            stop();
+            show(el("settings"), false); show(el("end"), false); show(el("active"), true);
+            StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("select")?.focus(); });
+        }
+        function pause() {
+            if (!active || paused) return;
+            paused = true; pausedAt = Date.now();
+            clearTimeout(advance); releaseKeys();
+            StudioRound.pause({
+                resume() {
+                    const delay = Date.now()-pausedAt;
+                    started += delay; cardStarted += delay; paused = false;
+                    if (answered) advance = setTimeout(nextCard, 120);
+                    else updateTimer();
                 },
-                details: {
-                    cards: cards.map(card => card.map(midiName)),
-                    mistakes
-                }
+                restart: start,
+                exit: returnToMenu
             });
         }
-
-        $("gr-start")?.addEventListener("click", () => initAudio().then(startGame));
-        $("gr-replay")?.addEventListener("click", () => initAudio().then(startGame));
-        $("gr-back")?.addEventListener("click", () => {
-            active = false;
-            clearInterval(timer);
-            show($("gr-active"), false);
-            show($("gr-end"), false);
-            show($("gr-settings"), true);
-            if (focus) focus.hidden = true;
-        });
-        document.addEventListener("psm:game-menu", () => {
-            active = false;
-            clearInterval(timer);
-            show($("gr-active"), false);
-            show($("gr-end"), false);
-            show($("gr-settings"), true);
-            if (focus) focus.hidden = true;
-        });
-
+        function finish() {
+            const elapsed = Math.max(1, Math.round((Date.now()-started)/1000));
+            stop();
+            const accuracy = Math.round(100*solved/Math.max(1,solved+misses));
+            StudioRound.result(el("report"), gameKey, score.points, accuracy, score.bestCombo);
+            if (staffMode) {
+                setElementText($("gre-time"), formatTime(elapsed));
+                setElementText($("gre-avg"), (elapsed/total).toFixed(1)+"s");
+                setElementText($("gre-solved"), solved+" / "+total);
+            } else {
+                setElementText($("gie-time"), formatTime(elapsed));
+                setElementText($("gie-score"), solved+" / "+total);
+                setElementText($("gie-acc"), accuracy+"%");
+            }
+            show(el("active"), false); show(el("end"), true);
+            syncActivityToDatabase({
+                activity_type:"GAME", title:"Game: "+(staffMode?"Note Recognition":"Key and Note"),
+                session_id:sessionId, mode_key:staffMode?"game:recognition":"game:identify:key",
+                shortcut_url:"game.php?mode="+gameKey, score:score.points, accuracy, duration_seconds:elapsed,
+                summary:{game:staffMode?"Note Recognition":"Key and Note",difficulty,best_streak:score.bestCombo,
+                    cards_solved:solved,total_cards:total,notes_per_card:1,mistakes:misses,
+                    correct:solved,total_rounds:total,mode:staffMode?"note":"key"},
+                details:{cards:cards.map(midiName),attempts}
+            });
+        }
+        // Build once: shared piano touch listeners retain their original callbacks.
+        createPianoKeys(piano, {start:low,end:high,centered:true,showLabels:true,onDown:noteOn,onUp:noteOff});
+        el("start")?.addEventListener("click", start);
+        el("replay")?.addEventListener("click", start);
+        el("back")?.addEventListener("click", showSettings);
+        el("return")?.addEventListener("click", returnToMenu);
+        el("pause")?.addEventListener("click", pause);
+        document.addEventListener("psm:game-menu", showSettings);
         window.addEventListener("keydown", async event => {
-            if (!active || document.activeElement?.tagName === "INPUT") return;
-            if (!$("gm-recognition")?.classList.contains("active-gm")) return;
+            if (!active || paused || event.repeat || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+            if (event.key==="Escape" || event.code==="Space") { event.preventDefault(); pause(); return; }
+            if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
             const midi = currentKeyMap[event.key.toLowerCase()];
-            if (midi === undefined || event.repeat) return;
+            if (midi === undefined || midi<low || midi>high) return;
+            event.preventDefault();
             await initAudio();
-            noteOn(midi);
+            noteOn(midi, "keyboard");
         });
         window.addEventListener("keyup", event => {
             const midi = currentKeyMap[event.key.toLowerCase()];
-            if (midi !== undefined) noteOff(midi);
+            if (midi !== undefined) noteOff(midi, "keyboard");
         });
-        return startGame;
-    }
-
-    function initIdentifyGame() {
-        if (!$("gm-identify")) return;
-        let mode = "key";
-        let rounds = 10, promptStart = 0;
-        let active = false;
-        let round = 0;
-        let correct = 0;
-        let currentNote = 60;
-        let answered = false;
-        let startTime = 0;
-        let timer = null;
-        let attempts = [];
-
-        function setIdentifyMode(nextMode) {
-            mode = nextMode === "note" ? "note" : "key";
-            $("gi-tab-key")?.classList.toggle("active", mode === "key");
-            $("gi-tab-note")?.classList.toggle("active", mode === "note");
-        }
-
-        $("gi-tab-key")?.addEventListener("click", () => setIdentifyMode("key"));
-        $("gi-tab-note")?.addEventListener("click", () => setIdentifyMode("note"));
-        if (new URLSearchParams(window.location.search).get("variant") === "note") {
-            setIdentifyMode("note");
-        }
-        $("gi-rounds-down")?.addEventListener("click", () => {
-            rounds = Math.max(3, rounds <= 5 ? 3 : rounds - 5);
-            setElementText($("gi-rounds-val"), String(rounds));
+        window.addEventListener("globalMidiMessage", event => {
+            const {type,note,velocity} = event.detail || {};
+            if (type==="noteon" && velocity!==0) noteOn(note,"midi");
+            else if (type==="noteoff" || type==="noteon") noteOff(note,"midi");
         });
-        $("gi-rounds-up")?.addEventListener("click", () => {
-            rounds = Math.min(50, rounds < 5 ? 5 : rounds + 5);
-            setElementText($("gi-rounds-val"), String(rounds));
-        });
-
-        function buildRoulette() {
-            const wheel = $("gi-roulette");
-            if (!wheel) return;
-            wheel.innerHTML = "";
-            const radius = 104;
-            const center = 135;
-            NOTE_NAMES.forEach((name, index) => {
-                const angle = index / 12 * Math.PI * 2 - Math.PI / 2;
-                const button = document.createElement("button");
-                button.className = "roulette-btn";
-                button.dataset.noteIdx = String(index);
-                button.textContent = name;
-                button.style.left = center + radius * Math.cos(angle) + "px";
-                button.style.top = center + radius * Math.sin(angle) + "px";
-                button.addEventListener("click", () => answer(index));
-                wheel.appendChild(button);
-            });
-        }
-
-        function renderStaffNote(midi) {
-            const holder = $("gi-staff-el");
-            if (!holder) return;
-            const note = { midi, time: 0, name: midiName(midi) };
-            renderSimpleStaff(holder, [note], null, { height: 112, limit: 1 });
-        }
-
-        function renderPromptPiano(midi) {
-            const holder = $("gi-piano-keys");
-            if (!holder) return;
-            createPianoKeys(holder, {
-                start: 48,
-                end: 83,
-                centered: true,
-                onDown: () => {},
-                onUp: () => {}
-            });
-            holder.querySelector('.key[data-midi="' + midi + '"]')?.classList.add("active-key");
-        }
-
-        function showPrompt() {
-            promptStart = Date.now();
-            currentNote = 48 + Math.floor(Math.random() * 36);
-            answered = false;
-            const hint = $("gi-hint");
-            if (hint) {
-                hint.textContent = "";
-                hint.className = "gi-hint";
-            }
-            $("gi-roulette")?.querySelectorAll(".roulette-btn").forEach(button => button.classList.remove("correct", "wrong"));
-            setElementText($("gi-prompt-label"), mode === "key" ? "Which note is highlighted?" : "Which note is shown on the staff?");
-            if (mode === "key") {
-                show($("gi-staff-el"), false);
-                show($("gi-piano-prompt"), true);
-                renderPromptPiano(currentNote);
-                initAudio().then(() => {
-                    if (synth) {
-                        try { synth.triggerAttackRelease(midiName(currentNote), "2n", Tone.now(), 0.72); } catch (e) {}
-                    }
-                });
-            } else {
-                show($("gi-piano-prompt"), false);
-                show($("gi-staff-el"), true);
-                renderStaffNote(currentNote);
-            }
-        }
-
-        function answer(noteIndex) {
-            if (!active || answered) return;
-            answered = true;
-            const isCorrect = noteIndex === currentNote % 12;
-            const chosen = $("gi-roulette")?.querySelector('.roulette-btn[data-note-idx="' + noteIndex + '"]');
-            identifyScore.judge(isCorrect, chosen || $("gi-prompt"), isCorrect ? "Correct" : noteIndex < 0 ? "Time up" : "Miss");
-            chosen?.classList.add(isCorrect ? "correct" : "wrong");
-            if (isCorrect) {
-                correct++;
-                const hint = $("gi-hint");
-                if (hint) {
-                    hint.textContent = "Correct: " + NOTE_NAMES[noteIndex];
-                    hint.className = "gi-hint correct";
-                }
-            } else {
-                $("gi-roulette")?.querySelector('.roulette-btn[data-note-idx="' + (currentNote % 12) + '"]')?.classList.add("correct");
-                const hint = $("gi-hint");
-                if (hint) {
-                    hint.textContent = "Wrong - answer: " + NOTE_NAMES[currentNote % 12];
-                    hint.className = "gi-hint wrong";
-                }
-            }
-            attempts.push({
-                round: round + 1,
-                expected: midiName(currentNote),
-                chosen: NOTE_NAMES[noteIndex] || "Timeout",
-                correct: isCorrect
-            });
-
-            const session = identifySessionId;
-            setTimeout(() => {
-                if (!active || session !== identifySessionId) return;
-                round++;
-                if (round >= rounds) {
-                    endIdentify();
-                    return;
-                }
-
-                showPrompt();
-            }, 850);
-        }
-
-        function updateTimer() {
-            if (!active) return;
-            const remaining = StudioRound.seconds("identify") - (Date.now()-promptStart)/1000;
-            setElementText($("gi-beat"), (StudioRound.level("identify")==="easy" ? midiName(currentNote)+" · " : "")+Math.max(0,Math.ceil(remaining))+"s");
-            if (!answered && remaining <= 0) answer(-1);
-
-        }
-
-        let identifySessionId, identifyScore;
-        function startIdentify() {
-            identifyScore = StudioRound.createScore("gi");
-            show($("gi-settings"), false);
-            show($("gi-end"), false);
-            show($("gi-active"), true);
-            buildRoulette();
-            StudioRound.start(beginIdentify, () => {
-                show($("gi-active"), false);
-                show($("gi-settings"), true);
-                $("gi-settings").querySelector("select")?.focus();
-            });
-        }
-        function beginIdentify() {
-            setIdentifyMode(StudioRound.level("identify")==="hard" ? "note" : "key");
-            identifySessionId = newSessionId();
-            active = true;
-            round = 0;
-            correct = 0;
-            attempts = [];
-            startTime = Date.now();
-
-            show($("gi-settings"), false);
-            show($("gi-end"), false);
-            show($("gi-active"), true);
-            clearInterval(timer);
-            timer = setInterval(updateTimer, 500);
-            showPrompt();
-        }
-
-        function endIdentify() {
-            if (!active) return;
-            active = false;
-            clearInterval(timer);
-            const elapsed = Math.round((Date.now() - startTime) / 1000);
-            const accuracy = Math.round((correct / rounds) * 100);
-            StudioRound.result($("gi-report"), "identify", identifyScore.points, accuracy, identifyScore.bestCombo);
-            setElementText($("gie-time"), formatTime(elapsed));
-            setElementText($("gie-score"), correct + " / " + rounds);
-            setElementText($("gie-acc"), accuracy + "%");
-            show($("gi-active"), false);
-            show($("gi-end"), true);
-            syncActivityToDatabase({
-                activity_type: "GAME",
-                title: "Game: " + (mode === "key" ? "Key Mode" : "Note Mode"),
-                session_id: identifySessionId,
-                mode_key: "game:identify:" + mode,
-                shortcut_url: "game.php?mode=identify&variant=" + mode,
-                score: identifyScore.points,
-                accuracy,
-                duration_seconds: elapsed,
-                summary: {
-                    game: "Key and Note",
-                    mode,
-                    correct,
-                    total_rounds: rounds,
-                    best_streak: identifyScore.bestCombo
-                },
-                details: {
-                    attempts
-                }
-            });
-        }
-
-        $("gi-start")?.addEventListener("click", () => initAudio().then(startIdentify));
-        $("gi-replay")?.addEventListener("click", () => initAudio().then(startIdentify));
-        $("gi-back")?.addEventListener("click", () => {
-            active = false;
-            clearInterval(timer);
-            show($("gi-active"), false);
-            show($("gi-end"), false);
-            show($("gi-settings"), true);
-        });
-        document.addEventListener("psm:game-menu", () => {
-            active = false;
-            clearInterval(timer);
-            show($("gi-active"), false);
-            show($("gi-end"), false);
-            show($("gi-settings"), true);
-        });
-        return startIdentify;
+        return start;
     }
 
     document.addEventListener("DOMContentLoaded", () => {
