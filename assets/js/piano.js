@@ -2093,6 +2093,7 @@
             state.currentSession = {
                 session_id: newSessionId(),
                 midi_id: state.midiId,
+                ranked_tracks: getSelectedTrackIndices().slice().sort((a,b)=>a-b),
                 mode: "play",
                 song_name: songName,
                 song_file_name: state.songFileName || songName,
@@ -3362,59 +3363,13 @@
     function initGamePage() {
         const root = $("game-app");
         if (!root) return;
-
         syncKeySizing();
-        const menu = $("game-menu");
-        const menuBack = $("gm-menu-back");
-        const tabGroup = $("gm-tab-group");
-
-        function selectGame(mode) {
-            if (!JSON.parse(root.dataset.allowedGames || "[]").includes(mode)) return;
-            document.dispatchEvent(new CustomEvent("psm:game-menu"));
-            show(menu, false);
-            show(menuBack, true);
-            show(tabGroup, true);
-            document.querySelectorAll(".gm-tab").forEach(item => item.classList.toggle("active", item.dataset.gm === mode));
-            document.querySelectorAll(".gm-section").forEach(section => section.classList.remove("active-gm"));
-            $("gm-" + mode)?.classList.add("active-gm");
-            show($("gr-settings"), mode === "recognition");
-            show($("gr-active"), false);
-            show($("gr-end"), false);
-            show($("gi-settings"), mode === "identify");
-            show($("gi-active"), false);
-            show($("gi-end"), false);
-            initAudio().catch(() => {});
-            // Difficulty is chosen on the settings panel before starting.
-        }
-
-        function showGameMenu() {
-            document.dispatchEvent(new CustomEvent("psm:game-menu"));
-            show(menu, true);
-            show(menuBack, false);
-            show(tabGroup, false);
-            document.querySelectorAll(".gm-section").forEach(section => section.classList.remove("active-gm"));
-            document.querySelectorAll(".gm-tab").forEach(item => item.classList.remove("active"));
-        }
-
-        document.querySelectorAll(".gm-tab").forEach(tab => {
-            tab.addEventListener("click", () => {
-                selectGame(tab.dataset.gm);
-            });
-        });
-        document.querySelectorAll(".game-menu-card").forEach(card => {
-            card.addEventListener("click", () => selectGame(card.dataset.gm));
-        });
-        menuBack?.addEventListener("click", showGameMenu);
-
-        initNoteRecognitionGame();
-        initIdentifyGame();
-
-        const requestedGame = new URLSearchParams(window.location.search).get("mode");
-        if (["recognition", "identify"].includes(requestedGame)) {
-            selectGame(requestedGame);
-        } else {
-            showGameMenu();
-        }
+        const mode = root.dataset.gameMode;
+        if (!["recognition", "identify"].includes(mode)) return;
+        if (!JSON.parse(root.dataset.allowedGames || "[]").includes(mode)) return;
+        $("gm-" + mode)?.classList.add("active-gm");
+        if (mode === "recognition") initNoteRecognitionGame();
+        else initIdentifyGame();
     }
 
     // Both training games share a lifecycle, but never share round state or prompts.
@@ -3445,7 +3400,7 @@
         function showSettings() {
             stop(); show(el("active"), false); show(el("end"), false); show(el("settings"), true);
         }
-        function returnToMenu() { $("gm-menu-back")?.click(); }
+        function returnToMenu() { stop(); location.assign($("game-app").dataset.menuUrl || "game.php"); }
 
         function drawStaff(midi) {
             const holder = $("gr-staff-el"), VF = getVexFlow();
@@ -3567,7 +3522,7 @@
             syncActivityToDatabase({
                 activity_type:"GAME", title:"Game: "+(staffMode?"Note Recognition":"Key and Note"),
                 session_id:sessionId, mode_key:staffMode?"game:recognition":"game:identify:key",
-                shortcut_url:"game.php?mode="+gameKey, score:score.points, accuracy, duration_seconds:elapsed,
+                shortcut_url:staffMode?"note-recognition.php":"key-and-note.php", score:score.points, accuracy, duration_seconds:elapsed,
                 summary:{game:staffMode?"Note Recognition":"Key and Note",difficulty,best_streak:score.bestCombo,
                     cards_solved:solved,total_cards:total,notes_per_card:1,mistakes:misses,
                     correct:solved,total_rounds:total,mode:staffMode?"note":"key"},
