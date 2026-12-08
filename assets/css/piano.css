@@ -2551,3 +2551,26 @@ html[data-theme="dark"] .ranking-place[data-place="3"] { color:#e5a77d; }
 @media(max-width:1050px) { .ranking-difficulty-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:720px) { .ranking-difficulty-grid { grid-template-columns:minmax(0,1fr); } .studio-rankings-page { padding-inline:12px; } }
 @media(max-width:420px) { .ranking-song-option { grid-template-columns:minmax(0,1fr) auto; gap:8px; } .ranking-song-open { grid-column:1/-1; } }
+
+
+/* Song leaderboards stay beside the selection instead of replacing it. */
+.ranking-song-split { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0,1.25fr); gap:20px; align-items:start; }
+.ranking-song-split .ranking-song-picker,.ranking-song-split .ranking-song-board { width:100%; max-width:none; margin:0; min-width:0; }
+.ranking-song-split .ranking-song-list { max-height:70vh; overflow:auto; }
+.ranking-song-split .ranking-song-option { grid-template-columns:minmax(0,1fr) auto; gap:10px; border-left:3px solid transparent; }
+.ranking-song-split .ranking-song-option.active { border-left-color:var(--studio-accent); }
+.ranking-song-split .ranking-song-open { display:none; }
+.ranking-song-detail { min-width:0; position:sticky; top:88px; scroll-margin-top:88px; }
+.ranking-song-detail[aria-busy="true"] { opacity:.65; }
+.ranking-empty-detail .ranking-empty { padding-block:45px!important; }
+#piano-app .preplay-with-ranking { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr); gap:16px; align-items:start; }
+.preplay-setup-main { min-width:0; }
+.preplay-ranking { min-width:0; }
+.preplay-ranking-tracks { margin:0; padding:10px 16px; border-bottom:1px solid var(--studio-border); font-size:.8rem; color:var(--studio-muted); }
+.preplay-ranking-tracks:empty { display:none; }
+.preplay-ranking .ranking-board-head h3 { display:flex; align-items:center; gap:6px; }
+@media(max-width:800px) {
+ .ranking-song-split,#piano-app .preplay-with-ranking { grid-template-columns:minmax(0,1fr); }
+ .ranking-song-split .ranking-song-list { max-height:420px; }
+ .ranking-song-detail { position:static; }
+}
