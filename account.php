@@ -19,8 +19,7 @@ $summary = [
     'midi_count' => 0,
     'activity_count' => 0,
 ];
-$recentSessions = [];
-$recentProgress = [];
+$rankGroups = array_fill_keys(['A', 'B', 'C', 'D', 'F'], []);
 $recentActivities = [];
 $scheduleSummary = [
     'upcoming' => 0,
@@ -225,32 +224,31 @@ if ($user && is_database_connected()) {
         $stmt->execute(['user_id' => $profileUserId]);
         $summary['activity_count'] = (int) $stmt->fetchColumn();
 
-        $stmt = $db->prepare(
-            'SELECT ps.datetime AS session_date, ps.accuracy, m.file_name, (
-                 SELECT a.attribute FROM user_activity_log a
-                 WHERE a.user_id = ps.user_id AND a.activity_type = "PIANO_PLAY"
-                   AND JSON_VALUE(a.attribute, "$.related_session_id") = ps.session_id
-                 ORDER BY a.created_at DESC LIMIT 1
-             ) AS details
-             FROM performance_session ps
-             LEFT JOIN midi_file m ON m.midi_id = ps.midi_id
-             WHERE ps.user_id = :user_id
-             ORDER BY ps.datetime DESC, ps.session_id DESC LIMIT 5'
-        );
+        $stmt = $db->prepare('SELECT JSON_VALUE(a.attribute, "$.summary_json.rank") AS song_rank,
+                JSON_VALUE(a.attribute, "$.summary_json.song") AS recorded_title,
+                m.song_id, song.song_name
+            FROM user_activity_log a
+            LEFT JOIN performance_session ps ON ps.user_id = a.user_id
+                AND ps.session_id = JSON_VALUE(a.attribute, "$.related_session_id")
+            LEFT JOIN midi_file m ON m.midi_id = ps.midi_id
+            LEFT JOIN song ON song.song_id = m.song_id
+            WHERE a.user_id = :user_id AND a.activity_type = "PIANO_PLAY"');
         $stmt->execute(['user_id' => $profileUserId]);
-        $recentSessions = $stmt->fetchAll();
+        $bestSongs = [];
+        $ranks = array_flip(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F']);
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rank = strtoupper(trim($row['song_rank'] ?? ''));
+            $title = trim($row['song_name'] ?? $row['recorded_title'] ?? '');
+            if (!isset($ranks[$rank]) || $title === '') continue;
+            $key = $row['song_id'] ? 'song:' . $row['song_id'] : 'file:' . strtolower($title);
+            if (!isset($bestSongs[$key]) || $ranks[$rank] < $ranks[$bestSongs[$key]['rank']]) {
+                $bestSongs[$key] = ['title' => $title, 'rank' => $rank];
+            }
+        }
+        foreach ($bestSongs as $song) {
+            $rankGroups[$song['rank'][0]][] = $song;
+        }
 
-        $stmt = $db->prepare(
-            'SELECT tt.title AS topic_title, CONCAT("Part ", ts.order_index) AS section_title, up.is_completed, up.completed_at, up.last_accessed
-             FROM user_progress up
-             INNER JOIN tutorial_section ts ON ts.section_id = up.section_id
-             INNER JOIN tutorial_topic tt ON tt.tutorial_id = ts.tutorial_id
-             WHERE up.user_id = :user_id
-             ORDER BY up.last_accessed DESC
-             LIMIT 5'
-        );
-        $stmt->execute(['user_id' => $profileUserId]);
-        $recentProgress = $stmt->fetchAll();
 
         $activityAllowedPerPage = [5, 10, 20];
         $activityPerPage = (int) ($_GET['per_page'] ?? 5);
@@ -540,36 +538,47 @@ include __DIR__ . '/includes/header.php';
         <div class="card">
             <h3>Tutorial Progress</h3>
             <strong><?php echo e($summary['completed_sections']); ?> / <?php echo e($summary['total_sections']); ?></strong>
-            <p>Completed sections</p>
+            <p><?php if ($summary['total_sections'] > 0 && $summary['completed_sections'] >= $summary['total_sections']): ?>
+                <strong class="tutorial-award">★ Tutorial graduate</strong>
+            <?php else: ?>Completed sections<?php endif; ?></p>
+            <a href="<?= e(url_path('tutorial.php')) ?>">Open tutorials</a>
         </div>
 
         <div class="card">
             <h3>Performance Sessions</h3>
             <strong><?php echo e($summary['session_count']); ?></strong>
-            <p>Saved play sessions</p>
+            <p>Saved play sessions</p><a href="<?= e(url_path('piano.php?mode=history')) ?>">Open piano history</a>
         </div>
 
-        <div class="card">
-            <h3>Average Score</h3>
-            <strong><?php echo e($summary['avg_score']); ?>/100</strong>
-            <p><?php echo e($summary['avg_accuracy']); ?>% average accuracy</p>
-        </div>
 
         <div class="card">
             <h3>MIDI Library</h3>
             <strong><?php echo e($summary['midi_count']); ?></strong>
-            <p>Uploaded MIDI files</p>
+            <p>Uploaded MIDI files</p><a href="<?= e(url_path('songs.php')) ?>">Browse songs</a>
         </div>
 
         <div class="card">
             <h3>Activity Log</h3>
             <strong><?php echo e($summary['activity_count']); ?></strong>
-            <p>Saved games and piano rounds</p>
+            <p>Saved games and piano rounds</p><a href="#profile-activity">View recent activity</a>
         </div>
     </div>
 
     <section class="data-section profile-data">
-        <h2>Recent Activity</h2>
+        <h2>Song achievements</h2>
+        <p>Each song counts once, under its best recorded rank.</p>
+        <?php foreach ($rankGroups as $letter => $songs): ?>
+            <details><summary><?= e($letter) ?> · <?= count($songs) ?> <?= count($songs) === 1 ? 'song' : 'songs' ?></summary>
+                <?php if ($songs): ?><ul><?php foreach ($songs as $song): ?>
+                    <li><?= e($song['title']) ?> · <?= e($song['rank']) ?></li>
+                <?php endforeach; ?></ul><?php else: ?><p>No songs at this rank yet.</p><?php endif; ?>
+            </details>
+        <?php endforeach; ?>
+        <a href="<?= e(url_path('songs.php')) ?>">Choose a song</a>
+    </section>
+
+    <section class="data-section profile-data">
+        <h2 id="profile-activity">Recent Activity</h2>
         <?php if (!$recentActivities): ?>
             <p class="empty-state">Game rounds and piano Play sessions will appear here after they are completed while logged in.</p>
         <?php else: ?>
@@ -643,68 +652,6 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </section>
 
-    <section class="data-section profile-data">
-        <h2>Recent Performance</h2>
-        <?php if (!$recentSessions): ?>
-            <p class="empty-state">No database-backed play sessions yet. Complete a Play session in the Piano page while logged in.</p>
-        <?php else: ?>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Song</th>
-                        <th>Input</th>
-                        <th>Score</th>
-                        <th>Accuracy</th>
-                        <th>Duration</th>
-                        <th>Date</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($recentSessions as $session):
-                        $details = json_decode($session['details'] ?? '', true) ?: [];
-                        $performanceSummary = $details['summary_json'] ?? [];
-                    ?>
-                        <tr>
-                            <td><?php echo e($performanceSummary['song'] ?? $session['file_name'] ?? 'Imported MIDI'); ?></td>
-                            <td><?php echo e($performanceSummary['input_mode'] ?? '—'); ?></td>
-                            <td><?php echo e($performanceSummary['raw_score'] ?? $details['score'] ?? '—'); ?></td>
-                            <td><?php echo e($session['accuracy']); ?>%</td>
-                            <td><?php echo isset($details['duration_seconds']) ? e($details['duration_seconds']) . 's' : '—'; ?></td>
-                            <td><?php echo e($session['session_date']); ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        <?php endif; ?>
-    </section>
-
-    <section class="data-section profile-data">
-        <h2>Recent Progress</h2>
-        <?php if (!$recentProgress): ?>
-            <p class="empty-state">Tutorial progress will appear here after a logged-in user completes tracked lesson tasks.</p>
-        <?php else: ?>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Topic</th>
-                        <th>Section</th>
-                        <th>Status</th>
-                        <th>Last Access</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($recentProgress as $progress): ?>
-                        <tr>
-                            <td><?php echo e($progress['topic_title']); ?></td>
-                            <td><?php echo e($progress['section_title']); ?></td>
-                            <td><?php echo $progress['is_completed'] ? 'Completed' : 'Started'; ?></td>
-                            <td><?php echo e($progress['last_accessed']); ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        <?php endif; ?>
-    </section>
     </section>
 <?php endif; ?>
 
