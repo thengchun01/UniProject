@@ -4,6 +4,7 @@
 // JSON shape: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/monthly-commission.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -63,6 +64,8 @@ try {
         $stmt = $db->prepare('UPDATE lesson_enrollments SET proof_path = NULL WHERE enrollment_id = :eid');
         $stmt->execute(['eid' => $enrollmentId]);
     } else {
+        // Commission approval/withdrawal is handled by the monthly review API.
+        proof_del_error('Use the monthly commission proof review controls to withdraw or revoke a commission.',403);
         $lesson = $lessonsManager->getLesson($lessonId);
         if ($lesson === null || empty($lesson['commission_proof_path'])) {
             proof_del_error('No proof to delete.');
@@ -74,7 +77,7 @@ try {
 
     $proofDir = realpath(__DIR__ . '/../uploads/proofs');
     $full = realpath(__DIR__ . '/../' . $path);
-    if ($proofDir !== false && $full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
+    if (!commission_proof_referenced($db,$path) && $proofDir !== false && $full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
         @unlink($full);
     }
 
