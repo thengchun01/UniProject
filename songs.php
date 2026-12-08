@@ -68,11 +68,11 @@ $songListJson = json_encode(array_map(function($row) use ($studio, $bests) {
         'uploader'   => $row['uploader'] ?? null,
         'has_data'   => !empty($row['notes']) || !empty($row['file_path']),
     ];
-}, $songList), JSON_UNESCAPED_UNICODE);
+}, $songList), JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
 
 include __DIR__ . '/includes/header.php';
 ?>
-<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/songs.css">
+<link rel="stylesheet" href="<?= e(url_path('assets/css/songs.css').'?v='.filemtime(__DIR__.'/assets/css/songs.css')) ?>">
 
 <section class="songs-page" id="songs-page">
 
