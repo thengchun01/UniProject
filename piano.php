@@ -259,6 +259,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <section id="view-analysis" class="view-panel">
                 <div class="analysis-header">
                     <h2>Performance Results</h2>
+                    <button type="button" class="btn primary" id="result-replay" hidden>Watch replay</button>
+                    <?php if ($isStandalonePlayRoute): ?><button type="button" class="btn secondary" id="result-retry">Play again</button><?php endif; ?>
                     <p id="analysis-meta">Complete a song to see your results.</p>
                 </div>
 
@@ -317,6 +319,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                             <span id="history-replay-time">0:00 / 0:00</span>
                         </div>
                     </div>
+                    <label>Replay view <select id="replay-view"><option value="falling">Falling notes</option><option value="sheet">Sheet music</option></select></label>
+                    <canvas id="replay-falling" aria-label="Recorded notes falling toward the strike line" style="width:100%;height:200px;background:#182136;border-radius:8px"></canvas>
                     <div class="history-replay-sheet" id="history-replay-sheet" hidden>
                         <div class="history-replay-sheet-scroll" id="history-replay-sheet-scroll">
                             <div id="history-replay-playhead" class="playhead history-replay-playhead" hidden></div>
