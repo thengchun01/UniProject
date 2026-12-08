@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) {
         $error = $e instanceof PDOException && (string)$e->getCode() === '23000'
             ? 'A course with that name already exists.'
-            : ($e instanceof RuntimeException ? $e->getMessage() : 'Unable to save this change. Please check that the course request database migration has been installed.');
+            : ($e instanceof RuntimeException ? $e->getMessage() : 'Unable to save this course. Check the database connection.');
     }
 }
 
@@ -248,5 +248,4 @@ include __DIR__ . '/includes/header.php';
     renderSort();
 })();
 </script>
-</section>
 <?php include __DIR__ . '/includes/footer.php'; ?>
