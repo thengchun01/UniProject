@@ -33,5 +33,7 @@ function psm_icon_sprite(): void { ?>
 <symbol id="psm-icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="psm-icon-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
 <symbol id="psm-icon-flag" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 14 0v11c-5 4-9-4-14 0"/></symbol>
+<symbol id="psm-icon-shop" viewBox="0 0 24 24"><path d="M4 9h16l-2-5H6L4 9zm0 0v2a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0V9M5 13v7h14v-7M9 20v-5h6v5"/></symbol>
+<symbol id="psm-icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 7M3 4v8h8m1-5v5l3 2"/></symbol>
 </svg>
 <?php }
