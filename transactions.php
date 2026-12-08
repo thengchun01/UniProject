@@ -48,11 +48,12 @@ if (!in_array($lessonStatus, ['SCHEDULED', 'COMPLETED', 'CANCELLED'], true)) {
 if (!in_array($payStatus, ['UNPAID', 'PENDING', 'PAID'], true)) {
     $payStatus = '';
 }
-// Students always see every outstanding status (UNPAID and PENDING), never paid rows.
-if ($role === 'STUDENT') {
-    $payStatus = '';
-    $lessonStatus = '';
-}
+// Keep completed payments in the student's own history. Teachers must never
+// filter by a student's payment status (it would expose private information).
+$commissionFilter = $role === 'TEACHER' ? strtoupper(trim((string)($_GET['commission'] ?? ''))) : '';
+if (!in_array($commissionFilter, ['UNPAID','PENDING','PAID'], true)) $commissionFilter = '';
+if ($role === 'STUDENT') $lessonStatus = '';
+if ($role === 'TEACHER') $payStatus = '';
 
 $rows = [];
 $combos = [];
@@ -241,7 +242,7 @@ if ($txAvailable && is_database_connected()) {
                 $ows[] = 'mf.student_id = :osf';
                 $op['osf'] = $studentFilter;
             }
-            $orphanWanted = ($payStatus === '' && $lessonStatus === '' && $lessonFilter <= 0);
+            $orphanWanted = ($lessonStatus === '' && $lessonFilter <= 0);
             if ($payStatus !== '') {
                 $ows[] = 'mf.status = :opstatus';
                 $op['opstatus'] = $payStatus;
@@ -278,14 +279,6 @@ if ($txAvailable && is_database_connected()) {
             }
         } catch (Throwable $e) {
             // Orphan visibility is best-effort; enrollment combos already loaded.
-        }
-        // Students only see monthly payment records that are still outstanding.
-        if ($role === 'STUDENT') {
-            foreach ($combos as $comboKey => $combo) {
-                if (strtoupper((string) ($combo['mstatus'] ?? 'UNPAID')) === 'PAID') {
-                    unset($combos[$comboKey]);
-                }
-            }
         }
 
         // Calculate commission per lesson using each student's saved monthly fee,
@@ -583,7 +576,8 @@ function txn_qs(array $overrides): string
         'year' => $stripYear,
         'multi_months' => $multiMonthMode ? '1' : '',
         'lesson_status' => $_GET['lesson_status'] ?? '',
-        'payment' => $_GET['payment'] ?? '',
+        'payment' => $GLOBALS['role'] === 'TEACHER' ? '' : ($_GET['payment'] ?? ''),
+        'commission' => $GLOBALS['role'] === 'TEACHER' ? ($_GET['commission'] ?? '') : '',
         'teacher_id' => $_GET['teacher_id'] ?? '',
         'lesson_id' => $_GET['lesson_id'] ?? '',
         'student_id' => $_GET['student_id'] ?? '',
@@ -690,13 +684,26 @@ include __DIR__ . '/includes/header.php';
     <?php
     $teacherPendingGroups = [];
     $studentDueGroups = [];
-    foreach ($combos as $metricCombo) {
+    $studentOutstandingRecords = 0;
+    $studentPaidRecords = 0;
+    $displayCombos = $combos;
+    foreach ($combos as $metricKey => $metricCombo) {
         $metricGroupKey = $metricCombo['month'] . '|' . $metricCombo['g'];
         if ($role === 'TEACHER' && empty($metricCombo['series_paid'])) {
             $teacherPendingGroups[$metricGroupKey] = true;
         }
         if ($role === 'STUDENT' && strtoupper((string) ($metricCombo['mstatus'] ?? 'UNPAID')) !== 'PAID') {
-            $studentDueGroups[$metricGroupKey] = true;
+            if ($metricCombo['fee_id'] !== null) {
+                $studentDueGroups[$metricGroupKey] = true;
+                $studentOutstandingRecords++;
+            }
+        } elseif ($role === 'STUDENT' && $metricCombo['fee_id'] !== null) {
+            $studentPaidRecords++;
+        }
+        if ($role === 'TEACHER' && $commissionFilter !== '') {
+            $states = array_map(static fn($lesson) => strtoupper((string)($lesson['cstatus'] ?? 'UNPAID')), $metricCombo['lessons']);
+            $state = $states && count(array_filter($states, static fn($v) => $v === 'PAID')) === count($states) ? 'PAID' : (in_array('PENDING', $states, true) ? 'PENDING' : 'UNPAID');
+            if ($state !== $commissionFilter) unset($displayCombos[$metricKey]);
         }
     }
     ?>
@@ -713,9 +720,9 @@ include __DIR__ . '/includes/header.php';
             <div class="txn-total-card"><strong><?= count($teacherPendingGroups) ?></strong><span>Classes with commission pending</span></div>
         <?php else: ?>
             <div class="txn-total-card"><strong>RM <?= e(number_format(max(0, $totals['fee'] - $totals['paid']), 2)) ?></strong><span>Payment amount due</span></div>
-            <div class="txn-total-card"><strong><?= count($combos) ?></strong><span>Outstanding payment records</span></div>
+            <div class="txn-total-card"><strong><?= $studentOutstandingRecords ?></strong><span>Outstanding payment records</span></div>
             <div class="txn-total-card"><strong><?= count($studentDueGroups) ?></strong><span>Classes with payment due</span></div>
-            <div class="txn-total-card"><strong>Unpaid</strong><span>Only outstanding payments shown</span></div>
+            <div class="txn-total-card"><strong>RM <?= e(number_format($totals['paid'], 2)) ?></strong><span>Paid · <?= $studentPaidRecords ?> completed records</span></div>
         <?php endif; ?>
     </div>
 
@@ -734,12 +741,23 @@ include __DIR__ . '/includes/header.php';
                 <option value="CANCELLED" <?= $lessonStatus === 'CANCELLED' ? 'selected' : '' ?>>Cancelled</option>
             </select>
         </label>
+        <?php endif; ?>
+        <?php if ($role !== 'TEACHER'): ?>
         <label>Payment
             <select name="payment">
                 <option value="">All</option>
                 <option value="UNPAID" <?= $payStatus === 'UNPAID' ? 'selected' : '' ?>>Unpaid</option>
                 <option value="PENDING" <?= $payStatus === 'PENDING' ? 'selected' : '' ?>>Pending</option>
-                <option value="PAID" <?= $payStatus === 'PAID' ? 'selected' : '' ?>>Paid</option>
+                <option value="PAID" <?= $payStatus === 'PAID' ? 'selected' : '' ?>>Completed</option>
+            </select>
+        </label>
+        <?php else: ?>
+        <label>Commission status
+            <select name="commission">
+                <option value="">All</option>
+                <?php foreach(['UNPAID'=>'Unpaid','PENDING'=>'Pending','PAID'=>'Completed'] as $value=>$label): ?>
+                    <option value="<?= e($value) ?>" <?= $commissionFilter === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
             </select>
         </label>
         <?php endif; ?>
@@ -773,7 +791,7 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
         <?php endif; ?>
         <button type="submit" class="primary-btn">Apply</button>
-        <?php if ($lessonFilter > 0 || $studentFilter > 0 || $courseFilter > 0 || $lessonStatus !== '' || $payStatus !== '' || $teacherFilter > 0 || $months !== [$curYm]): ?>
+        <?php if ($lessonFilter > 0 || $studentFilter > 0 || $courseFilter > 0 || $lessonStatus !== '' || $payStatus !== '' || $commissionFilter !== '' || $teacherFilter > 0 || $months !== [$curYm]): ?>
             <a href="<?= e(url_path('transactions.php')); ?>" class="text-button">Clear</a>
         <?php endif; ?>
     </form>
@@ -799,10 +817,10 @@ include __DIR__ . '/includes/header.php';
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($combos)): ?>
+                <?php if (empty($displayCombos)): ?>
                     <tr><td colspan="<?= $role === 'ADMIN' ? 9 : ($role === 'STUDENT' ? 5 : 8) ?>">No transactions match this filter.</td></tr>
                 <?php else: ?>
-                    <?php foreach ($combos as $ckey => $c): ?>
+                    <?php foreach ($displayCombos as $ckey => $c): ?>
                         <?php
                         $clsLabel = $c['g'] !== '' ? '#' . substr($c['g'], 0, 8) : $c['month'];
                         $clsName = !empty($c['course_name']) ? $c['course_name'] : ($c['g'] !== '' ? ($c['dname'] ?? ('Series #' . substr($c['g'], 0, 8))) : 'One-off lessons');
