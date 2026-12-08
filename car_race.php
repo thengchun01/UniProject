@@ -76,6 +76,8 @@ include __DIR__ . '/includes/header.php';
 
 </div><!-- .race-page -->
 
+
+<script src="<?= e(url_path('assets/js/studio-round.js')) ?>"></script>
 <script src="assets/js/piano-core.js"></script>
 <script>
 /* ===================================================================
@@ -202,6 +204,7 @@ function highlightKey(midi) {
 const feedbackEl = document.getElementById('piano-feedback');
 
 function handleNote(midi) {
+    if (!gameRunning) return;
     const expected = sequence[currentStep];
     if (currentStep >= sequence.length) return; // game finished array
     
@@ -594,6 +597,9 @@ function frame(ts) {
 /* ── Game control ────────────────────────────────────────────────── */
 let raceSessionId='',raceStartedAt=0;
 function start() {
+    if (!gameRunning) StudioRound.start(beginRace);
+}
+function beginRace() {
     if(gameRunning)return;
     raceSessionId=window.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     raceStartedAt=Date.now();
