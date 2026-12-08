@@ -1,5 +1,7 @@
 # UniProject / Piano Course — Agent & Project Guide
 
+**Start here:** Follow the [before-development reading order](docs/development.md) for project requirements, installed skills and topic notes.
+
 > **Project version documented:** 0.3.6  
 > **Repository:** `thengchun01/UniProject`  
 > **Application:** PHP/MySQL web application for interactive piano learning, tutorials, MIDI practice, and performance tracking.
