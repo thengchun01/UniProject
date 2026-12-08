@@ -51,7 +51,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 <?php include 'includes/header.php'; ?>
 
 <link rel="stylesheet" href="<?= e(url_path('assets/css/sequencer.css').'?v='.filemtime(__DIR__.'/assets/css/sequencer.css')) ?>">
-<section class="piano-page" id="piano-app" data-piece-id="<?= $requestedPieceId ?>" data-can-sequence="<?= $canSequence?'1':'0' ?>" data-pre-play="<?= $isPrePlayRoute?'1':'0' ?>" data-standalone-play="<?= $isStandalonePlayRoute?'1':'0' ?>" data-pre-play-url="<?= e(url_path('pre-play.php')) ?>" data-play-url="<?= e(url_path('play.php')) ?>">
+<section class="piano-page" id="piano-app" data-piece-id="<?= $requestedPieceId ?>" data-can-sequence="<?= $canSequence?'1':'0' ?>" data-pre-play="<?= $isPrePlayRoute?'1':'0' ?>" data-standalone-play="<?= $isStandalonePlayRoute?'1':'0' ?>" data-pre-play-url="<?= e(url_path('pre-play.php')) ?>" data-play-url="<?= e(url_path('play.php')) ?>" data-game-menu-url="<?= e(url_path('game.php')) ?>">
     <span id="disp-mode" hidden>Practice</span>
     <span id="disp-note" hidden>--</span>
 
@@ -256,7 +256,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <section id="view-analysis" class="view-panel">
                 <div class="analysis-header">
                     <h2>Performance Results</h2>
-                    <?php if ($isStandalonePlayRoute): ?><button type="button" class="btn secondary" id="result-retry">Play again</button><?php endif; ?>
+                    <?php if ($isStandalonePlayRoute): ?><a class="btn secondary" href="<?= e(url_path('game.php')) ?>">Return to Games</a><button type="button" class="btn primary" id="result-retry">Play again</button><?php endif; ?>
                     <p id="analysis-meta">Complete a song to see your results.</p>
                 </div>
 
@@ -462,4 +462,5 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
         </div>
     </div>
 </dialog>
+<?php if ($isStandalonePlayRoute): ?><script src="<?= e(url_path('assets/js/studio-round.js').'?v='.filemtime(__DIR__.'/assets/js/studio-round.js')) ?>"></script><?php endif; ?>
 <?php include 'includes/footer.php'; ?>
