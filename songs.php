@@ -38,9 +38,25 @@ if ($canUpload && is_database_connected()) {
     }
 }
 
+$bests = [];
+if ($user && is_database_connected()) {
+    $bestQuery = db()->prepare('SELECT m.song_id,
+        JSON_VALUE(a.attribute, "$.summary_json.raw_score") AS points,
+        JSON_VALUE(a.attribute, "$.summary_json.rank") AS grade
+        FROM user_activity_log a JOIN performance_session ps
+          ON ps.user_id=a.user_id AND ps.session_id=JSON_VALUE(a.attribute, "$.related_session_id")
+        JOIN midi_file m ON m.midi_id=ps.midi_id
+        WHERE a.user_id=? AND a.activity_type="PIANO_PLAY" AND m.song_id IS NOT NULL
+        ORDER BY CAST(points AS UNSIGNED) DESC, a.created_at DESC');
+    $bestQuery->execute([$user['user_id']]);
+    while ($row = $bestQuery->fetch(PDO::FETCH_ASSOC)) {
+        if ($row['points'] !== null) $bests[$row['song_id']] ??= [(int)$row['points'], $row['grade'] ?? '—'];
+    }
+}
 // Encode for JS
-$songListJson = json_encode(array_map(function($row) use ($studio) {
+$songListJson = json_encode(array_map(function($row) use ($studio, $bests) {
     return [
+        'best' => $bests[$row['song_id']] ?? null,
         'midi_id'    => (int)$row['midi_id'],
         'song_id'=>(int)$row['song_id'],
         'unlocked'=>$studio['ready'] && StudioProgress::songAllowed(db(),StudioProgress::uid(),(int)$row['song_id']),
@@ -134,17 +150,15 @@ include __DIR__ . '/includes/header.php';
                         <option>Advanced</option>
                     </select>
                 </label>
-                <label>Song
+                <label>Group under an existing song (optional)
                     <select name="song_id">
-                        <option value="">Choose…</option>
+                        <option value="">Create song using the title</option>
                         <?php foreach ($songOptions as $s): ?>
                             <option value="<?= (int) $s['song_id'] ?>"><?= e($s['song_name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label>Or new song
-                    <input type="text" name="new_song" maxlength="200" placeholder="New song name (optional)">
-                </label>
+
                 <label class="btn secondary-btn songs-file-btn">Choose MIDI file<input type="file" name="midi" accept=".mid,.midi" hidden required></label>
                 <span class="songs-file-name" id="midi-file-name">No file chosen</span>
                 <button type="submit" class="primary-btn">Upload piece</button>
@@ -210,6 +224,11 @@ include __DIR__ . '/includes/header.php';
         const fileInput = upForm.querySelector('input[type="file"]');
         const fileName = document.getElementById('midi-file-name');
         if (fileInput) fileInput.addEventListener('change', () => {
+            const title = upForm.elements.title;
+            if (fileInput.files[0] && (!title.value || title.value === title.dataset.suggested)) {
+                title.value = fileInput.files[0].name.replace(/\.(mid|midi)$/i, '').slice(0, 200);
+                title.dataset.suggested = title.value;
+            }
             fileName.textContent = (fileInput.files && fileInput.files[0] && fileInput.files[0].name) || 'No file chosen';
         });
         upForm.addEventListener('submit', (e) => {
@@ -286,7 +305,7 @@ include __DIR__ . '/includes/header.php';
                 tr.dataset.lockAction=<?= json_encode(StudioProgress::uid()?'Continue tutorials':'Log in') ?>;
             }
             tr.innerHTML = `
-                <span class="col-song">${escHtml(song.name)}${song.pieces.length > 1 ? `<span class="songs-var-marker" title="${song.pieces.length} versions — select to choose">*</span>` : ''}</span>
+                <span class="col-song">${escHtml(song.name)}${song.pieces.length > 1 ? `<span class="songs-var-marker" title="${song.pieces.length} versions — select to choose">*</span>` : ''}<small style="display:block">${song.pieces[0].best ? 'Personal best · ' + Number(song.pieces[0].best[0]).toLocaleString() + ' pts · ' + escHtml(song.pieces[0].best[1]) : 'No ranked play yet'}</small></span>
                 <span class="col-diff">${song.diffs.map(d => {
                     const c = DIFF_COLOR[d] || '#888';
                     return `<span class="diff-badge" style="color:${c};border-color:${c};">${escHtml(d)}</span>`;
