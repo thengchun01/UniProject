@@ -906,7 +906,7 @@ include __DIR__ . '/includes/header.php';
                                     <?php if ($c['fee_id'] !== null): ?>
                                         <button type="button" class="action-btn delete-btn" data-mfee-del data-feeid="<?= (int) $c['fee_id'] ?>">Delete class</button>
                                     <?php elseif (!empty($c['enrollment_id']) && !empty($c['proof_lesson_id'])): ?>
-                                        <button type="button" class="action-btn delete-btn" data-txn-del="<?= (int) $c['enrollment_id'] ?>" data-lesson="<?= (int) $c['proof_lesson_id'] ?>" data-group="<?= e($c['g']) ?>">Delete</button>
+                                        <button type="button" class="action-btn delete-btn" data-txn-del="<?= (int) $c['enrollment_id'] ?>" data-lesson="<?= (int) $c['proof_lesson_id'] ?>" data-group="<?= e($c['g']) ?>">Delete class</button>
                                     <?php endif; ?>
                                 </div>
                             </td>
