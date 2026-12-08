@@ -26,7 +26,7 @@ class RhythmJudge{
  }
  pitch(n){return this.fold?n%12:n;}
  canHit(e,t){return e.status==="pending"&&t>=e.note.time-.25&&t<e.note.time+e.note.duration;}
- settle(e,result){if(e.status==="done")return;e.status="done";e.result=result;e.grade=result.grade;this.pending.delete(e);this.settled++;this.onResult(result);}
+ settle(e,result){if(e.status==="done")return;e.status="done";e.result=result;e.grade=result.grade;this.pending.delete(e);this.settled++;this.onResult(result,e.note);}
  missed(e,t){
   this.settle(e,{rhythm:true,grade:"miss",expectedMidi:e.note.midi,pressedMidi:null,correct:false,missed:true,timingDeltaMs:Math.round((t-e.note.time)*1000),timeScore:0,holdScore:0,holdCorrect:false,expectedDurationMs:Math.round(e.note.duration*1000),actualDurationMs:0,expectedTimeMs:Math.round(e.note.time*1000),timestamp_ms:Math.max(0,Math.round(t*1000))});
   this.onFeedback("Missed "+noteName(e.note.midi),"miss","miss");
