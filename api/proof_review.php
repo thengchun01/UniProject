@@ -69,7 +69,7 @@ try {
         $lessonsManager->logProof($kind==='MONTHLY_FEE'?'FEE':'COMMISSION',$kind==='COMMISSION'?$lessonId:null,null,$path,$logAction,(int)$user['user_id']);
     }
     $db->commit();
-    if ($action!=='APPROVE' && !empty($path)) {
+    if ($action!=='APPROVE' && !empty($path) && !commission_proof_referenced($db,$path)) {
         $proofDir=realpath(__DIR__.'/../uploads/proofs');
         $full=realpath(__DIR__.'/../'.$path);
         if ($proofDir!==false && $full!==false && strpos($full,$proofDir.DIRECTORY_SEPARATOR)===0 && is_file($full)) @unlink($full);
