@@ -53,21 +53,21 @@ if ($db) {
             $students = (int) $stmt->fetchColumn();
 
             $commissionTotal = 0.0;
-            $commissionPending = 0;
+            $commissionPendingGroups = [];
             if ($lessonsManager) {
-                $stmt = $db->prepare("SELECT l.commission_type,l.commission_value,l.commission_status,COALESCE(SUM(e.fee_amount),0) AS fees FROM lessons l LEFT JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.teacher_id=? GROUP BY l.lesson_id,l.commission_type,l.commission_value,l.commission_status");
+                $stmt = $db->prepare("SELECT l.lesson_id,l.lesson_date,l.recurrence_group,l.commission_type,l.commission_value,l.commission_status,COALESCE(SUM(e.fee_amount),0) AS fees FROM lessons l LEFT JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.teacher_id=? GROUP BY l.lesson_id,l.commission_type,l.commission_value,l.commission_status");
                 $stmt->execute([$id]);
                 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     [$type, $value] = $lessonsManager->resolveCommission($id, $row['commission_type'] ?? null, $row['commission_value'] ?? null);
                     $commissionTotal += $lessonsManager->commissionPayout($type, (float) $value, (float) $row['fees']);
-                    if (strtoupper((string) ($row['commission_status'] ?? '')) !== 'PAID') $commissionPending++;
+                    if (strtoupper((string) ($row['commission_status'] ?? '')) !== 'PAID') $commissionPendingGroups[substr($row['lesson_date'],0,7).'|'.($row['recurrence_group']?'G'.$row['recurrence_group']:'L'.$row['lesson_id'])]=true;
                 }
             }
             $stats = [
                 ['label' => 'My students', 'value' => $students, 'hint' => 'Students across your classes'],
                 ['label' => 'Assigned classes', 'value' => count($registered), 'hint' => 'Current and future class registrations'],
                 ['label' => 'Commission earned', 'value' => $money($commissionTotal), 'hint' => 'Calculated from your lessons'],
-                ['label' => 'Commission awaiting payment', 'value' => $commissionPending, 'hint' => 'Lessons not marked as paid'],
+                ['label' => 'Commission awaiting payment', 'value' => count($commissionPendingGroups), 'hint' => 'Monthly class commissions not completed'],
             ];
         } else {
             $id = (int) $user['user_id'];
