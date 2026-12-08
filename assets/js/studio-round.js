@@ -16,6 +16,18 @@
     }
 
     window.StudioRound = {
+        compactKeyboard(container) {
+            const keys = container?.firstElementChild;
+            const width = parseFloat(keys?.style.width);
+            if (!width) return;
+            for (const key of keys.querySelectorAll('.key')) {
+                const white = key.classList.contains('key-white');
+                key.style.left = (100 * parseFloat(key.style.left) / width) + '%';
+                key.style.width = white ? (100 / 7) + '%' : (100 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--key-w-black')) / width) + '%';
+            }
+            keys.style.width = 'min(100%, ' + width + 'px)';
+            keys.style.margin = '0 auto';
+        },
         closePause() {
             const dialog = document.querySelector('.studio-game-pause');
             if (dialog) { dialog.close(); dialog.remove(); }
