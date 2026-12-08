@@ -608,7 +608,13 @@ function frame(ts) {
 /* ── Game control ────────────────────────────────────────────────── */
 let raceSessionId='',raceStartedAt=0;
 function start() {
-    if (!gameRunning) StudioRound.start(beginRace);
+    if (gameRunning) return;
+    const overlay = document.getElementById('race-overlay');
+    overlay.style.display = 'none';
+    StudioRound.start(beginRace, () => {
+        overlay.style.display = 'flex';
+        overlay.querySelector('select')?.focus();
+    });
 }
 function beginRace() {
     if(gameRunning)return;
@@ -703,6 +709,7 @@ window.addEventListener('DOMContentLoaded', () => {
     sequence = buildSequence();
     renderStaff();
     document.getElementById('stat-total').textContent = SEQ_LENGTH;
+    start();
 });
 
 window.addEventListener('resize', () => {
