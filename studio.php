@@ -90,7 +90,7 @@ include __DIR__ . '/includes/header.php';
 
         <div class="workspace-stat-grid studio-stat-grid">
             <article class="workspace-stat-card"><span>Tutorial sections</span><strong><?= $studioStats['completed'] ?> / <?= $studioStats['total'] ?></strong><small><?= $progressPercent ?>% completed</small></article>
-            <article class="workspace-stat-card"><span>Piano sessions</span><strong><?= $studioStats['sessions'] ?></strong><small>Saved practice sessions</small></article>
+            <article class="workspace-stat-card"><span>Recorded piano sessions</span><strong><?= $studioStats['sessions'] ?></strong><small>Saved performance results</small></article>
             <article class="workspace-stat-card"><span>Average accuracy</span><strong><?= number_format($studioStats['accuracy'], 1) ?>%</strong><small>Across recorded sessions</small></article>
         </div>
     <?php else: ?>
@@ -120,9 +120,9 @@ include __DIR__ . '/includes/header.php';
 
         <?php if ($user): ?>
         <section class="workspace-panel">
-            <div class="workspace-panel-heading"><div><p class="eyebrow">PRACTICE HISTORY</p><h2>Recent piano sessions</h2></div><a class="text-button secondary" href="<?= e(url_path('piano.php')) ?>">Open piano</a></div>
+            <div class="workspace-panel-heading"><div><p class="eyebrow">PRACTICE HISTORY</p><h2>Recent performances</h2></div><a class="text-button secondary" href="<?= e(url_path('game-history.php?game=song_rhythm')) ?>">View history</a></div>
             <?php if (!$studioStats['recent']): ?>
-                <div class="workspace-empty"><strong>Your first session is waiting</strong><p>Start practising on the virtual piano and your saved sessions will appear here.</p></div>
+                <div class="workspace-empty"><strong>Your first session is waiting</strong><p>Complete a scored Song Rhythm session to see your saved performance here.</p></div>
             <?php else: ?>
                 <div class="workspace-list">
                     <?php foreach ($studioStats['recent'] as $session): ?>
