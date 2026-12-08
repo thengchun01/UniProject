@@ -21,7 +21,8 @@ $canPlayIdentify=$allowed['identify'];$identifyMsg=$messages['identify'];
 $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
 $routes=['recognition'=>'note-recognition.php','identify'=>'key-and-note.php'];
 $mode=defined('PSM_GAME_MODE')?PSM_GAME_MODE:'';
-if (!$mode && isset($routes[$_GET['mode']??''])) redirect_to($routes[$_GET['mode']]);
+$legacyMode=is_string($_GET['mode']??null)?$_GET['mode']:'';
+if (!$mode && isset($routes[$legacyMode])) redirect_to($routes[$legacyMode]);
 if ($mode && empty($allowed[$mode])) { flash_set('error','Unlock this game first.'); redirect_to('game.php'); }
 include __DIR__.'/includes/header.php';
 ?>
@@ -38,7 +39,7 @@ include __DIR__.'/includes/header.php';
             <div class="studio-hero-actions">
                 <?php if($mode): ?><a class="btn secondary" id="gm-menu-back" href="<?= e(url_path('game.php')) ?>">Game Menu</a><?php endif; ?>
                 <a href="<?= e(url_path('game-history.php')) ?>" class="btn secondary"><?= psm_icon('history') ?> History</a>
-                <a href="rankings.php" class="btn primary">View Rankings</a>
+                <a href="<?= e(url_path('rankings.php'.($mode?'?game='.rawurlencode($mode):''))) ?>" class="btn primary">View Rankings</a>
             </div>
         </div>
 
