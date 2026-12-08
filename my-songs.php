@@ -47,6 +47,20 @@ include __DIR__.'/includes/header.php';
         </nav>
         <p class="songs-selection-hint">Select a saved MIDI to preview it. To add a new song, visit <a href="<?= e(url_path('my-songs.php#personal-upload')) ?>">My Songs</a>.</p>
     <?php endif; ?>
+    <?php if (!$rhythmSelect): ?>
+        <section class="songs-upload personal-song-upload" id="personal-upload" aria-label="Upload a personal song">
+            <h2>Add to My Songs</h2>
+            <p class="songs-upload-hint">Your MIDI files are private to your account. Up to 2 MB per file.</p>
+            <form id="personal-midi-upload-form" method="post" enctype="multipart/form-data" action="<?= e(url_path('api/midi_upload.php')) ?>">
+                <input type="hidden" name="library" value="personal">
+                <label>Title (optional)<input type="text" name="title" maxlength="200" placeholder="Use file name if blank"></label>
+                <label>MIDI file<input type="file" name="midi" accept=".mid,.midi" required></label>
+                <label>Difficulty<select name="difficulty" required><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+                <button type="submit" class="primary-btn" <?= count($pieces)>=$slots?'disabled':'' ?>>Upload MIDI</button>
+            </form>
+            <p class="songs-selection-hint"><?= count($pieces) ?> / <?= $slots ?> slots used · <a href="<?= e(url_path('shop.php')) ?>">Studio Shop</a></p>
+        </section>
+    <?php endif; ?>
     <?php if (!$pieces): ?>
         <div class="songs-empty">
             <div class="songs-empty-icon"><?= psm_icon('music') ?></div>
@@ -93,20 +107,7 @@ include __DIR__.'/includes/header.php';
             <div class="songs-no-results" id="personal-no-results" hidden><p>No songs match your search.</p></div>
         </div>
     <?php endif; ?>
-    <?php if (!$rhythmSelect): ?>
-        <section class="songs-upload personal-song-upload" id="personal-upload" aria-label="Upload a personal song">
-            <h2>Add to My Songs</h2>
-            <p class="songs-upload-hint">Your MIDI files are private to your account. Up to 2 MB per file.</p>
-            <form method="post" enctype="multipart/form-data" action="<?= e(url_path('api/midi_upload.php')) ?>">
-                <input type="hidden" name="library" value="personal">
-                <label>Title (optional)<input type="text" name="title" maxlength="200" placeholder="Use file name if blank"></label>
-                <label>MIDI file<input type="file" name="midi" accept=".mid,.midi" required></label>
-                <label>Difficulty<select name="difficulty" required><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
-                <button type="submit" class="primary-btn" <?= count($pieces)>=$slots?'disabled':'' ?>>Upload MIDI</button>
-            </form>
-            <p class="songs-selection-hint"><?= count($pieces) ?> / <?= $slots ?> slots used · <a href="<?= e(url_path('shop.php')) ?>">Studio Shop</a></p>
-        </section>
-    <?php endif; ?>
+
 </section>
 <script>
 (() => {
