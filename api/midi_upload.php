@@ -17,7 +17,8 @@ function midi_upload_error(string $message, int $status = 400): void
 }
 
 $user = current_user();
-if (!$user || !in_array($user['role'], ['ADMIN', 'TEACHER'], true)) {
+$personal = ($_POST['library'] ?? '') === 'personal';
+if (!$user || (!$personal && !in_array($user['role'], ['ADMIN', 'TEACHER'], true))) {
     midi_upload_error('Only teachers can upload library pieces.', 403);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -28,6 +29,7 @@ if (!is_database_connected()) {
 }
 
 $title = trim($_POST['title'] ?? '');
+if ($title === '') $title = mb_substr(pathinfo($_FILES['midi']['name'] ?? '', PATHINFO_FILENAME), 0, 200);
 if ($title === '' || mb_strlen($title) > 200) {
     midi_upload_error('Give the piece a title (1–200 characters).');
 }
@@ -56,8 +58,17 @@ if ($head !== 'MThd') {
     midi_upload_error('That file is not a valid MIDI file.');
 }
 
+if ($personal) {
+    $payload = file_get_contents($file['tmp_name']);
+    if ($payload === false) midi_upload_error('Could not read the MIDI file.');
+    $stmt = db()->prepare('INSERT INTO midi_file (user_id, file_name, file_size, difficulty, notes) VALUES (?, ?, ?, ?, ?)');
+    $stmt->execute([$user['user_id'], $title, $file['size'], $difficulty, json_encode(['personal_midi' => base64_encode($payload)])]);
+    redirect_to('my-songs.php');
+    exit;
+}
+
 $songId = (int) ($_POST['song_id'] ?? 0);
-$newSong = trim($_POST['new_song'] ?? '');
+$newSong = trim($_POST['new_song'] ?? $title);
 $db = db();
 if ($songId > 0) {
     $stmt = $db->prepare('SELECT song_id FROM song WHERE song_id = :id');
