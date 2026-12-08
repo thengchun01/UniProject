@@ -186,6 +186,7 @@ PianoCore.createPianoKeys(pianoContainer, {
         pianoContainer.querySelector('.key[data-midi="'+midi+'"]')?.classList.remove('active-key');
     }
 });
+StudioRound.compactKeyboard(pianoContainer);
 
 /* ── Staff rendering ─────────────────────────────────────────────── */
 function renderStaff() {
