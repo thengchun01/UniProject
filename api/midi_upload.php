@@ -61,8 +61,21 @@ if ($head !== 'MThd') {
 if ($personal) {
     $payload = file_get_contents($file['tmp_name']);
     if ($payload === false) midi_upload_error('Could not read the MIDI file.');
-    $stmt = db()->prepare('INSERT INTO midi_file (user_id, file_name, file_size, difficulty, notes) VALUES (?, ?, ?, ?, ?)');
+    $db = db();
+    $db->beginTransaction();
+    $lock = $db->prepare('SELECT user_id FROM users WHERE user_id=? FOR UPDATE');
+    $lock->execute([$user['user_id']]);
+    $used = $db->prepare('SELECT COUNT(*) FROM midi_file WHERE user_id=? AND song_id IS NULL AND JSON_EXISTS(notes, "$.personal_midi")');
+    $used->execute([$user['user_id']]);
+    if ((int)$used->fetchColumn() >= StudioProgress::slots($db,(int)$user['user_id'],'midi_slot')) {
+        $db->rollBack();
+        flash_set('error','My Songs is full. Additional slots are available in the Studio Shop.');
+        redirect_to('my-songs.php');
+        exit;
+    }
+    $stmt = $db->prepare('INSERT INTO midi_file (user_id, file_name, file_size, difficulty, notes) VALUES (?, ?, ?, ?, ?)');
     $stmt->execute([$user['user_id'], $title, $file['size'], $difficulty, json_encode(['personal_midi' => base64_encode($payload)])]);
+    $db->commit();
     redirect_to('my-songs.php');
     exit;
 }
