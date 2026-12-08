@@ -2296,3 +2296,24 @@ dialog.psm-modal-top-layer:not([open]) { display:none; }
 html[data-theme="dark"] .sched-account-message.is-error { color:#fca5a5; }
 html[data-theme="dark"] .sched-account-message.is-success { color:#86efac; }
 @media(max-width:540px){.sched-account-grid{grid-template-columns:1fr;}}
+
+
+/* Shared accessibility: retain keyboard focus, and let page links wrap on narrow screens. */
+.site-content :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible,
+.topnav :is(a,button):focus-visible,
+dialog :is(a,button,input,select,textarea,summary):focus-visible {
+    outline:2px solid var(--primary-color);
+    outline-offset:3px;
+}
+.site-content :is(h1,h2,h3) { overflow-wrap:anywhere; }
+.workspace-stat-card strong,.teacher-permission-row strong { overflow-wrap:anywhere; }
+.topnav .nav-links a { white-space:nowrap; }
+@media (min-width:769px) and (max-width:1050px) {
+    .topnav > .nav-main .nav-links { justify-content:center; row-gap:3px; }
+    .topnav .nav-links a { padding:6px 7px; }
+}
+@media(max-width:600px) {
+    .site-content .teacher-match-table { max-width:100%; }
+    .courses-tabs { flex-wrap:wrap; }
+    .courses-tabs a { flex:1 1 auto; min-width:0; }
+}
