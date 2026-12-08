@@ -25,11 +25,6 @@ include __DIR__ . '/includes/header.php';
                 <span class="hud-unit">km/h</span>
             </div>
             <div class="hud-stat">
-                <span class="hud-label">Distance</span>
-                <span class="hud-value dist" id="hud-dist">0</span>
-                <span class="hud-unit">m</span>
-            </div>
-            <div class="hud-stat">
                 <span class="hud-label">Time</span>
                 <span class="hud-value timer" id="hud-timer">60</span>
                 <span class="hud-unit">s</span>
@@ -40,6 +35,10 @@ include __DIR__ . '/includes/header.php';
 
     <!-- ── Race Canvas ────────────────────────────────────────── -->
     <div class="canvas-wrap">
+        <div class="round-hud" aria-label="Live score">
+            <span>Score <b id="race-points">0</b></span>
+            <span>Combo <b id="race-combo">0×</b></span>
+        </div>
         <canvas id="race-canvas"></canvas>
     </div>
 
@@ -69,7 +68,7 @@ include __DIR__ . '/includes/header.php';
         <div class="overlay-icon"><?= psm_icon('car') ?></div>
         <div class="overlay-title" id="overlay-title">Piano Race</div>
         <?php $roundKey='car_race'; include __DIR__.'/includes/games/difficulty.php'; ?>
-        <div class="overlay-sub"  id="overlay-sub">Play the highlighted notes to speed up your car!</div>
+        <div class="overlay-sub"  id="overlay-sub">Play the notes to accelerate. Each metre earns one point.</div>
         <div class="overlay-result" id="overlay-result" style="display:none"></div>
         <button class="btn-race-start" id="btn-start" onclick="RaceGame.start()">Start Race</button>
         <button class="btn-race-restart" id="btn-restart" onclick="RaceGame.restart()" style="display:none">↺ Play Again</button>
@@ -106,7 +105,9 @@ let carSpeed = 0, distance = 0;
 let noteLeft = 8;
 let timeLeft = GAME_DURATION;
 let correctCount = 0, wrongCount = 0;
-let combo = 0;
+let combo = 0, bestCombo = 0;
+const comboDisplay = document.getElementById("race-combo");
+const racePoints = document.getElementById("race-points");
 let gameRunning = false;
 let shakeTimer  = 0;      // frames remaining for car shake
 let flashTimer  = 0;      // frames remaining for colour flash
@@ -212,9 +213,12 @@ function handleNote(midi) {
     
     const [W, H] = [canvas.width/(window.devicePixelRatio||1), canvas.height/(window.devicePixelRatio||1)];
 
+    StudioRound.hitSound(midi === expected);
     if (midi === expected) {
         correctCount++;
         combo++;
+        bestCombo = Math.max(bestCombo, combo);
+        comboDisplay.textContent = combo + "×";
         carSpeed = Math.min(MAX_SPEED, carSpeed + BOOST_CORRECT);
         spawnBoostParticles();
         
@@ -238,6 +242,7 @@ function handleNote(midi) {
     } else {
         wrongCount++;
         combo = 0;
+        comboDisplay.textContent = "0×";
         carSpeed = Math.max(0, carSpeed - PENALTY_WRONG);
         shakeTimer = 18; flashColor = '#ef4444'; flashTimer = 8;
         spawnObstacle();
@@ -246,7 +251,7 @@ function handleNote(midi) {
             x: 130 + (Math.random()-0.5)*20, 
             y: H * 0.70 - 40,
             vx: (Math.random()-0.5)*1, vy: -1.5, life: 1.0,
-            text: 'Miss!', color: '#ef4444', scale: 1.0
+            text: midi < 0 ? 'Time up!' : 'Miss!', color: '#ef4444', scale: 1.0
         });
 
         feedbackEl.style.color = '#ef4444';
@@ -566,8 +571,8 @@ function frame(ts) {
 
     // HUD update
     document.getElementById('hud-speed').textContent = Math.round(carSpeed);
-    document.getElementById('hud-dist').textContent  = Math.round(distance);
-    document.getElementById('hud-timer').textContent = Math.ceil(timeLeft)+'s · Note '+Math.ceil(noteLeft)+'s';
+    racePoints.textContent = Math.round(distance);
+    document.getElementById('hud-timer').textContent = Math.ceil(timeLeft)+'s · Note '+Math.ceil(noteLeft);
     
     // Smooth scroll the staff
     const staffEl = document.getElementById('staff-container');
@@ -629,6 +634,9 @@ function beginRace() {
     timeLeft     = GAME_DURATION;
     correctCount = 0;
     combo        = 0;
+    bestCombo = 0;
+    comboDisplay.textContent = '0×';
+    racePoints.textContent = '0';
     obstacles    = [];
     particles    = [];
     floatingTexts= [];
@@ -659,7 +667,7 @@ function beginRace() {
 function endGame() {
     if(!gameRunning)return;
     gameRunning = false;
-    fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
+    fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,summary:{best_streak:bestCombo,distance_m:Math.round(distance)},score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
     if (animId) { cancelAnimationFrame(animId); animId = null; }
 
     // Draw final frame static
@@ -673,7 +681,7 @@ function endGame() {
     document.getElementById('overlay-sub').style.display  = 'none';
     const res = document.getElementById('overlay-result');
     res.style.display = 'block';
-    res.innerHTML = `<strong class="round-report">${StudioRound.report("car_race", Math.round(distance), Math.round(100*correctCount/Math.max(1,correctCount+wrongCount)))}</strong>
+    res.innerHTML = `<div class="round-report"></div>
         <div class="result-row"><?= psm_icon('car') ?> Distance: <strong>${Math.round(distance)} m</strong></div>
         <div class="result-row"><?= psm_icon('check') ?> Correct: <strong>${correctCount}</strong></div>
         <div class="result-row"><?= psm_icon('close') ?> Wrong: <strong>${wrongCount}</strong></div>
@@ -681,6 +689,8 @@ function endGame() {
     `;
     document.getElementById('btn-start').style.display   = 'none';
     document.getElementById('btn-restart').style.display = 'inline-block';
+    racePoints.textContent = Math.round(distance);
+    StudioRound.result(res.querySelector('.round-report'), 'car_race', Math.round(distance), Math.round(100 * correctCount / Math.max(1, correctCount + wrongCount)), bestCombo);
     overlay.style.display = 'flex';
 
     pianoContainer.querySelectorAll('.train-hint').forEach(k => k.classList.remove('train-hint'));
