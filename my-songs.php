@@ -21,8 +21,9 @@ include __DIR__.'/includes/header.php';
 </div>
 <form class="library-upload" method="post" enctype="multipart/form-data" action="<?= e(url_path('api/midi_upload.php')) ?>">
 <input type="hidden" name="library" value="personal"><input type="hidden" name="difficulty" value="Beginner">
-<h2>Upload MIDI</h2>
-<label>MIDI file (up to 2 MB) <input type="file" name="midi" accept=".mid,.midi" required></label>
+<h2>Add to My Songs</h2>
+<label class="library-file-picker">Choose a MIDI file<input type="file" name="midi" accept=".mid,.midi" aria-describedby="personal-midi-limit" required></label>
+<small id="personal-midi-limit">.mid or .midi · Up to 2 MB</small>
 <button class="btn primary">Upload MIDI</button>
 </form>
 </section>
