@@ -4,6 +4,7 @@
 // JSON shape: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/monthly-commission.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -101,7 +102,10 @@ try {
         if ($lesson === null) {
             proof_error('Lesson not found.');
         }
-        if (($lesson['commission_status'] ?? 'UNPAID') !== 'UNPAID') proof_error('Only unpaid commissions accept a new proof.');
+        $db->beginTransaction();
+        $group=monthly_commission_state(monthly_commission_rows($db,$lessonId,true));
+        if ($group['state']!=='UNPAID' || !$group['teacher_id']) { $db->rollBack(); proof_error('Only unpaid monthly commissions with an assigned teacher accept a new proof.'); }
+        $lessonId=$group['id'];
         $target = 'commission_' . $lessonId . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
     }
 
@@ -123,15 +127,14 @@ try {
         );
         $stmt->execute(['path' => $relPath, 'eid' => $enrollmentId]);
     } else {
-        $stmt = $db->prepare(
-            "UPDATE lessons SET commission_proof_path = :path,
-              commission_status = 'PENDING'
-             WHERE lesson_id = :lid AND COALESCE(commission_status,'UNPAID') = 'UNPAID'"
-        );
-        $stmt->execute(['path' => $relPath, 'lid' => $lessonId]);
+        $holders=implode(',',array_fill(0,count($group['ids']),'?'));
+        $stmt=$db->prepare("UPDATE lessons SET commission_proof_path=?, commission_status='PENDING' WHERE lesson_id IN ($holders) AND COALESCE(commission_status,'UNPAID')='UNPAID'");
+        $stmt->execute(array_merge([$relPath],$group['ids']));
     }
 
-    if ($stmt->rowCount() !== 1) {
+    $expectedCount=$kind==='COMMISSION'?count($group['ids']):1;
+    if ($stmt->rowCount() !== $expectedCount) {
+        if($db->inTransaction())$db->rollBack();
         @unlink($dest);
         proof_error('Transaction status changed. Refresh before uploading again.',409);
     }
@@ -145,7 +148,9 @@ try {
         (int) $user['user_id']
     );
 
+    if($db->inTransaction())$db->commit();
     echo json_encode(['success' => true, 'data' => ['path' => $relPath]]);
 } catch (Throwable $e) {
+    if($db->inTransaction())$db->rollBack();
     proof_error('Unable to upload proof.', 500);
 }
