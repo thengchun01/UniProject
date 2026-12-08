@@ -59,7 +59,7 @@ try {
         // Only shared library versions appear in public rankings.
         $q=$db->prepare("SELECT m.midi_id,m.file_name,m.difficulty,s.song_name FROM midi_file m JOIN song s ON s.song_id=m.song_id
             WHERE (m.file_path IS NOT NULL AND m.file_path<>'' OR m.notes IS NOT NULL AND m.notes<>'')
-            AND (s.song_name LIKE ? OR m.file_name LIKE ?) ORDER BY s.song_name,m.file_name,m.midi_id LIMIT 51");
+            AND (s.song_name LIKE ? OR m.file_name LIKE ?) ORDER BY LOWER(s.song_name),CASE LOWER(TRIM(m.difficulty)) WHEN 'easy' THEN 1 WHEN 'beginner' THEN 1 WHEN 'medium' THEN 2 WHEN 'intermediate' THEN 2 WHEN 'hard' THEN 3 WHEN 'advanced' THEN 3 ELSE 4 END,LOWER(m.file_name),m.midi_id LIMIT 51");
         $like='%'.$search.'%';$q->execute([$like,$like]);$pieces=$q->fetchAll(PDO::FETCH_ASSOC);
         $catalogMore=count($pieces)>50;if($catalogMore)array_pop($pieces);
         if($pieceId){
@@ -77,7 +77,7 @@ try {
                 JOIN users u ON u.user_id=a.user_id";
             $q=$db->prepare("SELECT JSON_VALUE(a.attribute,'$.summary_json.ranked_tracks') AS tracks,COUNT(DISTINCT a.user_id) AS players $join WHERE $where GROUP BY tracks ORDER BY players DESC,tracks");
             $q->execute([$pieceId]);$trackOptions=$q->fetchAll(PDO::FETCH_ASSOC);
-            if(!in_array($trackKey,array_column($trackOptions,'tracks'),true))$trackKey=$trackOptions[0]['tracks']??'';
+            if(!preg_match('/^[0-9]+(?:,[0-9]+)*$/D',$trackKey) || strlen($trackKey)>512)$trackKey=$trackOptions[0]['tracks']??'';
             if($trackKey!==''){
                 $q=$db->prepare("WITH attempts AS (
                     SELECT a.activity_id,a.user_id,u.username,
@@ -119,28 +119,73 @@ include __DIR__.'/includes/header.php';
     </nav>
     <?php if($error): ?><p class="empty-state-block">Rankings are currently unavailable. Please try again.</p>
     <?php elseif($songMode): ?>
-        <?php if(!$piece): ?>
+        <div class="ranking-song-split" id="ranking-song-split">
         <section class="ranking-song-picker">
             <h2>Song Rhythm</h2><p>Choose a shared song version, then a track combination. Scores are compared only within the same arrangement and selection.</p>
             <form method="get" class="ranking-search"><input type="hidden" name="game" value="song_rhythm"><label for="ranking-song-search">Search songs or versions</label><input id="ranking-song-search" type="search" name="q" value="<?= e($search) ?>" placeholder="Search the song collection"><button class="btn secondary" type="submit"><?= psm_icon('search') ?> Search</button></form>
             <?php if($pieces): ?>
-                <div class="ranking-song-list">
+                <div class="ranking-song-list" id="ranking-song-list">
                     <?php foreach($pieces as $p): ?><a class="ranking-song-option<?= (int)$p['midi_id']===$pieceId?' active':'' ?>" href="<?= e(ranking_url(['game'=>'song_rhythm','piece_id'=>(int)$p['midi_id'],'q'=>$search])) ?>"><span><?= e($p['song_name']) ?><small><?= e($p['file_name']) ?></small></span><span class="diff-badge"><?= e($p['difficulty']?:'Standard') ?></span><span class="ranking-song-open">View <?= psm_icon('external') ?></span></a><?php endforeach; ?>
                 </div>
                 <?php if($catalogMore): ?><p class="history-note">Showing the first 50 matching versions. Refine your search to find another version.</p><?php endif; ?>
             <?php else: ?><p class="ranking-empty">No matching song versions.</p><?php endif; ?>
         </section>
-        <?php endif; ?>
+        <div class="ranking-song-detail" id="ranking-song-detail" aria-live="polite">
         <?php if($piece): ?>
             <section class="ranking-board ranking-song-board">
-                <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>'song_rhythm','q'=>$search])) ?>">Change song</a></div>
-                <?php if($trackOptions): ?>
-                    <form method="get" class="ranking-track-form"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="piece_id" value="<?= $pieceId ?>"><input type="hidden" name="q" value="<?= e($search) ?>"><label for="ranking-tracks">Track combination</label><select id="ranking-tracks" name="tracks"><?php foreach($trackOptions as $t): ?><option value="<?= e($t['tracks']) ?>" <?= $trackKey===$t['tracks']?'selected':'' ?>><?= e(ranking_track_label($t['tracks'])) ?> · <?= (int)$t['players'] ?> players</option><?php endforeach; ?></select><button class="btn secondary" type="submit">View rankings</button></form>
+                <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>'song_rhythm','q'=>$search])) ?>" data-ranking-clear>Clear</a></div>
+                <?php if($trackOptions||$trackKey!==''): ?>
+                    <form method="get" class="ranking-track-form"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="piece_id" value="<?= $pieceId ?>"><input type="hidden" name="q" value="<?= e($search) ?>"><label for="ranking-tracks">Track combination</label><select id="ranking-tracks" name="tracks"><?php if($trackKey!==''&&!in_array($trackKey,array_column($trackOptions,'tracks'),true)): ?><option value="<?= e($trackKey) ?>"><?= e(ranking_track_label($trackKey)) ?> · 0 players</option><?php endif; ?><?php foreach($trackOptions as $t): ?><option value="<?= e($t['tracks']) ?>" <?= $trackKey===$t['tracks']?'selected':'' ?>><?= e(ranking_track_label($t['tracks'])) ?> · <?= (int)$t['players'] ?> players</option><?php endforeach; ?></select><button class="btn secondary" type="submit">View rankings</button></form>
                     <?php ranking_rows($songRows,$uid); ?>
                 <?php else: ?><p class="ranking-empty">No comparable scores yet. Complete this version to enter its leaderboard.</p><?php endif; ?>
                 <p class="history-note">Older sessions without saved track selections and private MIDI uploads remain in personal History, not the public rankings.</p>
             </section>
+            <?php if($trackKey!==''): $params=['game'=>'song_rhythm','piece_id'=>$pieceId,'tracks'=>$trackKey,'q'=>$search]; ?>
+            <div class="history-pagination"><?php if($page>1): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page-1])) ?>">Previous</a><?php endif; ?><span>Page <?= $page ?></span><?php if($more): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page+1])) ?>">Next</a><?php endif; ?></div>
+            <?php endif; ?>
+        <?php else: ?>
+            <section class="ranking-board ranking-empty-detail"><div class="ranking-board-head"><h2>Song leaderboard</h2></div><p class="ranking-empty">Select a song version from the list to view its rankings here.</p></section>
         <?php endif; ?>
+        </div>
+        </div>
+        <script>
+        (() => {
+            const split=document.getElementById('ranking-song-split'), detail=document.getElementById('ranking-song-detail');
+            if(!split||!detail)return;
+            let sequence=0;
+            async function open(url) {
+                const request=++sequence;
+                detail.setAttribute('aria-busy','true');
+                try {
+                    const response=await fetch(url,{credentials:'same-origin'});
+                    if(!response.ok)throw Error('Unable to load ranking');
+                    const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+                    const next=doc.getElementById('ranking-song-detail');
+                    if(request!==sequence)return;
+                    if(!next)throw Error('Ranking unavailable');
+                    detail.replaceChildren(...Array.from(next.childNodes));
+                    const selected=new URL(url,location.href).searchParams.get('piece_id');
+                    split.querySelectorAll('.ranking-song-option').forEach(a=>{
+                        const active=new URL(a.href).searchParams.get('piece_id')===selected;
+                        a.classList.toggle('active',active);
+                        if(active)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');
+                    });
+                    history.replaceState(null,'',url);
+                    if(matchMedia('(max-width: 800px)').matches)detail.scrollIntoView({block:'start',behavior:'smooth'});
+                }catch(error){if(request===sequence)location.assign(url);}
+                finally{if(request===sequence)detail.removeAttribute('aria-busy');}
+            }
+            split.addEventListener('click',event=>{
+                const a=event.target.closest('a');
+                if(!a||(!a.matches('.ranking-song-option,[data-ranking-clear]')&&!a.closest('#ranking-song-detail .history-pagination'))||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+                event.preventDefault();open(a.href);
+            });
+            split.addEventListener('submit',event=>{
+                if(!event.target.matches('.ranking-track-form'))return;
+                event.preventDefault();const url=new URL(location.pathname,location.href);url.search=new URLSearchParams(new FormData(event.target)).toString();open(url.href);
+            });
+        })();
+        </script>
     <?php elseif($full): ?>
         <section class="ranking-board">
             <div class="ranking-board-head"><div><p class="eyebrow"><?= e($levels[$level]) ?></p><h2><?= psm_icon($games[$game][1]) ?> <?= e($games[$game][0]) ?></h2></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>$game])) ?>">All difficulties</a></div>
@@ -163,7 +208,7 @@ include __DIR__.'/includes/header.php';
         <?php endforeach; ?>
         <p class="history-note">Ranked by score, then grade score (accuracy for mini-games). Older rounds without a recorded difficulty are excluded.</p>
     <?php endif; ?>
-    <?php if(!$error&&($full||($songMode&&$piece&&$trackKey!==''))): $params=$songMode?['game'=>'song_rhythm','piece_id'=>$pieceId,'tracks'=>$trackKey,'q'=>$search]:['game'=>$game,'difficulty'=>$level]; ?>
+    <?php if(!$error&&$full): $params=$songMode?['game'=>'song_rhythm','piece_id'=>$pieceId,'tracks'=>$trackKey,'q'=>$search]:['game'=>$game,'difficulty'=>$level]; ?>
         <div class="history-pagination"><?php if($page>1): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page-1])) ?>">Previous</a><?php endif; ?><span>Page <?= $page ?></span><?php if($more): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page+1])) ?>">Next</a><?php endif; ?></div>
     <?php endif; ?>
 </section>
