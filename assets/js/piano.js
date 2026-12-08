@@ -3532,7 +3532,7 @@
         function start() {
             stop();
             show(el("settings"), false); show(el("end"), false); show(el("active"), true);
-            StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("select")?.focus(); }, el("active"));
+            StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("input:checked")?.focus(); }, el("active"));
         }
         function pause() {
             if (!active || paused) return;
