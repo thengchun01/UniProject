@@ -12,7 +12,7 @@ if (!in_array($role, ['ADMIN', 'TEACHER', 'STUDENT'], true)) {
 
 $db = is_database_connected() ? db() : null;
 $stats = [];
-$upcoming = [];
+$registered = [];
 $dashboardError = null;
 $money = static fn($amount) => 'RM ' . number_format((float) $amount, 2);
 
@@ -20,13 +20,22 @@ if ($db) {
     try {
         if ($lessonsManager) {
             $lessonsManager->autoCompletePast();
-            $filters = ['from' => date('Y-m-d'), 'status' => 'SCHEDULED'];
-            if ($role === 'TEACHER') {
-                $filters['teacher_id'] = (int) $user['user_id'];
-            } elseif ($role === 'STUDENT') {
-                $filters['student_id'] = (int) $user['user_id'];
+            $where=["l.lesson_date>=?","l.status<>'CANCELLED'"];
+            $params=[date('Y-m-01')];
+            if($role==='TEACHER'){$where[]='l.teacher_id=?';$params[]=(int)$user['user_id'];}
+            elseif($role==='STUDENT'){$where[]='EXISTS (SELECT 1 FROM lesson_enrollments own WHERE own.lesson_id=l.lesson_id AND own.student_id=?)';$params[]=(int)$user['user_id'];}
+            $q=$db->prepare("SELECT l.lesson_id,l.recurrence_group,l.course_id,l.title,c.course_name,l.teacher_id,u.username AS teacher_name,
+                l.lesson_date,l.start_time,l.end_time,(SELECT COUNT(*) FROM lesson_enrollments e WHERE e.lesson_id=l.lesson_id) AS students
+                FROM lessons l LEFT JOIN courses c ON c.course_id=l.course_id LEFT JOIN users u ON u.user_id=l.teacher_id
+                WHERE ".implode(' AND ',$where)." ORDER BY l.lesson_date DESC,l.lesson_id DESC");
+            $q->execute($params);
+            foreach($q->fetchAll(PDO::FETCH_ASSOC) as $lesson){
+                $key=($lesson['recurrence_group']?'G'.$lesson['recurrence_group']:'L'.$lesson['lesson_id']).'|'.(int)$lesson['teacher_id'];
+                // Use the earliest current/future occurrence of each class for the schedule link.
+                $registered[$key]=$lesson;
             }
-            $upcoming = $lessonsManager->listLessons($filters, 'lesson_date', 'ASC', 6, 0);
+            uasort($registered,static fn($a,$b)=>strcasecmp($a['course_name']?:$a['title'],$b['course_name']?:$b['title']));
+
         }
 
         if ($role === 'ADMIN') {
@@ -56,7 +65,7 @@ if ($db) {
             }
             $stats = [
                 ['label' => 'My students', 'value' => $students, 'hint' => 'Students across your classes'],
-                ['label' => 'Upcoming classes', 'value' => count($upcoming), 'hint' => 'Next scheduled lessons'],
+                ['label' => 'Assigned classes', 'value' => count($registered), 'hint' => 'Current and future class registrations'],
                 ['label' => 'Commission earned', 'value' => $money($commissionTotal), 'hint' => 'Calculated from your lessons'],
                 ['label' => 'Commission awaiting payment', 'value' => $commissionPending, 'hint' => 'Lessons not marked as paid'],
             ];
@@ -70,7 +79,7 @@ if ($db) {
             [$feeCount, $feeTotal] = $stmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
             $stats = [
                 ['label' => 'Enrolled courses', 'value' => $enrolled, 'hint' => 'Courses linked to your classes'],
-                ['label' => 'Upcoming classes', 'value' => count($upcoming), 'hint' => 'Your next scheduled lessons'],
+                ['label' => 'Registered classes', 'value' => count($registered), 'hint' => 'Current and future class registrations'],
                 ['label' => 'Outstanding fees', 'value' => $money($feeTotal), 'hint' => (int) $feeCount . ' monthly fee record(s) unpaid or pending'],
             ];
         }
@@ -87,7 +96,7 @@ include __DIR__ . '/includes/header.php';
         <div>
             <p class="eyebrow">MANAGE WORKSPACE</p>
             <h1>Good day, <?= e($user['username'] ?? 'there') ?>.</h1>
-            <p>Your <?= e(strtolower($role)) ?> overview, important numbers and upcoming classes in one place.</p>
+            <p>Your <?= e(strtolower($role)) ?> overview, important numbers and registered classes in one place.</p>
         </div>
         <a class="btn primary-btn" href="<?= e(url_path('schedule.php')) ?>">Open schedule</a>
     </div>
@@ -107,19 +116,20 @@ include __DIR__ . '/includes/header.php';
     <div class="workspace-content-grid">
         <section class="workspace-panel">
             <div class="workspace-panel-heading">
-                <div><p class="eyebrow">YOUR TIMETABLE</p><h2>Upcoming classes</h2></div>
+                <div><p class="eyebrow">CLASS REGISTRATIONS</p><h2><?= $role==='TEACHER'?'Classes I teach':($role==='STUDENT'?'My registered classes':'Registered classes') ?></h2></div>
                 <a class="text-button secondary" href="<?= e(url_path('schedule.php')) ?>">View all</a>
             </div>
-            <?php if (!$upcoming): ?>
-                <div class="workspace-empty"><strong>No upcoming classes</strong><p>There are no scheduled classes to show right now.</p></div>
+            <?php if (!$registered): ?>
+                <div class="workspace-empty"><strong>No registered classes</strong><p>Current and future class registrations will appear here.</p></div>
             <?php else: ?>
                 <div class="workspace-list">
-                    <?php foreach ($upcoming as $lesson): ?>
-                        <a class="workspace-list-item" href="<?= e(url_path('schedule.php')) ?>">
-                            <span class="workspace-date"><strong><?= e(date('d', strtotime($lesson['lesson_date']))) ?></strong><small><?= e(date('M', strtotime($lesson['lesson_date']))) ?></small></span>
+                    <?php foreach ($registered as $lesson): ?>
+                        <a class="workspace-list-item" href="<?= e(url_path('schedule.php?month='.substr($lesson['lesson_date'],0,7))) ?>">
+                            <span class="workspace-date"><?= psm_icon('book') ?></span>
                             <span class="workspace-list-main">
-                                <strong><?= e($lesson['title'] ?? $lesson['course_name'] ?? 'Piano class') ?></strong>
-                                <small><?= e(date('D, d M Y', strtotime($lesson['lesson_date']))) ?> · <?= e(substr((string) ($lesson['start_time'] ?? ''), 0, 5)) ?>–<?= e(substr((string) ($lesson['end_time'] ?? ''), 0, 5)) ?></small>
+                                <strong><?= e($lesson['course_name']?:($lesson['title']?:'Piano class')) ?></strong>
+                                <small><?= e(date('l',strtotime($lesson['lesson_date']))) ?> · <?= e(substr((string)$lesson['start_time'],0,5)) ?>–<?= e(substr((string)$lesson['end_time'],0,5)) ?></small>
+                                <small><?= $role==='TEACHER'?((int)$lesson['students'].' enrolled student(s)'):('Teacher: '.e($lesson['teacher_name']?:'Unassigned')) ?><?= $lesson['recurrence_group']?' · Recurring':' · One-off' ?></small>
                             </span>
                             <span class="workspace-list-arrow">›</span>
                         </a>
