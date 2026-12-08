@@ -541,3 +541,7 @@ html:not([data-theme="dark"]) .songs-piece-actions .songs-practice-link:is(:hove
 #midi-upload-form button[type=submit] { justify-self: end; }
 @media(max-width:960px) { #midi-upload-form { grid-template-columns: repeat(2,minmax(0,1fr)); } #midi-upload-form button[type=submit] { grid-column: 1 / -1; } }
 @media(max-width:520px) { #midi-upload-form { grid-template-columns: minmax(0,1fr); } }
+
+#midi-upload-form input[type=file] { padding:.35rem; background:var(--surface-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:.65rem; font:inherit; }
+#midi-upload-form input[type=file]::file-selector-button { padding:.55rem .8rem; background:var(--primary-color); color:white; border:0; border-radius:.45rem; margin-inline-end:.6rem; font-weight:600; cursor:pointer; }
+#midi-upload-form input[type=file]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
