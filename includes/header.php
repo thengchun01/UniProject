@@ -55,7 +55,7 @@ window.PSM_CONFIG = {
 $navPage = basename($_SERVER['PHP_SELF'] ?? '');
 $navRole = normalize_role($currentUser['role'] ?? 'GUEST');
 $workspace = 'discover';
-if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'courses.php', 'users.php'], true) || ($navPage === 'account.php' && $currentUser)) {
+if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'courses.php', 'course-requests.php', 'course-request-schedule.php', 'teacher-availability.php', 'users.php'], true) || ($navPage === 'account.php' && $currentUser)) {
     $workspace = 'manage';
 } elseif (in_array($navPage, ['studio.php', 'tutorial.php', 'lesson.php', 'songs.php', 'my-songs.php', 'shop.php', 'piano.php', 'game.php', 'pre-play.php', 'play.php', 'car_race.php', 'note-recognition.php', 'key-and-note.php', 'rankings.php', 'game-history.php'], true)) {
     $workspace = 'studio';
@@ -63,7 +63,7 @@ if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'cours
 $workspaceLinks = [
     'discover' => [
         ['label' => 'Home', 'path' => 'index.php', 'pages' => ['index.php']],
-        ['label' => 'Courses', 'path' => 'discover-courses.php', 'pages' => ['discover-courses.php']],
+        ['label' => 'Courses', 'path' => 'discover-courses.php', 'pages' => ['discover-courses.php','course-request.php']],
     ],
     'manage' => [
         ['label' => 'Overview', 'path' => 'manage.php', 'pages' => ['manage.php']],
@@ -83,7 +83,11 @@ $workspaceLinks = [
 ];
 if ($currentUser && $navRole === 'ADMIN') {
     $workspaceLinks['manage'][] = ['label' => 'Courses', 'path' => 'courses.php', 'pages' => ['courses.php']];
+    $workspaceLinks['manage'][] = ['label' => 'Requests', 'path' => 'course-requests.php', 'pages' => ['course-requests.php','course-request-schedule.php']];
+    $workspaceLinks['manage'][] = ['label' => 'Teachers', 'path' => 'teacher-availability.php', 'pages' => ['teacher-availability.php']];
     $workspaceLinks['manage'][] = ['label' => 'Users', 'path' => 'admin/users.php', 'pages' => ['users.php']];
+} elseif ($currentUser && $navRole === 'TEACHER') {
+    $workspaceLinks['manage'][] = ['label' => 'Availability', 'path' => 'teacher-availability.php', 'pages' => ['teacher-availability.php']];
 }
 $isDiscoverHome = $navPage === 'index.php';
 require_once __DIR__.'/studio-lock.php';
