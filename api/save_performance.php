@@ -69,6 +69,17 @@ try {
     if(($input['completed_song']??false)!==true || ($input['mode']??'')!=='play' || $expectedNotes<=0 || count(array_filter($analysis,static fn($event)=>is_array($event)&&empty($event['extra'])))<$expectedNotes){
         api_response(['success'=>false,'message'=>'Only completed song sessions can be saved.'],400);
     }
+    // Canonical track signature for comparable public leaderboards. Legacy
+    // sessions without a known selection remain in personal history.
+    $rankedTracks = $input['ranked_tracks'] ?? null;
+    $trackSignature = null;
+    if (is_array($rankedTracks) && count($rankedTracks)>0 && count($rankedTracks)<=128) {
+        $valid = array_filter($rankedTracks, static fn($v)=>is_int($v) && $v>=0 && $v<128);
+        if (count($valid)===count($rankedTracks)) {
+            $valid=array_values(array_unique($valid)); sort($valid,SORT_NUMERIC);
+            $trackSignature=implode(',', $valid);
+        }
+    }
     $avgTimingMs = $timingValues ? (int) round(array_sum($timingValues) / count($timingValues)) : 0;
 
     $db = db();
@@ -135,6 +146,7 @@ try {
                 'input_mode' => $inputMode,
                 'score' => $score,
                 'scoring_version' => $summary['scoring_version'] ?? null,
+                'ranked_tracks' => $trackSignature,
                 'raw_score' => $summary['raw_score'] ?? null,
                 'max_score' => $summary['max_score'] ?? null,
                 'earned_points' => $summary['earned_points'] ?? null,
