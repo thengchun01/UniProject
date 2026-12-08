@@ -78,7 +78,7 @@ include __DIR__ . '/includes/header.php';
 </div><!-- .race-page -->
 
 
-<script src="<?= e(url_path('assets/js/studio-round.js')) ?>"></script>
+<script src="<?= e(url_path('assets/js/studio-round.js').'?v='.filemtime(__DIR__.'/assets/js/studio-round.js')) ?>"></script>
 <script src="assets/js/piano-core.js"></script>
 <script>
 /* ===================================================================
