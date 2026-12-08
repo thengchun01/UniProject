@@ -226,11 +226,16 @@ if ($user && is_database_connected()) {
         $summary['activity_count'] = (int) $stmt->fetchColumn();
 
         $stmt = $db->prepare(
-            'SELECT datetime as session_date, accuracy, averageSpeed as duration_seconds
-             FROM performance_session
-             WHERE user_id = :user_id
-             ORDER BY datetime DESC, session_id DESC
-             LIMIT 5'
+            'SELECT ps.datetime AS session_date, ps.accuracy, m.file_name, (
+                 SELECT a.attribute FROM user_activity_log a
+                 WHERE a.user_id = ps.user_id AND a.activity_type = "PIANO_PLAY"
+                   AND JSON_VALUE(a.attribute, "$.related_session_id") = ps.session_id
+                 ORDER BY a.created_at DESC LIMIT 1
+             ) AS details
+             FROM performance_session ps
+             LEFT JOIN midi_file m ON m.midi_id = ps.midi_id
+             WHERE ps.user_id = :user_id
+             ORDER BY ps.datetime DESC, ps.session_id DESC LIMIT 5'
         );
         $stmt->execute(['user_id' => $profileUserId]);
         $recentSessions = $stmt->fetchAll();
@@ -248,9 +253,9 @@ if ($user && is_database_connected()) {
         $recentProgress = $stmt->fetchAll();
 
         $activityAllowedPerPage = [5, 10, 20];
-        $activityPerPage = (int) ($_GET['per_page'] ?? 10);
+        $activityPerPage = (int) ($_GET['per_page'] ?? 5);
         if (!in_array($activityPerPage, $activityAllowedPerPage, true)) {
-            $activityPerPage = 10;
+            $activityPerPage = 5;
         }
         $activityPage = max(1, (int) ($_GET['activity_page'] ?? 1));
         $totalActivityPages = max(1, (int) ceil($summary['activity_count'] / $activityPerPage));
@@ -563,7 +568,7 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 
-    <section class="data-section">
+    <section class="data-section profile-data">
         <h2>Recent Activity</h2>
         <?php if (!$recentActivities): ?>
             <p class="empty-state">Game rounds and piano Play sessions will appear here after they are completed while logged in.</p>
@@ -638,7 +643,7 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </section>
 
-    <section class="data-section">
+    <section class="data-section profile-data">
         <h2>Recent Performance</h2>
         <?php if (!$recentSessions): ?>
             <p class="empty-state">No database-backed play sessions yet. Complete a Play session in the Piano page while logged in.</p>
@@ -655,13 +660,16 @@ include __DIR__ . '/includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($recentSessions as $session): ?>
+                    <?php foreach ($recentSessions as $session):
+                        $details = json_decode($session['details'] ?? '', true) ?: [];
+                        $performanceSummary = $details['summary_json'] ?? [];
+                    ?>
                         <tr>
-                            <td><?php echo e($session['song_title'] ?: 'Imported MIDI'); ?></td>
-                            <td><?php echo e($session['input_mode']); ?></td>
-                            <td><?php echo e($session['score']); ?></td>
+                            <td><?php echo e($performanceSummary['song'] ?? $session['file_name'] ?? 'Imported MIDI'); ?></td>
+                            <td><?php echo e($performanceSummary['input_mode'] ?? '—'); ?></td>
+                            <td><?php echo e($performanceSummary['raw_score'] ?? $details['score'] ?? '—'); ?></td>
                             <td><?php echo e($session['accuracy']); ?>%</td>
-                            <td><?php echo e($session['duration_seconds']); ?>s</td>
+                            <td><?php echo isset($details['duration_seconds']) ? e($details['duration_seconds']) . 's' : '—'; ?></td>
                             <td><?php echo e($session['session_date']); ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -670,7 +678,7 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </section>
 
-    <section class="data-section">
+    <section class="data-section profile-data">
         <h2>Recent Progress</h2>
         <?php if (!$recentProgress): ?>
             <p class="empty-state">Tutorial progress will appear here after a logged-in user completes tracked lesson tasks.</p>
