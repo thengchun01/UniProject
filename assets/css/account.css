@@ -185,3 +185,7 @@
 .auth-panel-links a {
     font-weight: 700;
 }
+
+.data-section.profile-data { padding: .85rem 1rem; margin-block: .75rem; overflow-x: auto; }
+.profile-data h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+.profile-data .data-table :is(th, td) { padding: .4rem .65rem; line-height: 1.3; }
