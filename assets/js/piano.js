@@ -3508,7 +3508,7 @@
             else showCard();
         }
         function noteOn(midi, source = "pointer") {
-            if (!active || paused || midi < low || midi > high || held.has(source+":"+midi)) return;
+            if (!active || paused || !Number.isInteger(midi) || midi < low || midi > high || held.has(source+":"+midi)) return;
             held.set(source+":"+midi, midi);
             try { synth?.triggerAttack(midiName(midi), Tone.now(), .74); } catch {}
             piano.querySelector('.key[data-midi="'+midi+'"]')?.classList.add("active-key");
@@ -3590,6 +3590,7 @@
         }
         // Build once: shared piano touch listeners retain their original callbacks.
         createPianoKeys(piano, {start:low,end:high,centered:true,showLabels:true,onDown:noteOn,onUp:noteOff});
+        StudioRound.compactKeyboard(piano);
         el("start")?.addEventListener("click", start);
         el("replay")?.addEventListener("click", start);
         el("back")?.addEventListener("click", showSettings);
@@ -3597,7 +3598,7 @@
         el("pause")?.addEventListener("click", pause);
         document.addEventListener("psm:game-menu", showSettings);
         window.addEventListener("keydown", async event => {
-            if (!active || paused || event.repeat || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+            if (!active || paused || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented || document.querySelector("dialog[open]")) return;
             if (event.key==="Escape" || event.code==="Space") { event.preventDefault(); pause(); return; }
             if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
             const midi = currentKeyMap[event.key.toLowerCase()];
