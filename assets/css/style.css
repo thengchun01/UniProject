@@ -2270,3 +2270,8 @@ html[data-theme="dark"] .studio-token-locked .btn-play-row { color:#c4b5fd!impor
 @media(max-width:900px) { .manage-stat-grid[data-count="3"],.manage-stat-grid[data-count="5"] { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px) { .manage-stat-grid[data-count="3"],.manage-stat-grid[data-count="5"] { grid-template-columns:1fr; } }
 @media(prefers-reduced-motion:reduce) { .manage-action-card { transition:none; } }
+
+/* A native confirmation sits in the same top layer as the parent editor. */
+dialog.psm-modal-top-layer { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; overflow:auto; color:var(--text-color); }
+dialog.psm-modal-top-layer::backdrop { background:transparent; }
+dialog.psm-modal-top-layer:not([open]) { display:none; }
