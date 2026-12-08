@@ -2417,3 +2417,78 @@ html:has(.studio-game-pause[open]), body:has(.studio-game-pause[open]) { overflo
 #game-app .game-active-area .mini-note-card { box-sizing:border-box; }
 .preplay-picker.preplay-preview { grid-template-columns:minmax(0,1fr); }
 @media(max-height:600px) { #game-app .gm-section.active-gm { min-height:0; } }
+
+
+/* Difficulty selection and personal game history share the result-grade tiles. */
+.round-preset {
+    display:grid; gap:.85rem; width:min(100%,620px); min-width:0; box-sizing:border-box;
+    margin:0; padding:0; border:0; color:var(--studio-text);
+}
+.round-preset legend { padding:0; margin-bottom:.65rem; font-weight:750; font-size:1rem; }
+.round-difficulty-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.round-difficulty-card {
+    position:relative; display:grid; gap:10px; text-align:left; cursor:pointer;
+    border:1px solid var(--studio-border); border-radius:12px; padding:14px;
+    background:var(--studio-panel); color:var(--studio-text); min-width:0;
+    transition:background .15s,border-color .15s,box-shadow .15s;
+}
+.round-difficulty-card input { position:absolute; width:1px; height:1px; opacity:0; }
+.round-difficulty-card:hover { border-color:var(--studio-accent); }
+.round-difficulty-card:has(input:checked) { border-color:var(--studio-accent); box-shadow:0 0 0 2px var(--studio-accent); }
+.round-difficulty-card:has(input:focus-visible) { outline:2px solid var(--studio-accent); outline-offset:4px; }
+.difficulty-title { display:flex; align-items:center; justify-content:space-between; gap:6px; font-weight:800; font-size:1.05rem; }
+.difficulty-bars { display:flex; gap:3px; align-items:flex-end; height:18px; }
+.difficulty-bars i { display:block; width:5px; height:7px; background:var(--studio-border); border-radius:2px; }
+.difficulty-bars i:nth-child(2) { height:12px; }
+.difficulty-bars i:nth-child(3) { height:17px; }
+.difficulty-bars i.filled { background:var(--studio-accent); }
+.difficulty-time { display:flex; align-items:center; gap:5px; color:var(--studio-muted); font-size:.76rem; }
+.difficulty-time .psm-icon { width:14px; height:14px; }
+.difficulty-record { display:flex; align-items:center; gap:9px; padding:10px 8px; border-radius:9px; background:#192339; color:#f5f7fc; }
+.difficulty-record .round-grade { flex:none; font-size:1.15rem; min-width:2em; }
+.difficulty-record > span:last-child { display:grid; gap:2px; min-width:0; }
+.difficulty-record small { font-size:.66rem; color:#d3dff3; line-height:1.2; }
+.difficulty-best-score { font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.round-record { text-align:center; color:var(--studio-muted); font-size:.8rem; }
+#game-app .game-settings-panel { width:min(100%,620px); flex-direction:column; align-items:center; align-self:center; padding-block:1.5rem; }
+#game-app .game-start-btn { min-width:180px; margin-top:8px; }
+.race-overlay:has(.round-preset:not([hidden])) { width:min(94%,650px); box-sizing:border-box; max-height:calc(100% - 16px); overflow:auto; padding:20px; }
+.race-overlay .round-preset { color:#fff; margin:8px 0 18px; }
+.race-overlay .round-record { color:#d3dff3; }
+.race-overlay .overlay-sub { margin-bottom:16px; }
+
+.studio-history-page { width:min(100%,1080px); margin:0 auto; padding:24px 16px 48px; box-sizing:border-box; }
+.studio-history-page .studio-page-hero { margin-bottom:20px; }
+.history-game-filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+.history-game-filters a { border:1px solid var(--studio-border); border-radius:8px; padding:8px 12px; color:var(--studio-muted); background:var(--studio-panel); font-weight:650; font-size:.875rem; text-decoration:none; }
+.history-game-filters a.active { color:var(--studio-accent); border-color:var(--studio-accent); background:var(--studio-panel-2); }
+.history-results { display:grid; gap:10px; }
+.history-result { display:grid; grid-template-columns:minmax(0,2fr) auto repeat(4,minmax(70px,1fr)); gap:16px; align-items:center; border:1px solid var(--studio-border); border-radius:12px; background:var(--studio-panel); padding:16px; }
+.history-game-name { display:flex; align-items:center; gap:10px; min-width:0; }
+.history-game-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:10px; background:var(--studio-panel-2); color:var(--studio-accent); flex:none; }
+.history-game-icon .psm-icon { width:22px; height:22px; }
+.history-game-name > div { min-width:0; display:grid; gap:3px; }
+.history-game-name strong { color:var(--studio-text); overflow-wrap:anywhere; }
+.history-game-name :is(small,time), .history-game-stat small { font-size:.75rem; color:var(--studio-muted); }
+.history-game-grade .round-grade { font-size:1.25rem; }
+.history-game-stat { display:grid; gap:4px; min-width:0; }
+.history-game-stat strong { font-size:1.05rem; font-variant-numeric:tabular-nums; color:var(--studio-text); overflow-wrap:anywhere; }
+.history-game-tokens strong { color:var(--studio-accent); }
+.history-note { font-size:.8rem; color:var(--studio-muted); margin-top:16px; }
+.history-pagination { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:20px; }
+@media(max-width:720px) {
+    .history-result { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .history-game-name { grid-column:span 3; }
+    .history-game-grade { justify-self:end; }
+}
+@media(max-width:480px) {
+    .round-difficulty-grid { grid-template-columns:1fr; gap:8px; }
+    .round-difficulty-card { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px 10px; padding:10px; }
+    .difficulty-title { grid-column:1; }
+    .difficulty-time { grid-column:1; }
+    .difficulty-record { grid-column:2; grid-row:1/span 2; }
+    .history-result { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .history-game-name { grid-column:1/-1; }
+    .history-game-grade { grid-column:1/-1; justify-self:start; }
+}
+@media(prefers-reduced-motion:reduce) { .round-difficulty-card { transition:none; } }
