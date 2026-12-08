@@ -1,6 +1,7 @@
 <?php
 // Transactions: per-student-per-lesson rows with totals, role-scoped.
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/monthly-commission.php';
 
 $user = current_user();
 if (!$user) {
@@ -687,6 +688,8 @@ include __DIR__ . '/includes/header.php';
     $studentOutstandingRecords = 0;
     $studentPaidRecords = 0;
     $displayCombos = $combos;
+    $monthlyCommissionCache = [];
+    $renderedCommissions = [];
     foreach ($combos as $metricKey => $metricCombo) {
         $metricGroupKey = $metricCombo['month'] . '|' . $metricCombo['g'];
         if ($role === 'TEACHER' && empty($metricCombo['series_paid'])) {
@@ -700,10 +703,17 @@ include __DIR__ . '/includes/header.php';
         } elseif ($role === 'STUDENT' && $metricCombo['fee_id'] !== null) {
             $studentPaidRecords++;
         }
-        if ($role === 'TEACHER' && $commissionFilter !== '') {
-            $states = array_map(static fn($lesson) => strtoupper((string)($lesson['cstatus'] ?? 'UNPAID')), $metricCombo['lessons']);
-            $states = array_map(static fn($state) => in_array($state,['UNPAID','PENDING','PAID'],true) ? $state : 'UNPAID', $states);
-            if (!in_array($commissionFilter, $states, true)) unset($displayCombos[$metricKey]);
+        if ($role !== 'STUDENT') {
+            // Query the whole month even when the lesson/student filter is active.
+            $anchor=(int)($metricCombo['proof_lesson_id']??0);
+            if($anchor&&!isset($monthlyCommissionCache[$anchor])) {
+                try {
+                    $monthly=monthly_commission_state(monthly_commission_rows(db(),$anchor));
+                    foreach($monthly['ids'] as $id)$monthlyCommissionCache[$id]=$monthly;
+                } catch(Throwable $e) { $monthlyCommissionCache[$anchor]=['id'=>$anchor,'state'=>'MIXED','proof'=>null,'proofs'=>[]]; }
+            }
+            $monthly=$monthlyCommissionCache[$anchor]??['id'=>0,'state'=>'UNPAID','proof'=>null,'proofs'=>[]];
+            if($role==='TEACHER'&&$commissionFilter!==''&&$monthly['state']!==$commissionFilter)unset($displayCombos[$metricKey]);
         }
     }
     ?>
@@ -846,17 +856,17 @@ include __DIR__ . '/includes/header.php';
                             </td>
                             <td>
                                 <?php
-                                // Approval is stored per lesson. Do not hide a second
-                                // approved proof behind the first proof of the month.
-                                $commissionLessons=$c['lessons'];
-                                if (!$commissionLessons) {
-                                    txn_proof_control('COMMISSION',0,'UNPAID',null,false,false);
+                                $monthly=$monthlyCommissionCache[(int)($c['proof_lesson_id']??0)]??['id'=>0,'state'=>'UNPAID','proof'=>null,'proofs'=>[]];
+                                $commissionId=(int)$monthly['id'];
+                                if($commissionId && isset($renderedCommissions[$commissionId])) {
+                                    echo '<small class="txn-status-label is-neutral">Included in class commission</small>';
                                 } else {
-                                    foreach ($commissionLessons as $commissionId=>$commissionLesson) {
-                                        $commissionProofStatus=strtoupper((string)($commissionLesson['cstatus'] ?? 'UNPAID'));
-                                        if ($role==='TEACHER' && $commissionFilter!=='' && $commissionProofStatus!==$commissionFilter) continue;
-                                        if (count($commissionLessons)>1) echo '<small class="txn-commission-proof-date">'.e($commissionLesson['date']).'</small>';
-                                        txn_proof_control('COMMISSION',(int)$commissionId,$commissionProofStatus,$commissionLesson['cproof'] ?? null,$role==='ADMIN',$role==='TEACHER');
+                                    if($commissionId)$renderedCommissions[$commissionId]=true;
+                                    if($monthly['state']==='MIXED') {
+                                        echo '<span class="txn-status-label">Legacy records · Review required</span>';
+                                        foreach($monthly['proofs'] as $proof) echo ' <a class="text-button" href="'.e(url_path($proof)).'" target="_blank" rel="noopener">Previous proof</a>';
+                                    } else {
+                                        txn_proof_control('COMMISSION',$commissionId,$monthly['state'],$monthly['proof'],$role==='ADMIN',$role==='TEACHER');
                                     }
                                 }
                                 ?>
