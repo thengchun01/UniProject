@@ -1626,13 +1626,8 @@ include __DIR__ . '/includes/header.php';
                 </datalist>
             <?php elseif ($role === 'TEACHER'): ?>
                 <h2>My Availability</h2>
-                <p style="color:var(--text-muted,#666);font-size:13px;">Mon–Sat only, :00/:15/:30/:45 slots. Administrators see this when scheduling your lessons.</p>
-                <div id="schedAvailMsg" class="alert" style="display:none;"></div>
-                <div id="schedAvailRows" style="display:flex;flex-direction:column;gap:8px;"></div>
-                <div style="display:flex;gap:8px;margin-top:10px;">
-                    <button type="button" class="secondary-btn" id="schedAvailAdd">＋ Add Slot</button>
-                    <button type="button" class="primary-btn" id="schedAvailSave">Save Availability</button>
-                </div>
+                <p style="color:var(--text-muted,#666);font-size:13px;">Set your weekly working hours and request permission to teach courses on the dedicated Availability page.</p>
+                <a class="primary-btn" href="<?= e(url_path('teacher-availability.php')) ?>">Manage availability</a>
             <?php else: ?>
                 <h2>How Scheduling Works</h2>
                 <p style="color:var(--text-muted,#666);font-size:14px;line-height:1.5;">Your enrolled piano lessons appear directly in the timetable above with time, teacher, and payment status. To request a new lesson time or adjust enrollments, speak with your teacher or the music academy administrator.</p>
@@ -1727,7 +1722,6 @@ include __DIR__ . '/includes/header.php';
         ];
     }, $lessons), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     var availMap = <?= json_encode($availMap, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-    var myAvail = <?= json_encode($myAvailability, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     var selectedLessonId = <?= (int) ($selectedLesson !== null ? $selectedLesson['lesson_id'] : 0) ?>;
     var schedWeekStart = <?= json_encode($weekDays[0]['ymd'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     var schedWeekEnd = <?= json_encode($hLast, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
@@ -3460,42 +3454,6 @@ include __DIR__ . '/includes/header.php';
         });
     });
 
-    // Teacher availability editor.
-    var availRows = document.getElementById('schedAvailRows');
-    function availRow(slot) {
-        slot = slot || { dow: 1, start: '09:00', end: '12:00' };
-        var div = document.createElement('div');
-        div.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:center;';
-        var days = [['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat']];
-        var sel = document.createElement('select');
-        days.forEach(function (d) {
-            var o = document.createElement('option'); o.value = d[0]; o.textContent = d[1];
-            if (String(slot.dow) === d[0]) o.selected = true;
-            sel.appendChild(o);
-        });
-        var s = document.createElement('input'); s.type = 'time'; s.step = '900'; s.value = slot.start || '09:00';
-        var e = document.createElement('input'); e.type = 'time'; e.step = '900'; e.value = slot.end || '12:00';
-        var x = document.createElement('button'); x.type = 'button'; x.className = 'action-btn delete-btn'; x.textContent = '×';
-        x.addEventListener('click', function () { div.remove(); });
-        div.appendChild(sel); div.appendChild(s); div.appendChild(e); div.appendChild(x);
-        div._get = function () { return { dow: parseInt(sel.value, 10), start: s.value, end: e.value }; };
-        return div;
-    }
-    if (availRows) {
-        (myAvail && myAvail.length ? myAvail : [{ dow: 1, start: '09:00', end: '12:00' }]).forEach(function (s) { availRows.appendChild(availRow(s)); });
-        document.getElementById('schedAvailAdd').addEventListener('click', function () { availRows.appendChild(availRow()); });
-        document.getElementById('schedAvailSave').addEventListener('click', function () {
-            var slots = Array.prototype.slice.call(availRows.children).map(function (r) { return r._get(); });
-            fetch('<?= e(url_path('api/save_settings.php')) ?>', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ settings: { availability: slots } })
-            })
-                .then(function (r) { return r.json(); })
-                .then(function (data) { showMsg('schedAvailMsg', data.success ? 'Availability saved.' : (data.message || 'Save failed.'), !!data.success); })
-                .catch(function (err) { showMsg('schedAvailMsg', 'Network error: ' + err.message, false); });
-        });
-    }
 })();
 </script>
 
