@@ -152,10 +152,6 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         <div id="track-list-container" class="track-list" hidden></div>
 
                         <div class="track-options">
-                            <div id="focus-track-section" hidden>
-                                <div class="mini-label">Focus</div>
-                                <div id="focus-track-list" class="focus-track-list"></div>
-                            </div>
 
                             <label id="label-mute-others" class="check-row" hidden>
                                 <input type="checkbox" id="mute-other-tracks">
