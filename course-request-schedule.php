@@ -62,6 +62,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&$canSchedule&&$ready){
         foreach($ids as $id){$lock->execute([$id]);$actual=normalize_role((string)$lock->fetchColumn());$lock->closeCursor();if($actual!==($id===$studentId?'STUDENT':'TEACHER'))throw new RuntimeException('A participant account is no longer valid.');}
         $q=$db->prepare('SELECT course_name,minimum_fee,is_active,duration_options FROM courses WHERE course_id=? FOR UPDATE');$q->execute([$courseId]);$course=$q->fetch(PDO::FETCH_ASSOC);
         if(!$course||(int)$course['is_active']!==1)throw new RuntimeException('This course is no longer available.');
+        // Reject removed duration options instead of silently booking a changed course.
+        $supported=[];
+        foreach(preg_split('/[,;|\/\r\n]+/',(string)$course['duration_options'])?:[] as $part){
+            if(preg_match('/^\s*(\d+(?:\.\d+)?)\s*(minutes?|mins?|m|hours?|hrs?|h)?\s*$/i',$part,$m)){
+                $supported[]=(int)round((float)$m[1]*(in_array(strtolower($m[2]??''),['hour','hours','hr','hrs','h'],true)?60:1));
+            }
+        }
+        if(!in_array($duration,$supported,true))throw new RuntimeException('The requested duration is no longer offered for this course.');
         TeacherEligibility::assertAuthorized($db,$lessonsManager,$teacherId,$courseId,$dates,$start,$end);
         $created=ClassService::create($db,$lessonsManager,$dates,['teacher_id'=>$teacherId,'title'=>$course['course_name'],'start_time'=>$start,'end_time'=>$end,'status'=>'SCHEDULED','created_by'=>(int)$user['user_id']],$courseId,[$studentId=>round((float)$course['minimum_fee'],2)]);
         $q=$db->prepare("UPDATE course_requests SET assigned_teacher_id=?,scheduled_lesson_id=?,status='SCHEDULED',reviewed_by=?,reviewed_at=NOW() WHERE request_id=? AND scheduled_lesson_id IS NULL");
