@@ -2258,3 +2258,7 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
 
 .studio-round-count { position:fixed; inset:0; margin:auto; padding:.4em; min-width:2em; text-align:center; border-radius:50%; aspect-ratio:1; border:3px solid var(--studio-accent); background:var(--studio-panel); color:var(--studio-text); font-size:clamp(3rem,9vw,6rem); font-weight:800; }
 .studio-round-count::backdrop { background:rgb(8 12 23 / 65%); }
+
+.round-preset { display:grid; gap:.45rem; padding:.7rem; }
+.round-preset select { padding:.55rem; border-radius:.5rem; background:var(--studio-panel); color:var(--studio-text); border:1px solid var(--studio-border); }
+.round-report { display:block; padding:.75rem; font-size:1.2rem; font-variant-numeric:tabular-nums; }
