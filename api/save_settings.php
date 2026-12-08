@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 if (!is_logged_in()) {
     api_response(['success' => false, 'message' => 'Please log in before saving settings.'], 401);
 }
+if (!is_database_connected()) api_response(['success'=>false,'message'=>'Database unavailable.'],503);
 
 $rawBody = file_get_contents('php://input');
 
