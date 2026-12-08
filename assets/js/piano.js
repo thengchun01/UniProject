@@ -3296,15 +3296,6 @@
                 PSMModal.toast("Could not load song: "+error.message,"error");updateSongInfo();
             }
         }
-        $("preplay-piece-select")?.addEventListener("change", () => {
-            const pieceId = Number($("preplay-piece-select")?.value || 0);
-            if (!pieceId) { PSMModal.toast("Choose a song version first.", "error"); return; }
-            const target = new URL(root.dataset.prePlayUrl, window.location.href);
-            target.searchParams.set("piece_id", String(pieceId));
-            const source = new URLSearchParams(window.location.search).get("from");
-            if (source) target.searchParams.set("from", source);
-            window.location.href = target.toString();
-        });
         $("btn-start-game")?.addEventListener("click", () => {
             const pieceId = Number(state.midiId || root.dataset.pieceId || 0);
             const local = new URLSearchParams(location.search).get("local");
@@ -3320,6 +3311,8 @@
                 target.searchParams.set("name", currentMidiFile?.name || "Prepared song.mid");
             }
             target.searchParams.set("tracks", selected.join(","));
+            const source = new URLSearchParams(location.search).get("from");
+            if (source) target.searchParams.set("from", source);
             window.location.href = target.toString();
         });
         async function prepareCustomMidi(file, source) {
@@ -3332,14 +3325,6 @@
             target.searchParams.set("from", source);
             location.assign(target);
         }
-        $("preplay-import")?.addEventListener("click", () => $("preplay-file").click());
-        $("preplay-file")?.addEventListener("change", async event => {
-            const file = event.target.files[0];
-            if (!file) return;
-            try { await prepareCustomMidi(file, new URLSearchParams(location.search).get("from") || "game"); }
-            catch { PSMModal.toast("Could not open this MIDI file.", "error"); }
-            event.target.value = "";
-        });
         $("btn-open-preplay")?.addEventListener("click", async event => {
             if (state.customTrackLoaded && !state.midiId && currentMidiFile) {
                 event.preventDefault();
