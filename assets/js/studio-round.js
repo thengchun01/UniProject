@@ -1,15 +1,16 @@
 (() => {
     let pending = false;
     let audio;
-    function tone(frequency) {
+    function tone(frequency, volume = .045, duration = .08, type = 'sine') {
         if (audio?.state !== 'running') return;
         const now = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
         osc.frequency.value = frequency;
-        gain.gain.setValueAtTime(.045, now);
-        gain.gain.exponentialRampToValueAtTime(.001, now + .08);
+        osc.type = type;
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(.001, now + duration);
         osc.connect(gain); gain.connect(audio.destination);
         osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-        osc.start(now); osc.stop(now + .08);
+        osc.start(now); osc.stop(now + duration);
     }
     function grade(accuracy) {
         return window.TastoRankForScore ? window.TastoRankForScore(accuracy) : (accuracy >= 90 ? 'A' : accuracy >= 80 ? 'B' : accuracy >= 70 ? 'C' : accuracy >= 60 ? 'D' : 'F');
@@ -53,6 +54,11 @@
             });
             document.body.append(dialog); dialog.showModal();
             actions.firstElementChild.focus();
+        },
+        timerTick(seconds) { tone(seconds <= 3 ? 950 : 560, .025, .045, 'triangle'); },
+        centerPane(pane) {
+            if (!pane) return;
+            pane.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'});
         },
         hitSound(hit) { tone(hit ? 784 : 196); },
         createScore(prefix) {
@@ -104,7 +110,7 @@
             panel.querySelector('.round-record').textContent = best;
             return 'Grade '+grade(accuracy)+' · Score '+score+' · '+best;
         },
-        start(begin, chooseDifficulty) {
+        start(begin, cancel, pane) {
             if (pending) return;
             pending = true;
             try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
@@ -112,11 +118,8 @@
             dialog.className = 'studio-round-count';
             dialog.setAttribute('aria-label', 'Round countdown');
             const number = document.createElement('output');
-            const settings = document.createElement('button');
-            settings.type = 'button';
-            settings.className = 'btn secondary';
-            settings.textContent = 'Choose difficulty';
-            dialog.append(number, settings);
+            dialog.append(number);
+            this.centerPane(pane);
             document.body.append(dialog);
             dialog.showModal();
             let seconds = 3;
@@ -127,12 +130,11 @@
                 pending = false;
                 dialog.close();
                 dialog.remove();
-                callback();
+                callback?.();
             }
-            settings.addEventListener('click', () => finish(chooseDifficulty));
             dialog.addEventListener('cancel', event => {
                 event.preventDefault();
-                finish(chooseDifficulty);
+                finish(cancel);
             });
             requestAnimationFrame(() => requestAnimationFrame(() => {
                 if (!dialog.open) return;
