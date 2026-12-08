@@ -25,3 +25,12 @@ function monthly_commission_state(array $rows): array {
     if(count($proofs)>1 || ($state==='PENDING'&&(!$proof||count(array_filter($rows,fn($r)=>!empty($r['commission_proof_path'])))!==count($rows))))$state='MIXED';
     return ['id'=>$first,'ids'=>$ids,'state'=>$state,'proof'=>$proof,'proofs'=>array_keys($proofs),'teacher_id'=>(int)($rows[0]['teacher_id']??0)];
 }
+
+// Shared proof files must survive deletion of just one lesson.
+function commission_proof_referenced(PDO $db,string $path): bool {
+    try {
+        $q=$db->prepare('SELECT 1 FROM lessons WHERE commission_proof_path=? LIMIT 1');
+        $q->execute([$path]);
+        return (bool)$q->fetchColumn();
+    } catch(Throwable $e) { return true; } // Fail closed: preserve evidence.
+}
