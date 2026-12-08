@@ -1,5 +1,5 @@
-<?php include 'includes/header.php'; ?>
 <?php
+require_once __DIR__.'/includes/config.php';
 require_once __DIR__.'/includes/studio-lock.php';
 $currentUserObj = null;
 if (is_logged_in() && isset($userManager)) {
@@ -19,31 +19,33 @@ foreach(StudioProgress::GAMES as $key){
 $canPlayRecog=$allowed['recognition'];$recogMsg=$messages['recognition'];
 $canPlayIdentify=$allowed['identify'];$identifyMsg=$messages['identify'];
 $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
+$routes=['recognition'=>'note-recognition.php','identify'=>'key-and-note.php'];
+$mode=defined('PSM_GAME_MODE')?PSM_GAME_MODE:'';
+if (!$mode && isset($routes[$_GET['mode']??''])) redirect_to($routes[$_GET['mode']]);
+if ($mode && empty($allowed[$mode])) { flash_set('error','Unlock this game first.'); redirect_to('game.php'); }
+include __DIR__.'/includes/header.php';
 ?>
 
-<section class="game-page" id="game-app" data-allowed-games="<?= e(json_encode(array_keys(array_filter($allowed)))) ?>">
+<section class="game-page" id="game-app" data-game-mode="<?= e($mode) ?>" data-menu-url="<?= e(url_path('game.php')) ?>" data-allowed-games="<?= e(json_encode(array_keys(array_filter($allowed)))) ?>">
     <header class="piano-hero game-hero studio-page-hero<?= $gameBlocked?' studio-hero-gated':'' ?>">
         <?php if($gameBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($gameGate,'Games locked') ?></div><?php endif; ?>
         <div class="studio-hero-main">
             <div class="studio-hero-copy">
                 <p class="eyebrow">Piano Games</p>
-                <h1 class="section-title">Training Games</h1>
+                <h1 class="section-title"><?= $mode==='recognition'?psm_icon('staff').' Note Recognition':($mode==='identify'?psm_icon('keyboard').' Key and Note':'Training Games') ?></h1>
                 <p class="studio-hero-meta"><?= $studio['tokens'] ?> Music Tokens · <?= $gameBlocked?'Unlock after '.e(StudioProgress::gateLabel($gameGate)):'Training games available' ?><?php if($currentUserObj): ?> · Level <?= e($currentUserObj['level']) ?><?php endif; ?></p>
             </div>
             <div class="studio-hero-actions">
-                <button class="btn secondary" id="gm-menu-back" type="button" hidden>Game Menu</button>
+                <?php if($mode): ?><a class="btn secondary" id="gm-menu-back" href="<?= e(url_path('game.php')) ?>">Game Menu</a><?php endif; ?>
                 <a href="<?= e(url_path('game-history.php')) ?>" class="btn secondary"><?= psm_icon('history') ?> History</a>
                 <a href="rankings.php" class="btn primary">View Rankings</a>
             </div>
         </div>
 
-        <div class="gm-tab-group studio-hero-modes" id="gm-tab-group" aria-label="Game mode" hidden>
-            <?php if($allowed['recognition']): ?><button class="gm-tab active" type="button" data-gm="recognition">Note Recognition</button><?php endif; ?>
-            <?php if($allowed['identify']): ?><button class="gm-tab" type="button" data-gm="identify">Key and Note</button><?php endif; ?>
-        </div>
 
     </header>
 
+    <?php if(!$mode): ?>
     <div class="studio-gated-region<?= $gameBlocked?' is-gated':'' ?>">
     <?php if($gameBlocked): ?><?= studio_gate_overlay($gameGate,'Training games locked') ?><?php endif; ?>
     <section class="game-menu" id="game-menu" <?= $gameBlocked?'inert':'' ?>>
@@ -51,16 +53,16 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
             <span><?= psm_icon('piano') ?> Song Rhythm</span>
             <small>Play unlocked songs in real time. Match pitch, timing and note duration to earn a performance score.</small>
         </a>
-        <button class="game-menu-card <?= $hardLocked['recognition']?'studio-locked':(!$canPlayRecog?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['recognition']?studio_lock_attrs('Game locked',$teacherLocked['recognition']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['recognition']):($canPlayRecog?'data-gm="recognition"':'data-studio-game="recognition"') ?>>
-            <span>Note Recognition</span>
+        <button class="game-menu-card <?= $hardLocked['recognition']?'studio-locked':(!$canPlayRecog?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['recognition']?studio_lock_attrs('Game locked',$teacherLocked['recognition']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['recognition']):($canPlayRecog?'onclick="window.location.href=\'note-recognition.php\'"':'data-studio-game="recognition"') ?>>
+            <span><?= psm_icon('staff') ?> Note Recognition</span>
             <small>Read one staff note at a time and play its matching piano key.</small>
             <?php if (!$canPlayRecog): ?>
                 <div class="studio-lock-label"><?= $hardLocked['recognition']?psm_icon('lock'):'' ?> <?= e($recogMsg) ?></div>
             <?php endif; ?>
         </button>
 
-        <button class="game-menu-card <?= $hardLocked['identify']?'studio-locked':(!$canPlayIdentify?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['identify']?studio_lock_attrs('Game locked',$teacherLocked['identify']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['identify']):($canPlayIdentify?'data-gm="identify"':'data-studio-game="identify"') ?>>
-            <span>Key and Note</span>
+        <button class="game-menu-card <?= $hardLocked['identify']?'studio-locked':(!$canPlayIdentify?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['identify']?studio_lock_attrs('Game locked',$teacherLocked['identify']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['identify']):($canPlayIdentify?'onclick="window.location.href=\'key-and-note.php\'"':'data-studio-game="identify"') ?>>
+            <span><?= psm_icon('keyboard') ?> Key and Note</span>
             <small>Find the piano key that matches the note name on each card.</small>
             <?php if (!$canPlayIdentify): ?>
                 <div class="studio-lock-label"><?= $hardLocked['identify']?psm_icon('lock'):'' ?> <?= e($identifyMsg) ?></div>
@@ -77,8 +79,11 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
     </section>
     </div>
 
-    <?php include 'includes/games/note-recognition.php'; ?>
-    <?php include 'includes/games/identify-note.php'; ?>
+    <?php elseif($mode==='recognition'): ?>
+        <?php include 'includes/games/note-recognition.php'; ?>
+    <?php elseif($mode==='identify'): ?>
+        <?php include 'includes/games/identify-note.php'; ?>
+    <?php endif; ?>
 </section>
 
 
