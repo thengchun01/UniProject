@@ -12,7 +12,7 @@ if ($pieceId <= 0) {
 try {
     $db = db();
     $stmt = $db->prepare("
-        SELECT m.midi_id, m.file_name, m.difficulty, m.notes, m.file_path,
+        SELECT m.user_id, m.midi_id, m.file_name, m.difficulty, m.notes, m.file_path,
                s.song_id, s.song_name
         FROM midi_file m
         LEFT JOIN song s ON s.song_id = m.song_id
@@ -27,6 +27,16 @@ try {
         exit;
     }
 
+    if ($piece['song_id'] === null) {
+        $personal = json_decode($piece['notes'] ?? '', true);
+        if (!current_user() || (int)$piece['user_id'] !== (int)current_user()['user_id'] || empty($personal['personal_midi'])) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Song unavailable.']);
+            exit;
+        }
+        echo json_encode(['success'=>true, 'type'=>'midi_file', 'song_name'=>'My Songs', 'piece_name'=>$piece['file_name'], 'file_url'=>'data:audio/midi;base64,'.$personal['personal_midi']]);
+        exit;
+    }
     if(!StudioProgress::songAllowed($db,StudioProgress::uid(),(int)$piece['song_id'])){http_response_code(403);echo json_encode(['success'=>false,'message'=>'Unlock this song in the library first.']);exit;}
     // Determine the type: file_path => MIDI file reference, notes (string) => JSON note sequence
     $notesRaw = $piece['notes'];
