@@ -3560,6 +3560,7 @@
             if (!active) return;
             const matched = difficulty === "easy" ? current.some(note => note % 12 === midi % 12) : current.includes(midi);
             if (!matched) {
+                StudioRound.feedback(focus, "Try again", false);
                 mistakes.push({
                     card: index + 1,
                     pressed: midiName(midi),
@@ -3570,7 +3571,11 @@
             }
             pressed.add(difficulty === "easy" ? midi % 12 : midi);
             const needed = new Set(current.map(note => difficulty === "easy" ? note % 12 : note));
-            if (Array.from(needed).every(note => pressed.has(note))) setTimeout(nextCard, 160);
+            if (Array.from(needed).every(note => pressed.has(note)) && !cardSolved) {
+                cardSolved = true;
+                StudioRound.feedback(focus, "Solved +1", true);
+                setTimeout(() => { if (active && cardSolved) nextCard(); }, 160);
+            }
         }
 
         function noteOff(midi) {
@@ -3587,7 +3592,9 @@
             sheetWrap?.scrollTo({ left: Math.max(0, positions[index].x - sheetWrap.clientWidth * 0.4), behavior: "smooth" });
         }
 
+        let cardSolved = false;
         function setCard() {
+            cardSolved = false;
             current = cards[index];
             pressed.clear();
             cardStart = Date.now();
@@ -3615,7 +3622,8 @@
         }
 
         let recognitionSessionId;
-        function startGame() {
+        function startGame() { StudioRound.start(beginRecognition); }
+        function beginRecognition() {
             recognitionSessionId = newSessionId();
             active = true;
             index = 0;
@@ -3809,6 +3817,7 @@
             answered = true;
             const isCorrect = noteIndex === currentNote % 12;
             const chosen = $("gi-roulette")?.querySelector('.roulette-btn[data-note-idx="' + noteIndex + '"]');
+            StudioRound.feedback(chosen, isCorrect ? "Correct +1" : "Miss", isCorrect);
             chosen?.classList.add(isCorrect ? "correct" : "wrong");
             if (isCorrect) {
                 correct++;
@@ -3853,7 +3862,8 @@
         }
 
         let identifySessionId;
-        function startIdentify() {
+        function startIdentify() { StudioRound.start(beginIdentify); }
+        function beginIdentify() {
             identifySessionId = newSessionId();
             active = true;
             round = 0;
