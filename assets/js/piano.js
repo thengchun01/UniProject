@@ -3599,14 +3599,15 @@
             pressed.clear();
             cardStart = Date.now();
             setElementText($("gr-solved"), String(solved));
-            setElementText($("gr-remain"), String(cardTotal - solved));
+            setElementText($("gr-remain"), String(cardTotal - index));
             focusCard();
+            setElementText($("gr-beat"), difficulty === "easy" ? current.map(midiName).join(" + ") : "Read the staff");
         }
 
         function nextCard() {
             totalMs += Date.now() - cardStart;
-            solved++;
-            if (solved >= cardTotal) {
+            if (cardSolved) solved++;
+            if (index + 1 >= cardTotal) {
                 endGame();
                 return;
             }
@@ -3616,6 +3617,9 @@
 
         function updateTimer() {
             if (!active) return;
+            const remaining = StudioRound.seconds("recognition") - (Date.now()-cardStart)/1000;
+            setElementText($("gr-beat"), (difficulty==="easy" ? current.map(midiName).join(" + ")+" · " : "")+Math.max(0,Math.ceil(remaining))+"s");
+            if (remaining <= 0 && !cardSolved) { mistakes.push({card:index+1,timeout:true}); nextCard(); return; }
             const elapsed = Math.round((Date.now() - startTime) / 1000);
             setElementText($("gr-time"), formatTime(elapsed));
             if (solved > 0) setElementText($("gr-avg"), (Math.round(totalMs / solved / 100) / 10).toFixed(1) + "s");
@@ -3624,6 +3628,8 @@
         let recognitionSessionId;
         function startGame() { StudioRound.start(beginRecognition); }
         function beginRecognition() {
+            difficulty = StudioRound.level("recognition");
+            notesPerCard = difficulty === "hard" ? 2 : 1;
             recognitionSessionId = newSessionId();
             active = true;
             index = 0;
@@ -3649,6 +3655,7 @@
             const elapsed = Math.round((Date.now() - startTime) / 1000);
             const accuracy = Math.round((solved / Math.max(1, solved + mistakes.length)) * 100);
             const avgSeconds = solved ? (Math.round(totalMs / solved / 100) / 10).toFixed(1) : "--";
+            setElementText($("gr-report"), StudioRound.report("recognition",accuracy,accuracy));
             setElementText($("gre-time"), formatTime(elapsed));
             setElementText($("gre-avg"), avgSeconds + (avgSeconds === "--" ? "" : "s"));
             setElementText($("gre-solved"), solved + " / " + cardTotal);
@@ -3715,7 +3722,7 @@
     function initIdentifyGame() {
         if (!$("gm-identify")) return;
         let mode = "key";
-        let rounds = 10;
+        let rounds = 10, promptStart = 0;
         let active = false;
         let round = 0;
         let correct = 0;
@@ -3787,6 +3794,7 @@
         }
 
         function showPrompt() {
+            promptStart = Date.now();
             currentNote = 48 + Math.floor(Math.random() * 36);
             answered = false;
             const hint = $("gi-hint");
@@ -3840,7 +3848,7 @@
             attempts.push({
                 round: round + 1,
                 expected: midiName(currentNote),
-                chosen: NOTE_NAMES[noteIndex],
+                chosen: NOTE_NAMES[noteIndex] || "Timeout",
                 correct: isCorrect
             });
             setElementText($("gi-score"), String(correct));
@@ -3858,12 +3866,16 @@
 
         function updateTimer() {
             if (!active) return;
+            const remaining = StudioRound.seconds("identify") - (Date.now()-promptStart)/1000;
+            setElementText($("gi-beat"), (StudioRound.level("identify")==="easy" ? midiName(currentNote)+" · " : "")+Math.max(0,Math.ceil(remaining))+"s");
+            if (!answered && remaining <= 0) answer(-1);
             setElementText($("gi-time"), formatTime(Math.round((Date.now() - startTime) / 1000)));
         }
 
         let identifySessionId;
         function startIdentify() { StudioRound.start(beginIdentify); }
         function beginIdentify() {
+            setIdentifyMode(StudioRound.level("identify")==="hard" ? "note" : "key");
             identifySessionId = newSessionId();
             active = true;
             round = 0;
@@ -3890,6 +3902,7 @@
             clearInterval(timer);
             const elapsed = Math.round((Date.now() - startTime) / 1000);
             const accuracy = Math.round((correct / rounds) * 100);
+            setElementText($("gi-report"), StudioRound.report("identify",accuracy,accuracy));
             setElementText($("gie-time"), formatTime(elapsed));
             setElementText($("gie-score"), correct + " / " + rounds);
             setElementText($("gie-acc"), accuracy + "%");
