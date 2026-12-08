@@ -12,6 +12,19 @@
         osc.start(now); osc.stop(now + .08);
     }
     window.StudioRound = {
+        level(key) { return document.querySelector('#'+key+'-preset select').value; },
+        seconds(key) { return {easy:8,medium:5,hard:3}[this.level(key)]; },
+        report(key, score, accuracy) {
+            const panel = document.getElementById(key+'-preset');
+            const rank = n => window.TastoRankForScore ? window.TastoRankForScore(n) : (n>=90?'A':n>=80?'B':n>=70?'C':n>=60?'D':'F');
+            if (score !== undefined) {
+                panel.dataset.points = Math.max(Number(panel.dataset.points),score);
+                panel.dataset.accuracy = Math.max(Number(panel.dataset.accuracy),accuracy);
+            }
+            const best = panel.dataset.points === '' ? 'No personal best yet' : 'Best score '+panel.dataset.points+' · Best grade '+rank(Number(panel.dataset.accuracy));
+            panel.querySelector('.round-record').textContent = best;
+            return 'Grade '+rank(accuracy)+' · Score '+score+' · '+best;
+        },
         start(begin) {
             if (pending) return;
             pending = true;
@@ -40,4 +53,5 @@
             document.body.append(badge); setTimeout(() => badge.remove(), 750);
         }
     };
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.round-preset').forEach(el => StudioRound.report(el.id.replace('-preset',''))));
 })();
