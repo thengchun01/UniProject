@@ -4,16 +4,20 @@ require_once __DIR__.'/includes/studio-lock.php';
 $requestedPieceId = (int)($_GET['piece_id'] ?? 0);
 $isPrePlayRoute = defined('PSM_PREPLAY_ROUTE') && PSM_PREPLAY_ROUTE;
 $isStandalonePlayRoute = defined('PSM_STANDALONE_PLAY_ROUTE') && PSM_STANDALONE_PLAY_ROUTE;
-$prePlaySource = in_array($_GET['from'] ?? '', ['game','piano','play'], true) ? $_GET['from'] : 'songs';
+$prePlaySource = in_array($_GET['from'] ?? '', ['game','game-personal','my-songs','piano','play'], true) ? $_GET['from'] : 'songs';
 $songQuery = array_intersect_key($_GET, array_flip(['piece_id', 'local', 'name', 'tracks']));
 $prePlayBackUrl = $prePlaySource === 'game'
-    ? url_path('game.php')
+    ? url_path('songs.php?mode=rhythm')
+    : ($prePlaySource === 'game-personal'
+        ? url_path('my-songs.php?mode=rhythm')
+        : ($prePlaySource === 'my-songs'
+            ? url_path('my-songs.php')
     : ($prePlaySource === 'piano'
         ? url_path('piano.php' . ($requestedPieceId ? '?piece_id=' . $requestedPieceId : ''))
         : ($prePlaySource === 'play'
             ? url_path('play.php?' . http_build_query($songQuery))
-            : url_path('songs.php')));
-$prePlayBackLabel = ['game'=>'Back to games','piano'=>'Back to piano','play'=>'Back to play','songs'=>'Back to songs'][$prePlaySource];
+            : url_path('songs.php')))));
+$prePlayBackLabel = ['game'=>'Back to song list','game-personal'=>'Back to song list','my-songs'=>'Back to My Songs','piano'=>'Back to piano','play'=>'Back to play','songs'=>'Back to songs'][$prePlaySource];
 if (!$isPrePlayRoute && !$isStandalonePlayRoute && ($_GET['mode'] ?? '') === 'play') {
     $query = $requestedPieceId > 0 ? '?piece_id=' . $requestedPieceId : '';
     if (!empty($_GET['tracks'])) $query .= ($query ? '&' : '?') . 'tracks=' . rawurlencode((string)$_GET['tracks']);
@@ -32,6 +36,9 @@ if ($requestedPieceId && current_user()) {
 if (($isPrePlayRoute || $isStandalonePlayRoute) && empty($studio['gates']['game']['allowed'])) {
     flash_set('error','Unlock Games to play a scored round. You can still practise your songs.');
     redirect_to('my-songs.php');
+}
+if ($isPrePlayRoute && !$requestedPieceId && empty($_GET['local'])) {
+    redirect_to($prePlaySource==='game-personal'?'my-songs.php?mode=rhythm':($prePlaySource==='my-songs'?'my-songs.php':'songs.php?mode=rhythm'));
 }
 if($requestedPieceId && !$ownedMidi && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
 $availablePieces=[];
@@ -95,29 +102,14 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
 
     <?php if($isPrePlayRoute): ?>
     <section class="preplay-setup" aria-labelledby="preplay-title">
-        <div class="preplay-picker">
+        <div class="preplay-picker preplay-preview">
             <div>
-                <p class="eyebrow">Before you play</p>
-                <h2 id="preplay-title">Choose a song and its tracks</h2>
-                <p>Preview the arrangement, then choose which parts you want to play along with.</p>
-            </div>
-            <div class="preplay-picker-controls">
-                <label for="preplay-piece-select">Song version</label>
-                <select id="preplay-piece-select">
-                    <option value="">Choose a song version…</option>
-                    <?php foreach($availablePieces as $piece): ?>
-                        <option value="<?= (int)$piece['midi_id'] ?>" <?= (int)$piece['midi_id']===$requestedPieceId?'selected':'' ?>>
-                            <?= e($piece['song_name'].' — '.$piece['file_name'].' · '.($piece['difficulty']?:'Standard')) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if ($canSequence): ?>
-                    <button type="button" class="btn secondary" id="preplay-import">Load custom MIDI</button>
-                    <input type="file" id="preplay-file" accept=".mid,.midi" hidden>
-                <?php endif; ?>
+                <p class="eyebrow">Song Rhythm · Step 2 of 2</p>
+                <h2 id="preplay-title">Preview your song</h2>
+                <p>Listen to the arrangement and select the tracks you want to play. Return to the song list to choose another piece.</p>
             </div>
         </div>
-        <p class="preplay-instructions" id="preplay-instructions">Choose a song version to preview its tracks.</p>
+        <p class="preplay-instructions" id="preplay-instructions">Use Preview to listen before starting.</p>
         <button class="btn primary preplay-start" id="btn-start-game" type="button" hidden>Start playing</button>
     </section>
     <?php endif; ?>
