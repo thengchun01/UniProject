@@ -7,12 +7,10 @@
     </div>
 
     <div id="gi-active" class="game-active-area" hidden>
-        <p id="gi-beat"></p>
-        <div class="game-stats-bar">
-            <div class="game-stat-item"><div class="game-stat-val" id="gi-time">0:00</div><div class="game-stat-lbl">Time</div></div>
-            <div class="game-stat-item"><div class="game-stat-val" id="gi-score">0</div><div class="game-stat-lbl">Correct</div></div>
-            <div class="game-stat-item"><div class="game-stat-val" id="gi-streak">0</div><div class="game-stat-lbl">Streak</div></div>
-            <div class="game-stat-item"><div class="game-stat-val" id="gi-remain">--</div><div class="game-stat-lbl">Left</div></div>
+        <div class="round-hud" aria-label="Live score">
+            <span>Score <b id="gi-points">0</b></span>
+            <span>Combo <b id="gi-combo">0×</b></span>
+            <small id="gi-beat"></small>
         </div>
 
         <div class="gi-prompt" id="gi-prompt">
@@ -32,7 +30,7 @@
     <div id="gi-end" class="game-end-screen" hidden>
         <div class="game-end-card">
             <h3>Round Complete</h3>
-            <strong class="round-report" id="gi-report"></strong>
+            <div class="round-report" id="gi-report"></div>
             <div class="game-end-stats">
                 <div class="game-end-stat"><span class="game-end-val" id="gie-time">--</span><span class="game-end-lbl">Time</span></div>
                 <div class="game-end-stat"><span class="game-end-val" id="gie-score">--</span><span class="game-end-lbl">Correct</span></div>
