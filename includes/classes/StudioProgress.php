@@ -1,6 +1,6 @@
 <?php
 final class StudioProgress {
-    const SONG_COST=20, GAME_COST=40, SECTION_REWARD=10;
+    const SLOT_COST=10, SONG_COST=6, GAME_COST=40, SECTION_REWARD=10;
     const GAMES=['recognition','identify','car_race'];
     public static function uid(): int { return (int)($_SESSION['user_id'] ?? 0); }
     // Session-scoped preview: verify the active account and its current role.
@@ -53,6 +53,11 @@ final class StudioProgress {
             if(!(int)$r['done']) $previous=false;
         }
         return false;
+    }
+    public static function slots(PDO $db,int $uid,string $type): int {
+        $query = $db->prepare('SELECT COUNT(*) FROM studio_unlocks WHERE user_id=? AND item_type=?');
+        $query->execute([$uid,$type]);
+        return 2 + (int)$query->fetchColumn();
     }
     public static function balance(PDO $db,int $uid): int {
         if(!$uid)return 0;
