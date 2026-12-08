@@ -68,6 +68,7 @@ include __DIR__ . '/includes/header.php';
     <div class="race-overlay" id="race-overlay">
         <div class="overlay-icon"><?= psm_icon('car') ?></div>
         <div class="overlay-title" id="overlay-title">Piano Race</div>
+        <?php $roundKey='car_race'; include __DIR__.'/includes/games/difficulty.php'; ?>
         <div class="overlay-sub"  id="overlay-sub">Play the highlighted notes to speed up your car!</div>
         <div class="overlay-result" id="overlay-result" style="display:none"></div>
         <button class="btn-race-start" id="btn-start" onclick="RaceGame.start()">Start Race</button>
@@ -102,6 +103,7 @@ const OBS_SPEED_BASE  = 3;        // obstacle base scroll speed
 /* ── State ──────────────────────────────────────────────────────── */
 let sequence = [], currentStep = 0;
 let carSpeed = 0, distance = 0;
+let noteLeft = 8;
 let timeLeft = GAME_DURATION;
 let correctCount = 0, wrongCount = 0;
 let combo = 0;
@@ -197,7 +199,7 @@ function renderStaff() {
 /* ── Piano key highlight ─────────────────────────────────────────── */
 function highlightKey(midi) {
     pianoContainer.querySelectorAll('.train-hint').forEach(k => k.classList.remove('train-hint'));
-    pianoContainer.querySelector('.key[data-midi="'+midi+'"]')?.classList.add('train-hint');
+    if (StudioRound.level('car_race') !== 'hard') pianoContainer.querySelector('.key[data-midi="'+midi+'"]')?.classList.add('train-hint');
 }
 
 /* ── Note input handler ─────────────────────────────────────────── */
@@ -229,6 +231,7 @@ function handleNote(midi) {
         feedbackEl.style.color = '#16a34a';
         feedbackEl.textContent = '✓ ' + midiToName(midi);
         document.getElementById('stat-correct').textContent = correctCount;
+        noteLeft = StudioRound.seconds("car_race");
         currentStep++;
         renderStaff(); // re-render to update focus color
         if (currentStep < sequence.length) highlightKey(sequence[currentStep]);
@@ -547,6 +550,14 @@ function frame(ts) {
 
     // Timer
     timeLeft -= dt;
+    noteLeft -= dt;
+    if (noteLeft <= 0 && currentStep < sequence.length) {
+        handleNote(-1);
+        currentStep++;
+        noteLeft = StudioRound.seconds('car_race');
+        renderStaff();
+        if (currentStep < sequence.length) highlightKey(sequence[currentStep]);
+    }
     if (timeLeft <= 0 || currentStep >= sequence.length) { 
         timeLeft = Math.max(0, timeLeft);
         endGame(); 
@@ -556,7 +567,7 @@ function frame(ts) {
     // HUD update
     document.getElementById('hud-speed').textContent = Math.round(carSpeed);
     document.getElementById('hud-dist').textContent  = Math.round(distance);
-    document.getElementById('hud-timer').textContent = Math.ceil(timeLeft);
+    document.getElementById('hud-timer').textContent = Math.ceil(timeLeft)+'s · Note '+Math.ceil(noteLeft)+'s';
     
     // Smooth scroll the staff
     const staffEl = document.getElementById('staff-container');
@@ -608,6 +619,7 @@ function beginRace() {
     currentStep  = 0;
     carSpeed     = 0;
     distance     = 0;
+    noteLeft = StudioRound.seconds('car_race');
     timeLeft     = GAME_DURATION;
     correctCount = 0;
     combo        = 0;
@@ -655,7 +667,7 @@ function endGame() {
     document.getElementById('overlay-sub').style.display  = 'none';
     const res = document.getElementById('overlay-result');
     res.style.display = 'block';
-    res.innerHTML = `
+    res.innerHTML = `<strong class="round-report">${StudioRound.report("car_race", Math.round(distance), Math.round(100*correctCount/Math.max(1,correctCount+wrongCount)))}</strong>
         <div class="result-row"><?= psm_icon('car') ?> Distance: <strong>${Math.round(distance)} m</strong></div>
         <div class="result-row"><?= psm_icon('check') ?> Correct: <strong>${correctCount}</strong></div>
         <div class="result-row"><?= psm_icon('close') ?> Wrong: <strong>${wrongCount}</strong></div>
