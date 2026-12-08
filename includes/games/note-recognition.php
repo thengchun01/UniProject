@@ -5,12 +5,10 @@
     </div>
 
     <div id="gr-active" class="game-active-area" hidden>
-        <p id="gr-beat"></p>
-        <div class="game-stats-bar">
-            <div class="game-stat-item"><div class="game-stat-val" id="gr-time">0:00</div><div class="game-stat-lbl">Time</div></div>
-            <div class="game-stat-item"><div class="game-stat-val" id="gr-avg">--</div><div class="game-stat-lbl">Avg/Card</div></div>
-            <div class="game-stat-item"><div class="game-stat-val" id="gr-solved">0</div><div class="game-stat-lbl">Solved</div></div>
-            <div class="game-stat-item"><div class="game-stat-val" id="gr-remain">--</div><div class="game-stat-lbl">Remaining</div></div>
+        <div class="round-hud" aria-label="Live score">
+            <span>Score <b id="gr-points">0</b></span>
+            <span>Combo <b id="gr-combo">0×</b></span>
+            <small id="gr-beat"></small>
         </div>
 
         <div class="gr-sheet-wrap" id="gr-sheet-wrap">
@@ -26,7 +24,7 @@
     <div id="gr-end" class="game-end-screen" hidden>
         <div class="game-end-card">
             <h3>Session Complete</h3>
-            <strong class="round-report" id="gr-report"></strong>
+            <div class="round-report" id="gr-report"></div>
             <div class="game-end-stats">
                 <div class="game-end-stat"><span class="game-end-val" id="gre-time">--</span><span class="game-end-lbl">Total Time</span></div>
                 <div class="game-end-stat"><span class="game-end-val" id="gre-avg">--</span><span class="game-end-lbl">Avg/Card</span></div>
