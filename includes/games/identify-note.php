@@ -13,18 +13,16 @@
             <small id="gi-beat"></small>
         </div>
 
-        <div class="gi-prompt" id="gi-prompt">
-            <div class="gi-prompt-label" id="gi-prompt-label">Identify this note</div>
-            <div id="gi-staff-el" class="gi-staff-box" hidden></div>
-            <div id="gi-piano-prompt" class="gi-piano-box" hidden>
-                <div class="piano-container" id="gi-piano-keys"></div>
-            </div>
+        <div class="mini-note-card" id="gi-card">
+            <div class="mini-card-meta"><span id="gi-progress">Card 1 / 10</span><button class="btn secondary mini-pause-btn" id="gi-pause" type="button">Pause</button></div>
+            <p class="mini-card-instruction">Find this note on the piano</p>
+            <div class="mini-note-name" id="gi-note-name"></div>
+            <p id="gi-hint" class="mini-card-hint" aria-live="polite"></p>
         </div>
-
-        <div class="gi-roulette-wrap">
-            <div class="gi-roulette" id="gi-roulette"></div>
-            <div class="gi-hint" id="gi-hint"></div>
+        <div class="mini-piano-wrap">
+            <div class="piano-container" id="gi-piano-keys"></div>
         </div>
+    </div>
     </div>
 
     <div id="gi-end" class="game-end-screen" hidden>
@@ -37,6 +35,7 @@
                 <div class="game-end-stat"><span class="game-end-val" id="gie-acc">--</span><span class="game-end-lbl">Accuracy</span></div>
             </div>
             <div class="game-end-actions">
+                <button class="btn secondary" id="gi-return" type="button">Return to Games</button>
                 <button class="btn secondary" id="gi-back" type="button">Choose difficulty</button>
                 <button class="btn primary" id="gi-replay" type="button">Play Again</button>
             </div>
