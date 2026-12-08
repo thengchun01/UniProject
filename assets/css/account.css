@@ -189,3 +189,12 @@
 .data-section.profile-data { padding: .85rem 1rem; margin-block: .75rem; overflow-x: auto; }
 .profile-data h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 .profile-data .data-table :is(th, td) { padding: .4rem .65rem; line-height: 1.3; }
+
+.account-summary { gap: .65rem; }
+.account-summary .card { padding: .8rem 1rem; }
+.profile-data:has(.achievement-rank) { display:flex; flex-wrap:wrap; align-items:flex-start; gap:.6rem; }
+.profile-data:has(.achievement-rank) > :is(h2,p,a) { flex-basis:100%; margin:0; }
+.achievement-rank { background:var(--studio-panel-2,var(--bg-color)); border:1px solid var(--border-color); border-radius:.8rem; padding:.55rem; }
+.achievement-rank summary { cursor:pointer; font-weight:600; }
+.achievement-rank b { display:inline-grid; place-items:center; width:2rem; height:2rem; border-radius:50%; background:#493783; color:white; margin-right:.35rem; }
+.achievement-rank:first-of-type b { background:#835400; }
