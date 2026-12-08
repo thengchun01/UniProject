@@ -23,7 +23,13 @@ if ($isPrePlayRoute) $_GET['mode'] = 'setup';
 if ($isStandalonePlayRoute) $_GET['mode'] = 'play';
 $studio=StudioProgress::snapshot();
 $canSequence=$studio['ready'] && $studio['gates']['midi']['allowed'];
-if($requestedPieceId && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
+$ownedMidi = false;
+if ($requestedPieceId && current_user()) {
+    $owned = db()->prepare('SELECT 1 FROM midi_file WHERE midi_id=? AND user_id=? AND song_id IS NULL');
+    $owned->execute([$requestedPieceId, current_user()['user_id']]);
+    $ownedMidi = (bool)$owned->fetchColumn();
+}
+if($requestedPieceId && !$ownedMidi && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
 $availablePieces=[];
 if($studio['ready']&&$studio['gates']['song']['allowed']){
     try{
