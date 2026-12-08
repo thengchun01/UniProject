@@ -98,7 +98,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
     </header>
 
     <?php if($isPrePlayRoute): ?>
-    <section class="preplay-setup" aria-labelledby="preplay-title">
+    <section class="preplay-setup preplay-with-ranking" aria-labelledby="preplay-title">
+        <div class="preplay-setup-main">
         <div class="preplay-picker preplay-preview">
             <div>
                 <p class="eyebrow">Song Rhythm · Step 2 of 2</p>
@@ -108,6 +109,13 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
         </div>
         <p class="preplay-instructions" id="preplay-instructions">Use Preview to listen before starting.</p>
         <button class="btn primary preplay-start" id="btn-start-game" type="button" hidden>Start playing</button>
+        </div>
+        <aside class="ranking-board preplay-ranking" id="preplay-ranking" data-api="<?= e(url_path('api/song_rankings.php')) ?>" data-ranking-url="<?= e(url_path('rankings.php')) ?>" data-private="<?= $ownedMidi?'1':'0' ?>">
+            <div class="ranking-board-head"><div><p class="eyebrow">Song Rhythm</p><h3><?= psm_icon('star') ?> Top 5 players</h3></div></div>
+            <p class="preplay-ranking-tracks" id="preplay-ranking-tracks"></p>
+            <div class="ranking-table-wrap" id="preplay-ranking-results" aria-live="polite"><p class="ranking-empty"><?= $ownedMidi?'Private song · Personal results only.':'Load the song to view rankings.' ?></p></div>
+            <a class="ranking-view-all" id="preplay-ranking-link" href="<?= e(url_path('rankings.php?game=song_rhythm&piece_id='.$requestedPieceId)) ?>" <?= $ownedMidi?'hidden':'' ?>>View full rankings <?= psm_icon('external') ?></a>
+        </aside>
     </section>
     <?php endif; ?>
 
