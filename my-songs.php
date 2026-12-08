@@ -7,19 +7,23 @@ $stmt->execute([$user['user_id']]);
 $pieces = $stmt->fetchAll(PDO::FETCH_ASSOC);
 include __DIR__.'/includes/header.php';
 ?>
-<link rel="stylesheet" href="<?= e(url_path('assets/css/account.css')) ?>">
+<link rel="stylesheet" href="<?= e(url_path('assets/css/profile-library.css')) ?>">
 <section class="personal-library">
 <header class="library-heading">
 <h1>My Songs</h1>
 <span><?= count($pieces) ?> <?= count($pieces) === 1 ? "song" : "songs" ?></span></header>
-<form class="library-upload" method="post" enctype="multipart/form-data" action="<?= e(url_path('api/midi_upload.php')) ?>">
-<input type="hidden" name="library" value="personal"><input type="hidden" name="difficulty" value="Beginner">
-<label>MIDI file (up to 2 MB) <input type="file" name="midi" accept=".mid,.midi" required></label>
-<button class="btn primary">Upload MIDI</button>
-</form>
+<div class="library-collection">
+
 <?php if (!$pieces): ?><p>Your uploaded songs will appear here.</p><?php endif; ?>
 <ul class="library-tracks"><?php foreach ($pieces as $piece): ?><li>
 <strong><?= e($piece['file_name']) ?></strong><div class="library-actions"><a class="btn primary" href="<?= e(url_path('pre-play.php?piece_id='.(int)$piece['midi_id'])) ?>">Play</a> <a class="btn secondary" href="<?= e(url_path('piano.php?mode=practice&piece_id='.(int)$piece['midi_id'])) ?>">Practice</a></div>
 </li><?php endforeach; ?></ul>
+</div>
+<form class="library-upload" method="post" enctype="multipart/form-data" action="<?= e(url_path('api/midi_upload.php')) ?>">
+<input type="hidden" name="library" value="personal"><input type="hidden" name="difficulty" value="Beginner">
+<h2>Upload MIDI</h2>
+<label>MIDI file (up to 2 MB) <input type="file" name="midi" accept=".mid,.midi" required></label>
+<button class="btn primary">Upload MIDI</button>
+</form>
 </section>
 <?php include __DIR__.'/includes/footer.php'; ?>
