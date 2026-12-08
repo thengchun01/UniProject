@@ -11,12 +11,13 @@
             <small id="gr-beat"></small>
         </div>
 
-        <div class="gr-sheet-wrap" id="gr-sheet-wrap">
-            <div id="gr-focus-zone" class="gr-focus-zone" hidden></div>
-            <div id="gr-staff-el"></div>
+        <div class="mini-note-card" id="gr-card">
+            <div class="mini-card-meta"><span id="gr-progress">Card 1 / 10</span><button class="btn secondary mini-pause-btn" id="gr-pause" type="button">Pause</button></div>
+            <p class="mini-card-instruction">Play the note on the staff</p>
+            <div id="gr-staff-el" class="mini-staff"></div>
+            <p id="gr-hint" class="mini-card-hint" aria-live="polite"></p>
         </div>
-
-        <div class="gr-piano-wrap">
+        <div class="gr-piano-wrap mini-piano-wrap">
             <div class="piano-container" id="gr-piano"></div>
         </div>
     </div>
@@ -31,6 +32,7 @@
                 <div class="game-end-stat"><span class="game-end-val" id="gre-solved">--</span><span class="game-end-lbl">Cards Solved</span></div>
             </div>
             <div class="game-end-actions">
+                <button class="btn secondary" id="gr-return" type="button">Return to Games</button>
                 <button class="btn secondary" id="gr-back" type="button">Choose difficulty</button>
                 <button class="btn primary" id="gr-replay" type="button">Play Again</button>
             </div>
