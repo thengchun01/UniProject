@@ -30,7 +30,7 @@ include __DIR__ . '/includes/header.php';
                 <span class="hud-unit">s</span>
             </div>
         </div>
-        <a href="game.php" class="hud-back">← Games</a>
+        <div class="race-hud-actions"><button class="btn secondary" id="race-pause" type="button" onclick="RaceGame.pause()" disabled>Pause</button><a href="game.php" class="hud-back">← Games</a></div>
     </div>
 
     <!-- ── Race Canvas ────────────────────────────────────────── -->
@@ -55,11 +55,11 @@ include __DIR__ . '/includes/header.php';
     </div>
 
     <!-- ── Piano ──────────────────────────────────────────────── -->
-    <div class="piano-wrapper" style="height:150px; border:1px solid var(--studio-border); border-top:none; border-radius:0 0 8px 8px;">
+    <div class="piano-wrapper race-mini-piano">
         <div class="piano-keys-area">
-            <button class="scroll-zone scroll-zone-left"  id="scroll-zone-left"  type="button">&lt;</button>
+
             <div id="piano-container" class="piano-container"></div>
-            <button class="scroll-zone scroll-zone-right" id="scroll-zone-right" type="button">&gt;</button>
+
         </div>
     </div>
 
@@ -72,6 +72,7 @@ include __DIR__ . '/includes/header.php';
         <div class="overlay-result" id="overlay-result" style="display:none"></div>
         <button class="btn-race-start" id="btn-start" onclick="RaceGame.start()">Start Race</button>
         <button class="btn-race-restart" id="btn-restart" onclick="RaceGame.restart()" style="display:none">↺ Play Again</button>
+        <a href="game.php" class="btn secondary race-return">Return to Games</a>
     </div>
 
 </div><!-- .race-page -->
@@ -89,7 +90,7 @@ const RaceGame = (() => {
 /* ── Constants ──────────────────────────────────────────────────── */
 const GAME_DURATION   = 60;       // seconds
 const SEQ_LENGTH      = 80;       // total notes for 1 minute
-const MIDI_START      = 48;       // C3
+const MIDI_START      = 60;       // C4
 const MIDI_END        = 71;       // B4
 
 // Physics
@@ -108,7 +109,7 @@ let correctCount = 0, wrongCount = 0;
 let combo = 0, bestCombo = 0;
 const comboDisplay = document.getElementById("race-combo");
 const racePoints = document.getElementById("race-points");
-let gameRunning = false;
+let gameRunning = false, gamePaused = false, pausedAt = 0;
 let shakeTimer  = 0;      // frames remaining for car shake
 let flashTimer  = 0;      // frames remaining for colour flash
 let flashColor  = '';
@@ -169,8 +170,11 @@ PianoCore.createPianoKeys(pianoContainer, {
     start: MIDI_START,
     end:   MIDI_END,
     showLabels: true,
+    centered: true,
     onDown: async (midi) => {
+        if (!gameRunning || gamePaused) return;
         await PianoCore.initAudio();
+        if (!gameRunning || gamePaused) return;
         const synth = PianoCore.getSynth();
         if (synth) synth.triggerAttack(midiToName(midi), Tone.now(), 0.7);
         pianoContainer.querySelector('.key[data-midi="'+midi+'"]')?.classList.add('active-key');
@@ -613,7 +617,7 @@ function frame(ts) {
 /* ── Game control ────────────────────────────────────────────────── */
 let raceSessionId='',raceStartedAt=0;
 function start() {
-    if (gameRunning) return;
+    if (gameRunning || gamePaused) return;
     const overlay = document.getElementById('race-overlay');
     overlay.style.display = 'none';
     StudioRound.start(beginRace, () => {
@@ -659,7 +663,9 @@ function beginRace() {
     renderStaff();
     highlightKey(sequence[0]);
 
+    gamePaused = false;
     gameRunning = true;
+    document.getElementById("race-pause").disabled = false;
     lastTs = performance.now();
     animId = requestAnimationFrame(frame);
 }
@@ -667,6 +673,8 @@ function beginRace() {
 function endGame() {
     if(!gameRunning)return;
     gameRunning = false;
+    document.getElementById("race-pause").disabled = true;
+    try { PianoCore.getSynth()?.releaseAll(); } catch {}
     fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,summary:{best_streak:bestCombo,distance_m:Math.round(distance)},score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
     if (animId) { cancelAnimationFrame(animId); animId = null; }
 
@@ -696,7 +704,26 @@ function endGame() {
     pianoContainer.querySelectorAll('.train-hint').forEach(k => k.classList.remove('train-hint'));
 }
 
+function pause() {
+    if (!gameRunning || gamePaused) return;
+    gamePaused = true; gameRunning = false; pausedAt = Date.now();
+    cancelAnimationFrame(animId); animId = null;
+    try { PianoCore.getSynth()?.releaseAll(); } catch {}
+    pianoContainer.querySelectorAll('.active-key').forEach(k => k.classList.remove('active-key'));
+    StudioRound.pause({
+        resume() {
+            raceStartedAt += Date.now() - pausedAt;
+            gamePaused = false; gameRunning = true; lastTs = performance.now();
+            animId = requestAnimationFrame(frame);
+        },
+        restart,
+        exit: () => location.href = 'game.php'
+    });
+}
 function restart() {
+    gamePaused = false; gameRunning = false;
+    cancelAnimationFrame(animId); animId = null;
+    document.getElementById('race-pause').disabled = true;
     document.getElementById('race-overlay').style.display = 'none';
     document.getElementById('overlay-title').textContent  = 'Piano Race';
     document.getElementById('overlay-sub').style.display  = '';
@@ -732,7 +759,11 @@ window.addEventListener('resize', () => {
     }
 });
 
-return { start, restart, endGame };
+window.addEventListener('keydown', event => {
+    if (event.repeat || !gameRunning || document.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' || event.code === 'Space') { event.preventDefault(); pause(); }
+});
+return { start, restart, endGame, pause };
 
 })();
 </script>
