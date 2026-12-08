@@ -73,7 +73,7 @@ if (!is_dir($proofDir) && !@mkdir($proofDir, 0755, true)) {
 $db = db();
 try {
     if ($kind === 'MONTHLY_FEE') {
-        $stmt = $db->prepare('SELECT fee_id, student_id FROM monthly_fees WHERE fee_id = :id');
+        $stmt = $db->prepare('SELECT fee_id, student_id, status FROM monthly_fees WHERE fee_id = :id');
         $stmt->execute(['id' => $feeId]);
         $monthlyRow = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$monthlyRow) {
@@ -82,9 +82,10 @@ try {
         if ($role === 'STUDENT' && (int) $monthlyRow['student_id'] !== (int) $user['user_id']) {
             proof_error('You can upload proof only for your own payment.', 403);
         }
+        if ($monthlyRow['status'] !== 'UNPAID') proof_error('Only unpaid transactions accept a new proof.');
         $target = 'monthly_' . $feeId . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
     } elseif ($kind === 'FEE') {
-        $stmt = $db->prepare('SELECT enrollment_id, student_id FROM lesson_enrollments WHERE enrollment_id = :eid AND lesson_id = :lid');
+        $stmt = $db->prepare('SELECT enrollment_id, student_id, payment_status FROM lesson_enrollments WHERE enrollment_id = :eid AND lesson_id = :lid');
         $stmt->execute(['eid' => $enrollmentId, 'lid' => $lessonId]);
         $enrollmentRow = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$enrollmentRow) {
@@ -93,12 +94,14 @@ try {
         if ($role === 'STUDENT' && (int) $enrollmentRow['student_id'] !== (int) $user['user_id']) {
             proof_error('You can upload proof only for your own payment.', 403);
         }
+        if ($enrollmentRow['payment_status'] !== 'UNPAID') proof_error('Only unpaid transactions accept a new proof.');
         $target = 'fee_' . $lessonId . '_' . $enrollmentId . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
     } else {
         $lesson = $lessonsManager->getLesson($lessonId);
         if ($lesson === null) {
             proof_error('Lesson not found.');
         }
+        if (($lesson['commission_status'] ?? 'UNPAID') !== 'UNPAID') proof_error('Only unpaid commissions accept a new proof.');
         $target = 'commission_' . $lessonId . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
     }
 
@@ -110,22 +113,27 @@ try {
 
     if ($kind === 'MONTHLY_FEE') {
         // Uploaded payment proof must be reviewed before the payment is marked PAID.
-        $stmt = $db->prepare("UPDATE monthly_fees SET proof_path = :path, status = 'PENDING' WHERE fee_id = :id");
+        $stmt = $db->prepare("UPDATE monthly_fees SET proof_path = :path, status = 'PENDING' WHERE fee_id = :id AND status = 'UNPAID'");
         $stmt->execute(['path' => $relPath, 'id' => $feeId]);
     } elseif ($kind === 'FEE') {
         $stmt = $db->prepare(
             "UPDATE lesson_enrollments SET proof_path = :path, proof_uploaded_at = CURRENT_TIMESTAMP,
               payment_status = 'PENDING'
-             WHERE enrollment_id = :eid"
+             WHERE enrollment_id = :eid AND payment_status = 'UNPAID'"
         );
         $stmt->execute(['path' => $relPath, 'eid' => $enrollmentId]);
     } else {
         $stmt = $db->prepare(
             "UPDATE lessons SET commission_proof_path = :path,
               commission_status = 'PENDING'
-             WHERE lesson_id = :lid"
+             WHERE lesson_id = :lid AND COALESCE(commission_status,'UNPAID') = 'UNPAID'"
         );
         $stmt->execute(['path' => $relPath, 'lid' => $lessonId]);
+    }
+
+    if ($stmt->rowCount() !== 1) {
+        @unlink($dest);
+        proof_error('Transaction status changed. Refresh before uploading again.',409);
     }
 
     $lessonsManager->logProof(
