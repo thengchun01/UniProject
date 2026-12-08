@@ -561,6 +561,9 @@ function frame(ts) {
     // Timer
     timeLeft -= dt;
     noteLeft -= dt;
+    const tickSecond = Math.max(0, Math.ceil(timeLeft));
+    if (lastRaceTick !== null && tickSecond < lastRaceTick && tickSecond > 0) StudioRound.timerTick(Math.min(tickSecond, Math.ceil(noteLeft)));
+    lastRaceTick = tickSecond;
     if (noteLeft <= 0 && currentStep < sequence.length) {
         handleNote(-1);
         currentStep++;
@@ -616,7 +619,7 @@ function frame(ts) {
 }
 
 /* ── Game control ────────────────────────────────────────────────── */
-let raceSessionId='',raceStartedAt=0;
+let raceSessionId='',raceStartedAt=0, lastRaceTick=null;
 function start() {
     if (gameRunning || gamePaused) return;
     const overlay = document.getElementById('race-overlay');
@@ -624,7 +627,7 @@ function start() {
     StudioRound.start(beginRace, () => {
         overlay.style.display = 'flex';
         overlay.querySelector('select')?.focus();
-    });
+    }, document.querySelector('.race-page'));
 }
 function beginRace() {
     if(gameRunning)return;
@@ -637,6 +640,7 @@ function beginRace() {
     distance     = 0;
     noteLeft = StudioRound.seconds('car_race');
     timeLeft     = GAME_DURATION;
+    lastRaceTick = GAME_DURATION;
     correctCount = 0;
     combo        = 0;
     bestCombo = 0;
@@ -666,6 +670,7 @@ function beginRace() {
 
     gamePaused = false;
     gameRunning = true;
+    StudioRound.centerPane(document.querySelector('.race-page'));
     document.getElementById("race-pause").disabled = false;
     lastTs = performance.now();
     animId = requestAnimationFrame(frame);
@@ -747,7 +752,6 @@ window.addEventListener('DOMContentLoaded', () => {
     sequence = buildSequence();
     renderStaff();
     document.getElementById('stat-total').textContent = SEQ_LENGTH;
-    start();
 });
 
 window.addEventListener('resize', () => {
