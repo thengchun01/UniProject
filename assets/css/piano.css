@@ -2409,3 +2409,11 @@ html:has(.studio-game-pause[open]), body:has(.studio-game-pause[open]) { overflo
     .mini-note-card { padding:.75rem; }
 }
 @media(prefers-reduced-motion:reduce) { .mini-note-card { transition:none; } }
+
+
+/* Center compact game content without squeezing shorter viewports. */
+#game-app .gm-section.active-gm { min-height: min(520px, 68vh); justify-content:center; }
+#game-app .game-active-area { flex:0 0 auto; margin-block:auto; }
+#game-app .game-active-area .mini-note-card { box-sizing:border-box; }
+.preplay-picker.preplay-preview { grid-template-columns:minmax(0,1fr); }
+@media(max-height:600px) { #game-app .gm-section.active-gm { min-height:0; } }
