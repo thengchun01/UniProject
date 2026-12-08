@@ -67,3 +67,11 @@
     .personal-library { grid-template-columns: minmax(0,1fr); }
     .personal-library .library-upload { grid-row: 2; }
 }
+
+.personal-library .library-upload { grid-template-columns: minmax(0,1fr); justify-content: stretch; padding: 1rem; gap: .75rem; border-top: 3px solid var(--primary-color); }
+.library-upload .library-file-picker { padding: .85rem; border: 1px dashed var(--primary-color); border-radius: var(--radius-md); background: var(--bg-color); }
+.library-file-picker input { width: 100%; color: var(--text-color); font: inherit; font-size: .85rem; }
+.library-file-picker input::file-selector-button { padding: .55rem .75rem; margin-right: .5rem; border: 1px solid var(--border-color); border-radius: .5rem; background: var(--surface-color); color: var(--text-color); cursor: pointer; }
+.library-file-picker:focus-within { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.library-upload small { color: var(--text-muted); }
+.library-upload .btn { justify-self: end; }
