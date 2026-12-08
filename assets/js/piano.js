@@ -3397,6 +3397,8 @@
             show($("gi-settings"), mode === "identify");
             show($("gi-active"), false);
             show($("gi-end"), false);
+            initAudio().catch(() => {});
+            startRound[mode]?.();
         }
 
         function showGameMenu() {
@@ -3418,8 +3420,10 @@
         });
         menuBack?.addEventListener("click", showGameMenu);
 
-        initNoteRecognitionGame();
-        initIdentifyGame();
+        const startRound = {
+            recognition: initNoteRecognitionGame(),
+            identify: initIdentifyGame()
+        };
 
         const requestedGame = new URLSearchParams(window.location.search).get("mode");
         if (["recognition", "identify"].includes(requestedGame)) {
@@ -3626,9 +3630,19 @@
         }
 
         let recognitionSessionId;
-        function startGame() { StudioRound.start(beginRecognition); }
-        function beginRecognition() {
+        function startGame() {
             difficulty = StudioRound.level("recognition");
+            show($("gr-settings"), false);
+            show($("gr-end"), false);
+            show($("gr-active"), true);
+            buildGamePiano();
+            StudioRound.start(beginRecognition, () => {
+                show($("gr-active"), false);
+                show($("gr-settings"), true);
+                $("gr-settings").querySelector("select")?.focus();
+            });
+        }
+        function beginRecognition() {
             notesPerCard = difficulty === "hard" ? 2 : 1;
             recognitionSessionId = newSessionId();
             active = true;
@@ -3642,7 +3656,6 @@
             show($("gr-end"), false);
             show($("gr-active"), true);
             renderCards();
-            buildGamePiano();
             clearInterval(timer);
             timer = setInterval(updateTimer, 500);
             setCard();
@@ -3717,6 +3730,7 @@
             const midi = currentKeyMap[event.key.toLowerCase()];
             if (midi !== undefined) noteOff(midi);
         });
+        return startGame;
     }
 
     function initIdentifyGame() {
@@ -3873,7 +3887,17 @@
         }
 
         let identifySessionId;
-        function startIdentify() { StudioRound.start(beginIdentify); }
+        function startIdentify() {
+            show($("gi-settings"), false);
+            show($("gi-end"), false);
+            show($("gi-active"), true);
+            buildRoulette();
+            StudioRound.start(beginIdentify, () => {
+                show($("gi-active"), false);
+                show($("gi-settings"), true);
+                $("gi-settings").querySelector("select")?.focus();
+            });
+        }
         function beginIdentify() {
             setIdentifyMode(StudioRound.level("identify")==="hard" ? "note" : "key");
             identifySessionId = newSessionId();
@@ -3890,7 +3914,6 @@
             show($("gi-settings"), false);
             show($("gi-end"), false);
             show($("gi-active"), true);
-            buildRoulette();
             clearInterval(timer);
             timer = setInterval(updateTimer, 500);
             showPrompt();
@@ -3946,6 +3969,7 @@
             show($("gi-end"), false);
             show($("gi-settings"), true);
         });
+        return startIdentify;
     }
 
     document.addEventListener("DOMContentLoaded", () => {
