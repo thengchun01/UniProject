@@ -1,0 +1,43 @@
+(() => {
+    let pending = false;
+    let audio;
+    function tick(last) {
+        if (audio?.state !== 'running') return;
+        const now = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
+        osc.frequency.value = last ? 880 : 660;
+        gain.gain.setValueAtTime(.045, now);
+        gain.gain.exponentialRampToValueAtTime(.001, now + .08);
+        osc.connect(gain); gain.connect(audio.destination);
+        osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+        osc.start(now); osc.stop(now + .08);
+    }
+    window.StudioRound = {
+        start(begin) {
+            if (pending) return;
+            pending = true;
+            try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
+            const dialog = document.createElement('dialog');
+            dialog.className = 'studio-round-count';
+            dialog.setAttribute('aria-label', 'Round countdown');
+            const number = document.createElement('output');
+            dialog.append(number); document.body.append(dialog); dialog.showModal();
+            let seconds = 3;
+            number.textContent = seconds; tick(false);
+            const timer = setInterval(() => {
+                seconds--;
+                if (seconds) { number.textContent = seconds; tick(false); return; }
+                clearInterval(timer); pending = false; dialog.close(); dialog.remove(); tick(true); begin();
+            }, 1000);
+            dialog.addEventListener('cancel', () => { clearInterval(timer); pending = false; dialog.remove(); });
+        },
+        feedback(anchor, label, positive) {
+            if (!anchor) return;
+            const rect = anchor.getBoundingClientRect(), badge = document.createElement('span');
+            badge.className = 'note-points'; badge.dataset.positive = String(positive);
+            badge.textContent = label;
+            badge.style.left = Math.max(48, Math.min(innerWidth - 48, rect.left + rect.width / 2)) + 'px';
+            badge.style.top = Math.max(32, rect.top + 8) + 'px';
+            document.body.append(badge); setTimeout(() => badge.remove(), 750);
+        }
+    };
+})();
