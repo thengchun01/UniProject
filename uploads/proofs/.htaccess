@@ -1,4 +1,2 @@
-<FilesMatch "\.ph(p[3457]?|t|tml)$">
-  Require all denied
-</FilesMatch>
+Require all denied
 Options -Indexes
