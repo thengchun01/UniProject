@@ -716,7 +716,7 @@
             if($("visualizer"))$("visualizer").hidden=active;
             if(fallingView)fallingView.hidden=!active;
             if (root.dataset.standalonePlay === "1" && ui.livePanel) {
-                const host = active ? fallingView : root.querySelector(".score-board");
+                const host = active ? fallingView : $("visualizer");
                 if (host && ui.livePanel.parentElement !== host) host.prepend(ui.livePanel);
             }
             const label=ui.toggleStaffLabels?.closest("label");if(label)label.hidden=active;
@@ -1494,6 +1494,7 @@
             startRhythm(start,false);
         }
         function stopPlayback(natural){
+            cancelResumeCountdown();
             if ($("round-countdown")) $("round-countdown").hidden = true;
             playback.isPlaying=false;rhythm.run++;cancelAnimationFrame(rhythm.frame);rhythm.frame=0;
             pausedPracticeChord=null;
@@ -1518,7 +1519,33 @@
             updateSessionControls();updateTransport();refreshRhythmHints();updateLivePlayStats();
             judgement("Paused · press Space, Esc or Resume to continue");
         }
+        let resumeFrame = 0;
+        function cancelResumeCountdown() {
+            cancelAnimationFrame(resumeFrame);
+            resumeFrame = 0;
+            if ($("round-countdown")) $("round-countdown").hidden = true;
+        }
         function resumeScoredPlay(){
+            if (resumeFrame) { cancelResumeCountdown(); return; }
+            if (rhythm.pausedAt === null || !state.playSessionActive) return;
+            const deadline = performance.now() + 3000;
+            const display = $("round-countdown");
+            function count() {
+                const seconds = Math.ceil((deadline - performance.now()) / 1000);
+                if (seconds <= 0) {
+                    cancelResumeCountdown();
+                    continueScoredPlay();
+                    return;
+                }
+                if (display) {
+                    display.hidden = false;
+                    display.textContent = String(seconds);
+                }
+                resumeFrame = requestAnimationFrame(count);
+            }
+            count();
+        }
+        function continueScoredPlay(){
             if(!isPlayMode()||!state.playSessionActive||rhythm.pausedAt===null||!rhythm.tick)return;
             const t=rhythm.pausedAt,now=performance.now();
             rhythm.origin=now-t*1000;
@@ -1570,6 +1597,33 @@
                 try{rhythm.guide=new Tone.PolySynth(Tone.Synth,{volume:-13,oscillator:{type:"triangle"}}).toDestination();}catch{}
             }
         }
+        function showNotePoints(result, note) {
+            const fallingMode = isFallingPractice();
+            const field = fallingMode ? fallingCanvas : ui.sheetScrollArea;
+            if (!field) return;
+            const bounds = field.getBoundingClientRect();
+            const midi = result.expectedMidi;
+            const key = ui.keyboard?.querySelector('.key[data-midi="' + (state.octaveFold ? 60 + midi % 12 : midi) + '"]');
+            const keyBounds = key?.getBoundingClientRect();
+            let x = fallingMode && keyBounds ? keyBounds.left + keyBounds.width / 2 : bounds.left + bounds.width / 2;
+            let y = bounds.bottom - 12;
+            const marker = !fallingMode && note && state.rhythmSheetMarkers.get(note.source || note);
+            const matrix = marker && marker.getScreenCTM();
+            if (matrix) {
+                const point = new DOMPoint(marker.cx.baseVal.value, marker.cy.baseVal.value).matrixTransform(matrix);
+                x = point.x;
+                y = point.y;
+            }
+            const points = result.extra ? -20 : window.TastoGradePoints[result.grade] || 0;
+            const badge = document.createElement("span");
+            badge.className = "note-points";
+            badge.dataset.positive = String(points > 0);
+            badge.textContent = gradeLabel(result.grade) + " " + (points > 0 ? "+" : "") + points;
+            badge.style.left = Math.min(bounds.right - 42, Math.max(bounds.left + 42, x)) + "px";
+            badge.style.top = Math.max(bounds.top + 24, Math.min(bounds.bottom, y)) + "px";
+            document.body.append(badge);
+            setTimeout(() => badge.remove(), 750);
+        }
         function startRhythm(start,scored,resumeOnInput=false){
             stopPlayback();clearRhythmSheetMarks();
             if(/^(BUTTON|INPUT|SELECT)$/.test(document.activeElement?.tagName||""))document.activeElement.blur();
@@ -1580,8 +1634,8 @@
             rhythm.notes=notes;rhythm.guideIndex=0;rhythm.lastUi=-Infinity;rhythm.focusKey="";
             rhythm.guideNotes=buildGuideNotes(state.playbackNotes,new Set(getSelectedTrackIndices()),start,end,
                 !scored&&practiceLoop.enabled?isInPracticeLoop:null);
-            rhythm.judge=new window.TastoRhythmJudge(notes,state.octaveFold,result=>{
-                if(scored&&state.playSessionActive){state.analysisEvents.push(result);state.playExpectedIndex=rhythm.judge.settled;}
+            rhythm.judge=new window.TastoRhythmJudge(notes,state.octaveFold,(result,note)=>{
+                if(scored&&state.playSessionActive){showNotePoints(result,note);state.analysisEvents.push(result);state.playExpectedIndex=rhythm.judge.settled;}
             },judgement);
             const now=performance.now();
             rhythm.origin=now+((scored?3:0)-start)*1000;
@@ -1977,11 +2031,11 @@
             ui.modalPlaySession?.classList.remove("open");
         }
 
-        async function beginPlaySession() {
+        async function beginPlaySession(autoStart = false) {
             if (!state.customTrackLoaded || !isPlayMode()||state.playSessionActive||startingAttempt||!getVisibleExpectedNotes().length) return;
             const generation=++attemptGeneration;startingAttempt=true;updateSessionControls();
             hidePlaySessionPrompt();
-            try{await initAudio();}catch(error){if(generation===attemptGeneration){startingAttempt=false;updateSessionControls();PSMModal.toast("Audio could not start: "+error.message,"error");}return;}
+            try{if (autoStart === true && window.Tone?.context?.state !== "running") initAudio().catch(() => {}); else await initAudio();}catch(error){if(generation===attemptGeneration){startingAttempt=false;updateSessionControls();PSMModal.toast("Audio could not start: "+error.message,"error");}return;}
             if(generation!==attemptGeneration)return;
             startingAttempt=false;
             if(!state.customTrackLoaded||!isPlayMode()||!getVisibleExpectedNotes().length){updateSessionControls();return;}
@@ -3262,6 +3316,7 @@
                 if (!response) throw Error("Prepared MIDI file is unavailable.");
                 await loadMidiFile(new File([await response.blob()], params.get("name") || "Prepared song.mid"));
             }
+            if (root.dataset.standalonePlay === "1" && state.customTrackLoaded) await beginPlaySession(true);
             if (root.dataset.prePlay === "1" && state.customTrackLoaded &&
                 window.Tone?.context?.state === "running" && await initAudio()) startPlayback();
         }
