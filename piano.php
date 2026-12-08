@@ -162,21 +162,8 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     </div>
 
                     <div class="stat-card play-live-card" id="play-live-panel" hidden>
-                        <div class="stat-label">Score</div>
-                        <div class="live-game-score">
-                            <strong class="live-score-points" id="live-raw-score">0</strong>
-                            <span class="game-rank live-rank" id="live-score" data-rank="none" title="Current rank based on judged notes">—</span>
-                        </div>
-                        <div class="live-combo-pair">
-                            <div><strong id="live-combo">0</strong><small>Combo</small></div>
-                            <div><strong id="live-max-combo">0</strong><small>Max combo</small></div>
-                        </div>
-                        <div class="live-judgements">
-                            <?php foreach (['perfect'=>'Perfect','great'=>'Great','good'=>'Good','poor'=>'Poor','miss'=>'Miss'] as $grade=>$label): ?>
-                                <div data-grade="<?= e($grade) ?>"><small><?= e($label) ?></small><b id="live-<?= e($grade) ?>">0</b></div>
-                            <?php endforeach; ?>
-                        </div>
-                        <div class="live-game-time" id="live-time">0:00</div>
+                        <span>Score <strong id="live-raw-score">0</strong></span>
+                        <span>Combo <strong id="live-combo">0×</strong></span>
                     </div>
                 </div>
 
@@ -259,7 +246,6 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <section id="view-analysis" class="view-panel">
                 <div class="analysis-header">
                     <h2>Performance Results</h2>
-                    <button type="button" class="btn primary" id="result-replay" hidden>Watch replay</button>
                     <?php if ($isStandalonePlayRoute): ?><button type="button" class="btn secondary" id="result-retry">Play again</button><?php endif; ?>
                     <p id="analysis-meta">Complete a song to see your results.</p>
                 </div>
@@ -320,7 +306,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                         </div>
                     </div>
                     <label>Replay view <select id="replay-view"><option value="falling">Falling notes</option><option value="sheet">Sheet music</option></select></label>
-                    <canvas id="replay-falling" aria-label="Recorded notes falling toward the strike line" style="width:100%;height:200px;background:#182136;border-radius:8px"></canvas>
+                    <div class="falling-note-field replay-note-field"><canvas id="replay-falling" aria-label="Recorded falling notes"></canvas></div>
                     <div class="history-replay-sheet" id="history-replay-sheet" hidden>
                         <div class="history-replay-sheet-scroll" id="history-replay-sheet-scroll">
                             <div id="history-replay-playhead" class="playhead history-replay-playhead" hidden></div>
