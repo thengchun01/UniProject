@@ -2229,3 +2229,29 @@ html[data-theme=dark] [data-rank=f]{--rank-color:#fca5a5}
     font-size: .85rem;
 }
 #play-live-panel strong { margin-inline-start: .25rem; font-size: 1rem; font-variant-numeric: tabular-nums; }
+
+#piano-app :is(#visualizer,#falling-note-field) > #play-live-panel {
+    position: absolute;
+    inset: .4rem auto auto .4rem;
+    z-index: 4;
+    display: flex;
+    gap: .75rem;
+    min-width: 0;
+    padding: .2rem .5rem;
+    background: var(--studio-panel);
+    border-radius: .4rem;
+    pointer-events: none;
+}
+#piano-app #play-live-panel[hidden] { display: none !important; }
+#piano-app.round-paused :is(#visualizer,#falling-note-field)::after {
+    content: "Paused";
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    background: rgb(8 12 23 / 72%);
+    color: white;
+    font-size: clamp(1.5rem, 4vw, 2.75rem);
+    font-weight: 700;
+}
