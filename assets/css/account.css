@@ -198,3 +198,42 @@
 .achievement-rank summary { cursor:pointer; font-weight:600; }
 .achievement-rank b { display:inline-grid; place-items:center; width:2rem; height:2rem; border-radius:50%; background:#493783; color:white; margin-right:.35rem; }
 .achievement-rank:first-of-type b { background:#835400; }
+
+.account-header:has(.profile-facts), .profile-facts, .library-heading, .library-upload, .library-actions, .library-tracks li {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem;
+}
+.account-header:has(.profile-facts) { padding: .85rem 1rem; min-height: auto; }
+.account-header h2, .profile-facts, .profile-facts dd { margin: 0; }
+.profile-facts { flex: 1; justify-content: space-evenly; }
+.profile-facts dt { color: var(--text-muted); font-size: .78rem; }
+.profile-facts dd, .library-tracks strong { overflow-wrap: anywhere; }
+.card-grid.account-primary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; margin-bottom: 1rem; }
+.account-primary > .card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .15rem .75rem; padding: .8rem 1rem; min-height: auto; }
+.account-primary > .card > :is(h3,strong,p) { grid-column: 1; margin: 0; }
+.account-primary > .card > a { grid-column: 2; grid-row: 1 / 4; }
+.profile-data:has(.achievement-rank) { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-items: start; }
+.profile-data:has(.achievement-rank) > :is(h2,p,a) { grid-column: 1/-1; }
+.achievement-rank { min-width: 0; overflow-wrap: anywhere; }
+.achievement-rank ul { padding-inline-start: 1.2rem; }
+.personal-library { width: min(100%, 62rem); margin: 1.5rem auto; padding: 0 1rem; box-sizing: border-box; color: var(--text-color); }
+.library-heading h1 { margin: 0; }
+.library-heading span { color: var(--text-muted); }
+.library-upload, .library-tracks { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: .8rem; }
+.library-upload { margin: 1rem 0; padding: .85rem 1rem; justify-content: space-between; }
+.library-upload label { display: grid; gap: .35rem; min-width: 0; font-weight: 600; }
+.library-upload input { max-width: 100%; }
+.library-tracks { margin: 0; padding: 0; list-style: none; }
+.library-tracks:empty { display: none; }
+.library-tracks li { padding: .65rem 1rem; justify-content: space-between; }
+.library-tracks li + li { border-top: 1px solid var(--border-color); }
+.library-actions { gap: .5rem; }
+@media(max-width: 760px) {
+    .profile-facts { justify-content: flex-start; }
+    .card-grid.account-primary { grid-template-columns: minmax(0,1fr); }
+    .profile-data:has(.achievement-rank) { grid-template-columns: repeat(auto-fit,minmax(min(8rem,100%),1fr)); }
+}
+@media(max-width: 480px) {
+    .account-header .profile-facts { order: 3; flex-basis: 100%; }
+    .account-primary > .card { grid-template-columns: minmax(0,1fr); }
+    .account-primary > .card > a { grid-area: auto; justify-self: start; }
+}
