@@ -50,7 +50,7 @@ if (!in_array($payStatus, ['UNPAID', 'PENDING', 'PAID'], true)) {
 }
 // Keep completed payments in the student's own history. Teachers must never
 // filter by a student's payment status (it would expose private information).
-$commissionFilter = $role === 'TEACHER' ? strtoupper(trim((string)($_GET['commission'] ?? ''))) : '';
+$commissionFilter = $role === 'TEACHER' ? strtoupper(trim(is_string($_GET['commission'] ?? null) ? $_GET['commission'] : '')) : '';
 if (!in_array($commissionFilter, ['UNPAID','PENDING','PAID'], true)) $commissionFilter = '';
 if ($role === 'STUDENT') $lessonStatus = '';
 if ($role === 'TEACHER') $payStatus = '';
@@ -571,13 +571,13 @@ function txn_proof_control(string $kind, int $id, string $state, ?string $proof,
 
 function txn_qs(array $overrides): string
 {
-    global $months, $multiMonthMode, $stripYear;
+    global $months, $multiMonthMode, $stripYear, $role;
     $base = [
         'year' => $stripYear,
         'multi_months' => $multiMonthMode ? '1' : '',
         'lesson_status' => $_GET['lesson_status'] ?? '',
-        'payment' => $GLOBALS['role'] === 'TEACHER' ? '' : ($_GET['payment'] ?? ''),
-        'commission' => $GLOBALS['role'] === 'TEACHER' ? ($_GET['commission'] ?? '') : '',
+        'payment' => $role === 'TEACHER' ? '' : ($_GET['payment'] ?? ''),
+        'commission' => $role === 'TEACHER' ? ($_GET['commission'] ?? '') : '',
         'teacher_id' => $_GET['teacher_id'] ?? '',
         'lesson_id' => $_GET['lesson_id'] ?? '',
         'student_id' => $_GET['student_id'] ?? '',
@@ -702,8 +702,8 @@ include __DIR__ . '/includes/header.php';
         }
         if ($role === 'TEACHER' && $commissionFilter !== '') {
             $states = array_map(static fn($lesson) => strtoupper((string)($lesson['cstatus'] ?? 'UNPAID')), $metricCombo['lessons']);
-            $state = $states && count(array_filter($states, static fn($v) => $v === 'PAID')) === count($states) ? 'PAID' : (in_array('PENDING', $states, true) ? 'PENDING' : 'UNPAID');
-            if ($state !== $commissionFilter) unset($displayCombos[$metricKey]);
+            $states = array_map(static fn($state) => in_array($state,['UNPAID','PENDING','PAID'],true) ? $state : 'UNPAID', $states);
+            if (!in_array($commissionFilter, $states, true)) unset($displayCombos[$metricKey]);
         }
     }
     ?>
@@ -846,9 +846,19 @@ include __DIR__ . '/includes/header.php';
                             </td>
                             <td>
                                 <?php
-                                $commissionId=(int)($c['proof_lesson_id'] ?? 0);
-                                $commissionProofStatus=strtoupper((string)($c['lessons'][$commissionId]['cstatus'] ?? 'UNPAID'));
-                                txn_proof_control('COMMISSION',$commissionId,$commissionProofStatus,$c['cproof'] ?? null,$role==='ADMIN',$role==='TEACHER');
+                                // Approval is stored per lesson. Do not hide a second
+                                // approved proof behind the first proof of the month.
+                                $commissionLessons=$c['lessons'];
+                                if (!$commissionLessons) {
+                                    txn_proof_control('COMMISSION',0,'UNPAID',null,false,false);
+                                } else {
+                                    foreach ($commissionLessons as $commissionId=>$commissionLesson) {
+                                        $commissionProofStatus=strtoupper((string)($commissionLesson['cstatus'] ?? 'UNPAID'));
+                                        if ($role==='TEACHER' && $commissionFilter!=='' && $commissionProofStatus!==$commissionFilter) continue;
+                                        if (count($commissionLessons)>1) echo '<small class="txn-commission-proof-date">'.e($commissionLesson['date']).'</small>';
+                                        txn_proof_control('COMMISSION',(int)$commissionId,$commissionProofStatus,$commissionLesson['cproof'] ?? null,$role==='ADMIN',$role==='TEACHER');
+                                    }
+                                }
                                 ?>
                             </td>
                             <td><?= e($c['sname']) ?> <span style="color:#666;font-size:12px;">#<?= (int) $c['sid'] ?></span></td>
