@@ -142,6 +142,9 @@ include __DIR__ . '/includes/header.php';
                 <label>Title
                     <input type="text" name="title" maxlength="200" required placeholder="e.g. Für Elise">
                 </label>
+                <label>MIDI file
+                    <input type="file" name="midi" accept=".mid,.midi" required>
+                </label>
                 <label>Difficulty
                     <select name="difficulty" required>
                         <option value="">Choose…</option>
@@ -159,8 +162,6 @@ include __DIR__ . '/includes/header.php';
                     </select>
                 </label>
 
-                <label class="btn secondary-btn songs-file-btn">Choose MIDI file<input type="file" name="midi" accept=".mid,.midi" hidden required></label>
-                <span class="songs-file-name" id="midi-file-name">No file chosen</span>
                 <button type="submit" class="primary-btn">Upload piece</button>
             </form>
         </section>
@@ -222,14 +223,12 @@ include __DIR__ . '/includes/header.php';
     const upForm = document.getElementById('midi-upload-form');
     if (upForm) {
         const fileInput = upForm.querySelector('input[type="file"]');
-        const fileName = document.getElementById('midi-file-name');
         if (fileInput) fileInput.addEventListener('change', () => {
             const title = upForm.elements.title;
             if (fileInput.files[0] && (!title.value || title.value === title.dataset.suggested)) {
                 title.value = fileInput.files[0].name.replace(/\.(mid|midi)$/i, '').slice(0, 200);
                 title.dataset.suggested = title.value;
             }
-            fileName.textContent = (fileInput.files && fileInput.files[0] && fileInput.files[0].name) || 'No file chosen';
         });
         upForm.addEventListener('submit', (e) => {
             e.preventDefault();
