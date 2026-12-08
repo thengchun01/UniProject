@@ -10,6 +10,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 function proof_error(string $message, int $status = 400): void
 {
+    if(is_database_connected()&&db()->inTransaction()) db()->rollBack();
     http_response_code($status);
     echo json_encode(['success' => false, 'error' => $message]);
     exit;
@@ -65,6 +66,12 @@ if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
 if (!is_uploaded_file($file['tmp_name'] ?? '')) {
     proof_error('Invalid upload.');
 }
+$mimeByExtension=['jpg'=>'image/jpeg','jpeg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp','pdf'=>'application/pdf'];
+try {$mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);}
+catch(Throwable $e){proof_error('File validation is unavailable.',500);}
+if($mime!==$mimeByExtension[$ext])proof_error('The proof file content does not match its extension.');
+if($ext!=='pdf'&&!@getimagesize($file['tmp_name']))proof_error('The proof image is invalid.');
+
 
 $proofDir = __DIR__ . '/../uploads/proofs';
 if (!is_dir($proofDir) && !@mkdir($proofDir, 0755, true)) {
@@ -72,7 +79,9 @@ if (!is_dir($proofDir) && !@mkdir($proofDir, 0755, true)) {
 }
 
 $db = db();
+$dest=null;
 try {
+    $db->beginTransaction();
     if ($kind === 'MONTHLY_FEE') {
         $stmt = $db->prepare('SELECT fee_id, student_id, status FROM monthly_fees WHERE fee_id = :id');
         $stmt->execute(['id' => $feeId]);
@@ -102,7 +111,6 @@ try {
         if ($lesson === null) {
             proof_error('Lesson not found.');
         }
-        $db->beginTransaction();
         $group=monthly_commission_state(monthly_commission_rows($db,$lessonId,true));
         if ($group['state']!=='UNPAID' || !$group['teacher_id']) { $db->rollBack(); proof_error('Only unpaid monthly commissions with an assigned teacher accept a new proof.'); }
         $lessonId=$group['id'];
@@ -152,5 +160,6 @@ try {
     echo json_encode(['success' => true, 'data' => ['path' => $relPath]]);
 } catch (Throwable $e) {
     if($db->inTransaction())$db->rollBack();
+    if($dest && is_file($dest)) @unlink($dest);
     proof_error('Unable to upload proof.', 500);
 }
