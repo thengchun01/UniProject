@@ -554,7 +554,7 @@ include __DIR__ . '/includes/header.php';
         <div class="card">
             <h3>MIDI Library</h3>
             <strong><?php echo e($summary['midi_count']); ?></strong>
-            <p>Uploaded MIDI files</p><a href="<?= e(url_path('songs.php')) ?>">Browse songs</a>
+            <p>Uploaded MIDI files</p><a href="<?= e(url_path('my-songs.php')) ?>">Open My Songs</a>
         </div>
 
         <div class="card">
@@ -568,7 +568,7 @@ include __DIR__ . '/includes/header.php';
         <h2>Song achievements</h2>
         <p>Each song counts once, under its best recorded rank.</p>
         <?php foreach ($rankGroups as $letter => $songs): ?>
-            <details><summary><?= e($letter) ?> · <?= count($songs) ?> <?= count($songs) === 1 ? 'song' : 'songs' ?></summary>
+            <details class="achievement-rank"><summary><b><?= e($letter) ?></b> <?= count($songs) ?> <?= count($songs) === 1 ? 'song' : 'songs' ?></summary>
                 <?php if ($songs): ?><ul><?php foreach ($songs as $song): ?>
                     <li><?= e($song['title']) ?> · <?= e($song['rank']) ?></li>
                 <?php endforeach; ?></ul><?php else: ?><p>No songs at this rank yet.</p><?php endif; ?>
