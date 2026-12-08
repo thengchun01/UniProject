@@ -80,6 +80,8 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
     <?php include 'includes/games/identify-note.php'; ?>
 </section>
 
+
+<script src="<?= e(url_path('assets/js/studio-round.js')) ?>"></script>
 <script>
 document.querySelectorAll('[data-studio-game]').forEach(b=>b.addEventListener('click',async ()=>{
  if(<?= $gameBlocked?'true':'false' ?>){PSMModal.alert({title:'Games locked',message:<?= json_encode(studio_gate_message($gameGate),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>});return;}
