@@ -23,7 +23,6 @@
             <div class="piano-container" id="gi-piano-keys"></div>
         </div>
     </div>
-    </div>
 
     <div id="gi-end" class="game-end-screen" hidden>
         <div class="game-end-card">
