@@ -51,8 +51,8 @@ if (!in_array($payStatus, ['UNPAID', 'PENDING', 'PAID'], true)) {
 }
 // Keep completed payments in the student's own history. Teachers must never
 // filter by a student's payment status (it would expose private information).
-$commissionFilter = $role === 'TEACHER' ? strtoupper(trim(is_string($_GET['commission'] ?? null) ? $_GET['commission'] : '')) : '';
-if (!in_array($commissionFilter, ['UNPAID','PENDING','PAID'], true)) $commissionFilter = '';
+$commissionFilter = $role !== 'STUDENT' ? strtoupper(trim(is_string($_GET['commission'] ?? null) ? $_GET['commission'] : '')) : '';
+if (!in_array($commissionFilter, ['UNPAID','PENDING','PAID','MIXED'], true)) $commissionFilter = '';
 if ($role === 'STUDENT') $lessonStatus = '';
 if ($role === 'TEACHER') $payStatus = '';
 
@@ -578,7 +578,7 @@ function txn_qs(array $overrides): string
         'multi_months' => $multiMonthMode ? '1' : '',
         'lesson_status' => $_GET['lesson_status'] ?? '',
         'payment' => $role === 'TEACHER' ? '' : ($_GET['payment'] ?? ''),
-        'commission' => $role === 'TEACHER' ? ($_GET['commission'] ?? '') : '',
+        'commission' => $role !== 'STUDENT' ? ($_GET['commission'] ?? '') : '',
         'teacher_id' => $_GET['teacher_id'] ?? '',
         'lesson_id' => $_GET['lesson_id'] ?? '',
         'student_id' => $_GET['student_id'] ?? '',
@@ -713,7 +713,7 @@ include __DIR__ . '/includes/header.php';
                 } catch(Throwable $e) { $monthlyCommissionCache[$anchor]=['id'=>$anchor,'state'=>'MIXED','proof'=>null,'proofs'=>[]]; }
             }
             $monthly=$monthlyCommissionCache[$anchor]??['id'=>0,'state'=>'UNPAID','proof'=>null,'proofs'=>[]];
-            if($role==='TEACHER'&&$commissionFilter!==''&&$monthly['state']!==$commissionFilter)unset($displayCombos[$metricKey]);
+            if($commissionFilter!==''&&$monthly['state']!==$commissionFilter)unset($displayCombos[$metricKey]);
         }
     }
     ?>
@@ -761,11 +761,12 @@ include __DIR__ . '/includes/header.php';
                 <option value="PAID" <?= $payStatus === 'PAID' ? 'selected' : '' ?>>Completed</option>
             </select>
         </label>
-        <?php else: ?>
+        <?php endif; ?>
+        <?php if ($role !== 'STUDENT'): ?>
         <label>Commission status
             <select name="commission">
                 <option value="">All</option>
-                <?php foreach(['UNPAID'=>'Unpaid','PENDING'=>'Pending','PAID'=>'Completed'] as $value=>$label): ?>
+                <?php foreach(['UNPAID'=>'Unpaid','PENDING'=>'Awaiting teacher approval','PAID'=>'Completed','MIXED'=>'Review required'] as $value=>$label): ?>
                     <option value="<?= e($value) ?>" <?= $commissionFilter === $value ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
