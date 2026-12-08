@@ -16,6 +16,32 @@
     }
 
     window.StudioRound = {
+        closePause() {
+            const dialog = document.querySelector('.studio-game-pause');
+            if (dialog) { dialog.close(); dialog.remove(); }
+        },
+        pause({resume, restart, exit}) {
+            if (document.querySelector('.studio-game-pause')) return;
+            const dialog = document.createElement('dialog');
+            dialog.className = 'studio-game-pause';
+            dialog.setAttribute('aria-labelledby', 'studio-pause-title');
+            dialog.innerHTML = '<p class="eyebrow">ROUND PAUSED</p><h2 id="studio-pause-title">Take a break</h2><p>Your score and progress are on hold.</p><div class="studio-pause-actions"></div>';
+            const actions = dialog.querySelector('.studio-pause-actions');
+            const finish = callback => { this.closePause(); callback(); };
+            for (const [label, callback, style] of [['Resume', resume, 'primary'], ['Restart', restart, 'secondary'], ['Exit to games', exit, 'secondary danger']]) {
+                const button = document.createElement('button');
+                button.type = 'button'; button.className = 'btn ' + style;
+                button.textContent = label;
+                button.addEventListener('click', () => finish(callback));
+                actions.append(button);
+            }
+            dialog.addEventListener('cancel', event => { event.preventDefault(); finish(resume); });
+            dialog.addEventListener('keydown', event => {
+                if (event.code === 'Space' && event.target.tagName !== 'BUTTON') { event.preventDefault(); finish(resume); }
+            });
+            document.body.append(dialog); dialog.showModal();
+            actions.firstElementChild.focus();
+        },
         hitSound(hit) { tone(hit ? 784 : 196); },
         createScore(prefix) {
             const points = document.getElementById(prefix + '-points');
