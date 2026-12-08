@@ -52,7 +52,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
         </a>
         <button class="game-menu-card <?= $hardLocked['recognition']?'studio-locked':(!$canPlayRecog?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['recognition']?studio_lock_attrs('Game locked',$teacherLocked['recognition']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['recognition']):($canPlayRecog?'data-gm="recognition"':'data-studio-game="recognition"') ?>>
             <span>Note Recognition</span>
-            <small>Read notes from the staff and play the matching piano keys.</small>
+            <small>Read one staff note at a time and play its matching piano key.</small>
             <?php if (!$canPlayRecog): ?>
                 <div class="studio-lock-label"><?= $hardLocked['recognition']?psm_icon('lock'):'' ?> <?= e($recogMsg) ?></div>
             <?php endif; ?>
@@ -60,7 +60,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
 
         <button class="game-menu-card <?= $hardLocked['identify']?'studio-locked':(!$canPlayIdentify?'studio-token-locked':'') ?>" type="button" <?= $hardLocked['identify']?studio_lock_attrs('Game locked',$teacherLocked['identify']?'Your teacher has disabled this game. Ask your teacher about access.':studio_gate_message($gameGate),$teacherLocked['identify']):($canPlayIdentify?'data-gm="identify"':'data-studio-game="identify"') ?>>
             <span>Key and Note</span>
-            <small>Identify highlighted keys or staff notes using the note wheel.</small>
+            <small>Find the piano key that matches the note name on each card.</small>
             <?php if (!$canPlayIdentify): ?>
                 <div class="studio-lock-label"><?= $hardLocked['identify']?psm_icon('lock'):'' ?> <?= e($identifyMsg) ?></div>
             <?php endif; ?>
