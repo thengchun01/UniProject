@@ -490,17 +490,12 @@ include __DIR__ . '/includes/header.php';
         <div>
             <p class="eyebrow"><?= $viewingOtherProfile ? 'Account profile' : 'Signed in as' ?></p>
             <h2><?php echo e($userInfo['username'] ?? $user['username']); ?></h2>
-                <div style="margin-top:10px; font-size:14px;">
-                <div><b>Email:</b> <?= e($userInfo['email']); ?></div>
-                <div><b>Role:</b> <?= e($userInfo['role']); ?></div>
-                <?php 
-                    $user_created_at = explode(' ', $userInfo['created_at']);
-                    $user_last_login = explode(' ', $userInfo['last_login'])
-                ?>
-                <div><b>Created:</b> <?= e($user_created_at[0]); ?></div>
-                <div><b>Last Login:</b> <?= e($user_last_login[0] ?? 'Never'); ?></div>
-            </div>
         </div>
+        <dl class="profile-facts">
+            <div><dt>Email</dt><dd><?= e($userInfo['email'] ?? '—') ?></dd></div>
+            <div><dt>Joined</dt><dd><?= e(substr($userInfo['created_at'] ?? '', 0, 10) ?: '—') ?></dd></div>
+            <div><dt>Last login</dt><dd><?= e(substr($userInfo['last_login'] ?? '', 0, 10) ?: 'Never') ?></dd></div>
+        </dl>
         <div class="role-pill"><?php echo e($userInfo['role'] ?? $user['role']); ?></div>
     </div>
 
@@ -509,9 +504,7 @@ include __DIR__ . '/includes/header.php';
             <h3>Schedule</h3>
             <strong><?php echo e($scheduleSummary['upcoming']); ?> upcoming</strong>
             <p>Scheduled lessons</p>
-            <a href="<?= e(url_path('schedule.php')); ?>">
-                <button type="button">Open Schedule</button>
-            </a>
+            <a class="btn secondary" href="<?= e(url_path('schedule.php')); ?>">Open Schedule</a>
         </div>
 
         <div class="card">
@@ -526,9 +519,7 @@ include __DIR__ . '/includes/header.php';
                 <strong>RM <?php echo e(number_format($scheduleSummary['unpaid_total'], 2)); ?></strong>
                 <p><?php echo e($scheduleSummary['unpaid_rows']); ?> unpaid rows</p>
             <?php endif; ?>
-            <a href="<?= e(url_path('transactions.php')); ?>">
-                <button type="button">Open Transactions</button>
-            </a>
+            <a class="btn secondary" href="<?= e(url_path('transactions.php')); ?>">Open Transactions</a>
         </div>
     </div>
 
