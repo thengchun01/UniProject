@@ -250,8 +250,12 @@ include __DIR__ . '/includes/header.php';
                 <a href="<?= e(url_path('schedule.php')) ?>"><span><?= psm_icon('calendar') ?></span><strong>Schedule</strong><small>Classes and timetable</small></a>
                 <a href="<?= e(url_path('transactions.php')) ?>"><span><?= psm_icon('wallet') ?></span><strong>Transactions</strong><small>Fees and commissions</small></a>
                 <?php if ($role === 'ADMIN'): ?>
+                    <a href="<?= e(url_path('course-requests.php')) ?>"><span><?= psm_icon('book') ?></span><strong>Course requests</strong><small>Review student requests</small></a>
+                    <a href="<?= e(url_path('teacher-availability.php')) ?>"><span><?= psm_icon('users') ?></span><strong>Teacher availability</strong><small>Teaching permissions and hours</small></a>
                     <a href="<?= e(url_path('courses.php')) ?>"><span><?= psm_icon('music') ?></span><strong>Courses</strong><small>Course presets and fees</small></a>
                     <a href="<?= e(url_path('admin/users.php')) ?>"><span><?= psm_icon('users') ?></span><strong>Users</strong><small>Accounts and permissions</small></a>
+                <?php elseif ($role === 'TEACHER'): ?>
+                    <a href="<?= e(url_path('teacher-availability.php')) ?>"><span><?= psm_icon('calendar') ?></span><strong>My availability</strong><small>Weekly hours and courses I teach</small></a>
                 <?php endif; ?>
                 <a href="<?= e(url_path('account.php')) ?>"><span><?= psm_icon('user') ?></span><strong>My account</strong><small>Profile and activity</small></a>
             </div>
