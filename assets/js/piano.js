@@ -3561,10 +3561,10 @@
                 try { synth.triggerAttack(midiName(midi), Tone.now(), 0.74); } catch (e) {}
             }
             piano?.querySelector('.key[data-midi="' + midi + '"]')?.classList.add("active-key");
-            if (!active) return;
+            if (!active || cardSolved) return;
             const matched = difficulty === "easy" ? current.some(note => note % 12 === midi % 12) : current.includes(midi);
             if (!matched) {
-                StudioRound.feedback(focus, "Try again", false);
+                recognitionScore.judge(false, focus, "Miss");
                 mistakes.push({
                     card: index + 1,
                     pressed: midiName(midi),
@@ -3577,7 +3577,7 @@
             const needed = new Set(current.map(note => difficulty === "easy" ? note % 12 : note));
             if (Array.from(needed).every(note => pressed.has(note)) && !cardSolved) {
                 cardSolved = true;
-                StudioRound.feedback(focus, "Solved +1", true);
+                recognitionScore.judge(true, focus, "Correct");
                 setTimeout(() => { if (active && cardSolved) nextCard(); }, 160);
             }
         }
@@ -3586,6 +3586,7 @@
             if (synth) {
                 try { synth.triggerRelease(midiName(midi), Tone.now()); } catch (e) {}
             }
+            pressed.delete(difficulty === "easy" ? midi % 12 : midi);
             piano?.querySelector('.key[data-midi="' + midi + '"]')?.classList.remove("active-key");
         }
 
@@ -3602,8 +3603,7 @@
             current = cards[index];
             pressed.clear();
             cardStart = Date.now();
-            setElementText($("gr-solved"), String(solved));
-            setElementText($("gr-remain"), String(cardTotal - index));
+
             focusCard();
             setElementText($("gr-beat"), difficulty === "easy" ? current.map(midiName).join(" + ") : "Read the staff");
         }
@@ -3623,14 +3623,16 @@
             if (!active) return;
             const remaining = StudioRound.seconds("recognition") - (Date.now()-cardStart)/1000;
             setElementText($("gr-beat"), (difficulty==="easy" ? current.map(midiName).join(" + ")+" · " : "")+Math.max(0,Math.ceil(remaining))+"s");
-            if (remaining <= 0 && !cardSolved) { mistakes.push({card:index+1,timeout:true}); nextCard(); return; }
-            const elapsed = Math.round((Date.now() - startTime) / 1000);
-            setElementText($("gr-time"), formatTime(elapsed));
-            if (solved > 0) setElementText($("gr-avg"), (Math.round(totalMs / solved / 100) / 10).toFixed(1) + "s");
+            if (remaining <= 0 && !cardSolved) {
+                recognitionScore.judge(false, focus, "Time up");
+                mistakes.push({card: index + 1, timeout: true});
+                nextCard();
+            }
         }
 
-        let recognitionSessionId;
+        let recognitionSessionId, recognitionScore;
         function startGame() {
+            recognitionScore = StudioRound.createScore("gr");
             difficulty = StudioRound.level("recognition");
             show($("gr-settings"), false);
             show($("gr-end"), false);
@@ -3668,7 +3670,7 @@
             const elapsed = Math.round((Date.now() - startTime) / 1000);
             const accuracy = Math.round((solved / Math.max(1, solved + mistakes.length)) * 100);
             const avgSeconds = solved ? (Math.round(totalMs / solved / 100) / 10).toFixed(1) : "--";
-            setElementText($("gr-report"), StudioRound.report("recognition",accuracy,accuracy));
+            StudioRound.result($("gr-report"), "recognition", recognitionScore.points, accuracy, recognitionScore.bestCombo);
             setElementText($("gre-time"), formatTime(elapsed));
             setElementText($("gre-avg"), avgSeconds + (avgSeconds === "--" ? "" : "s"));
             setElementText($("gre-solved"), solved + " / " + cardTotal);
@@ -3680,11 +3682,12 @@
                 session_id: recognitionSessionId,
                 mode_key: "game:recognition",
                 shortcut_url: "game.php?mode=recognition",
-                score: accuracy,
+                score: recognitionScore.points,
                 accuracy,
                 duration_seconds: elapsed,
                 summary: {
                     game: "Note Recognition",
+                    best_streak: recognitionScore.bestCombo,
                     difficulty,
                     cards_solved: solved,
                     total_cards: cardTotal,
@@ -3740,8 +3743,6 @@
         let active = false;
         let round = 0;
         let correct = 0;
-        let streak = 0;
-        let bestStreak = 0;
         let currentNote = 60;
         let answered = false;
         let startTime = 0;
@@ -3839,19 +3840,16 @@
             answered = true;
             const isCorrect = noteIndex === currentNote % 12;
             const chosen = $("gi-roulette")?.querySelector('.roulette-btn[data-note-idx="' + noteIndex + '"]');
-            StudioRound.feedback(chosen, isCorrect ? "Correct +1" : "Miss", isCorrect);
+            identifyScore.judge(isCorrect, chosen || $("gi-prompt"), isCorrect ? "Correct" : noteIndex < 0 ? "Time up" : "Miss");
             chosen?.classList.add(isCorrect ? "correct" : "wrong");
             if (isCorrect) {
                 correct++;
-                streak++;
-                bestStreak = Math.max(bestStreak, streak);
                 const hint = $("gi-hint");
                 if (hint) {
                     hint.textContent = "Correct: " + NOTE_NAMES[noteIndex];
                     hint.className = "gi-hint correct";
                 }
             } else {
-                streak = 0;
                 $("gi-roulette")?.querySelector('.roulette-btn[data-note-idx="' + (currentNote % 12) + '"]')?.classList.add("correct");
                 const hint = $("gi-hint");
                 if (hint) {
@@ -3865,15 +3863,16 @@
                 chosen: NOTE_NAMES[noteIndex] || "Timeout",
                 correct: isCorrect
             });
-            setElementText($("gi-score"), String(correct));
-            setElementText($("gi-streak"), String(streak));
+
+            const session = identifySessionId;
             setTimeout(() => {
+                if (!active || session !== identifySessionId) return;
                 round++;
                 if (round >= rounds) {
                     endIdentify();
                     return;
                 }
-                setElementText($("gi-remain"), String(rounds - round));
+
                 showPrompt();
             }, 850);
         }
@@ -3883,11 +3882,12 @@
             const remaining = StudioRound.seconds("identify") - (Date.now()-promptStart)/1000;
             setElementText($("gi-beat"), (StudioRound.level("identify")==="easy" ? midiName(currentNote)+" · " : "")+Math.max(0,Math.ceil(remaining))+"s");
             if (!answered && remaining <= 0) answer(-1);
-            setElementText($("gi-time"), formatTime(Math.round((Date.now() - startTime) / 1000)));
+
         }
 
-        let identifySessionId;
+        let identifySessionId, identifyScore;
         function startIdentify() {
+            identifyScore = StudioRound.createScore("gi");
             show($("gi-settings"), false);
             show($("gi-end"), false);
             show($("gi-active"), true);
@@ -3904,13 +3904,9 @@
             active = true;
             round = 0;
             correct = 0;
-            streak = 0;
-            bestStreak = 0;
             attempts = [];
             startTime = Date.now();
-            setElementText($("gi-score"), "0");
-            setElementText($("gi-streak"), "0");
-            setElementText($("gi-remain"), String(rounds));
+
             show($("gi-settings"), false);
             show($("gi-end"), false);
             show($("gi-active"), true);
@@ -3925,7 +3921,7 @@
             clearInterval(timer);
             const elapsed = Math.round((Date.now() - startTime) / 1000);
             const accuracy = Math.round((correct / rounds) * 100);
-            setElementText($("gi-report"), StudioRound.report("identify",accuracy,accuracy));
+            StudioRound.result($("gi-report"), "identify", identifyScore.points, accuracy, identifyScore.bestCombo);
             setElementText($("gie-time"), formatTime(elapsed));
             setElementText($("gie-score"), correct + " / " + rounds);
             setElementText($("gie-acc"), accuracy + "%");
@@ -3937,7 +3933,7 @@
                 session_id: identifySessionId,
                 mode_key: "game:identify:" + mode,
                 shortcut_url: "game.php?mode=identify&variant=" + mode,
-                score: accuracy,
+                score: identifyScore.points,
                 accuracy,
                 duration_seconds: elapsed,
                 summary: {
@@ -3945,7 +3941,7 @@
                     mode,
                     correct,
                     total_rounds: rounds,
-                    best_streak: bestStreak
+                    best_streak: identifyScore.bestCombo
                 },
                 details: {
                     attempts
