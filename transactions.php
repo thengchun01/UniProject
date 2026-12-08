@@ -904,7 +904,7 @@ include __DIR__ . '/includes/header.php';
                                 <div class="txn-row-actions">
                                     <a class="action-btn view-btn" style="text-decoration:none;" href="<?= e(url_path('schedule.php')) ?>">Details</a>
                                     <?php if ($c['fee_id'] !== null): ?>
-                                        <button type="button" class="action-btn delete-btn" data-mfee-del data-feeid="<?= (int) $c['fee_id'] ?>">Delete</button>
+                                        <button type="button" class="action-btn delete-btn" data-mfee-del data-feeid="<?= (int) $c['fee_id'] ?>">Delete class</button>
                                     <?php elseif (!empty($c['enrollment_id']) && !empty($c['proof_lesson_id'])): ?>
                                         <button type="button" class="action-btn delete-btn" data-txn-del="<?= (int) $c['enrollment_id'] ?>" data-lesson="<?= (int) $c['proof_lesson_id'] ?>" data-group="<?= e($c['g']) ?>">Delete</button>
                                     <?php endif; ?>
@@ -1190,10 +1190,10 @@ include __DIR__ . '/includes/header.php';
     document.querySelectorAll('[data-mfee-del]').forEach(function (b) {
         b.addEventListener('click', function () {
             PSMModal.confirm({
-                title: 'Delete Monthly Record?',
-                message: 'Delete this transaction and its linked class schedule? For a recurring class, the entire series and all related monthly records will be deleted. For standalone classes, the student’s ungrouped sessions in this month will be deleted for all enrolled students; a student’s monthly record is removed only if no other ungrouped sessions remain that month. This cannot be undone.',
+                title: 'Delete Class?',
+                message: 'Delete this class and its linked transaction records? For a recurring class, the entire series and all related monthly records will be deleted. For standalone classes, the student’s ungrouped sessions in this month will be deleted for all enrolled students; a student’s monthly record is removed only if no other ungrouped sessions remain that month. This cannot be undone.',
                 danger: true,
-                confirmText: 'Delete Record'
+                confirmText: 'Delete Class'
             }).then(function (yes) {
                 if (!yes) return;
                 var fd = new FormData();
@@ -1201,10 +1201,10 @@ include __DIR__ . '/includes/header.php';
                 fd.append('fee_id', b.getAttribute('data-feeid'));
                 postForm(apiMfee, fd).then(function (d) {
                     if (d && d.success) {
-                        PSMModal.toast('Transaction and linked class schedule deleted.', 'success');
+                        PSMModal.toast('Class and linked transactions deleted.', 'success');
                         setTimeout(function () { window.location.reload(); }, 400);
                     } else {
-                        PSMModal.toast((d && d.error) || 'Failed to delete record.', 'error');
+                        PSMModal.toast((d && d.error) || 'Failed to delete class.', 'error');
                     }
                 }).catch(function (err) {
                     PSMModal.toast('Network error: ' + err.message, 'error');
@@ -1280,10 +1280,10 @@ include __DIR__ . '/includes/header.php';
     document.querySelectorAll('[data-txn-del]').forEach(function (b) {
         b.addEventListener('click', function () {
             PSMModal.confirm({
-                title: 'Delete Transaction?',
-                message: 'Are you sure you want to delete this transaction? The student enrollment, fee, and any attached proof file will be permanently removed.',
+                title: 'Delete Class?',
+                message: 'Delete this class and its related enrollments, monthly fees, and attached proof files? For a recurring class, this deletes the entire series. This cannot be undone.',
                 danger: true,
-                confirmText: 'Delete Transaction'
+                confirmText: 'Delete Class'
             }).then(function (yes) {
                 if (!yes) return;
                 var fd = new FormData();
@@ -1293,10 +1293,10 @@ include __DIR__ . '/includes/header.php';
                 fd.append('lesson_id', lessonId);
                 postForm(apiLessons, fd).then(function (d) {
                     if (d && d.success) {
-                        PSMModal.toast('Transaction and linked class schedule deleted.', 'success');
+                        PSMModal.toast('Class and linked transactions deleted.', 'success');
                         setTimeout(function () { window.location.reload(); }, 400);
                     } else {
-                        PSMModal.toast((d && d.error) || 'Failed to delete transaction.', 'error');
+                        PSMModal.toast((d && d.error) || 'Failed to delete class.', 'error');
                     }
                 }).catch(function (err) {
                     PSMModal.toast('Network error: ' + err.message, 'error');
