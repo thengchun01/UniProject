@@ -30,14 +30,28 @@
     }
 
     function createOverlay() {
-        var overlay = document.createElement('div');
-        overlay.className = 'psm-modal-overlay';
+        // Native dialogs occupy the browser top layer, above every z-index.
+        // Promote confirmations to that layer when a native dialog is open.
+        var nested = !!document.querySelector('dialog[open]');
+        var overlay = document.createElement(nested ? 'dialog' : 'div');
+        overlay.className = 'psm-modal-overlay' + (nested ? ' psm-modal-top-layer' : '');
         getContainer().appendChild(overlay);
+        if (nested) {
+            overlay.addEventListener('cancel', function (event) {
+                event.preventDefault();
+                var cancel = overlay.querySelector('.psm-modal-cancel,.psm-modal-close');
+                if (cancel) cancel.click();
+            });
+            overlay.showModal();
+        }
         return overlay;
     }
 
     function removeOverlay(overlay) {
+        if (overlay.dataset.closing) return;
+        overlay.dataset.closing = '1';
         overlay.classList.remove('is-open');
+        if (overlay.tagName === 'DIALOG' && overlay.open) overlay.close();
         setTimeout(function () {
             if (overlay.parentNode) {
                 overlay.parentNode.removeChild(overlay);
@@ -181,6 +195,8 @@
 
                 function onEsc(ev) {
                     if (ev.key === 'Escape') {
+                        if (overlay.dataset.closing || (overlay.tagName === 'DIALOG' && !overlay.open)) return;
+                        ev.preventDefault();
                         finish(null);
                     }
                 }
@@ -252,6 +268,8 @@
 
                 function onEsc(ev) {
                     if (ev.key === 'Escape') {
+                        if (overlay.dataset.closing || (overlay.tagName === 'DIALOG' && !overlay.open)) return;
+                        ev.preventDefault();
                         finish(false);
                     }
                 }
@@ -312,6 +330,8 @@
 
                 function onEsc(ev) {
                     if (ev.key === 'Escape') {
+                        if (overlay.dataset.closing || (overlay.tagName === 'DIALOG' && !overlay.open)) return;
+                        ev.preventDefault();
                         finish();
                     }
                 }
