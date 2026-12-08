@@ -29,6 +29,10 @@ if ($requestedPieceId && current_user()) {
     $owned->execute([$requestedPieceId, current_user()['user_id']]);
     $ownedMidi = (bool)$owned->fetchColumn();
 }
+if (($isPrePlayRoute || $isStandalonePlayRoute) && empty($studio['gates']['game']['allowed'])) {
+    flash_set('error','Unlock Games to play a scored round. You can still practise your songs.');
+    redirect_to('my-songs.php');
+}
 if($requestedPieceId && !$ownedMidi && (!$studio['ready'] || !StudioProgress::songAllowed(db(),StudioProgress::uid(),StudioProgress::pieceSong(db(),$requestedPieceId)))){flash_set('error','Unlock this song first.');redirect_to('songs.php');}
 $availablePieces=[];
 if($studio['ready']&&$studio['gates']['song']['allowed']){
