@@ -403,14 +403,14 @@
     color: var(--text-muted, #777);
 }
 
-#midi-upload-form {
+:is(#midi-upload-form,#personal-midi-upload-form) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 12px;
     align-items: end;
 }
 
-#midi-upload-form label {
+:is(#midi-upload-form,#personal-midi-upload-form) label {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -503,8 +503,8 @@ html[data-theme="dark"] .songs-picker h2,
 html[data-theme="dark"] .songs-piece-card h3 { color: var(--text-color); }
 html[data-theme="dark"] .songs-search,
 html[data-theme="dark"] .songs-select,
-html[data-theme="dark"] #midi-upload-form input,
-html[data-theme="dark"] #midi-upload-form select {
+html[data-theme="dark"] :is(#midi-upload-form,#personal-midi-upload-form) input,
+html[data-theme="dark"] :is(#midi-upload-form,#personal-midi-upload-form) select {
     background: #211e29;
     color: var(--text-color);
     border-color: var(--border-color);
@@ -535,16 +535,16 @@ html:not([data-theme="dark"]) .songs-piece-actions .songs-practice-link:is(:hove
     color: #493783 !important;
 }
 
-#midi-upload-form { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(8rem,.7fr) minmax(0,1.2fr) auto; }
-#midi-upload-form :is(label,input,select) { min-width: 0; }
-#midi-upload-form input[type=file] { width: 100%; box-sizing: border-box; }
-#midi-upload-form button[type=submit] { justify-self: end; }
-@media(max-width:960px) { #midi-upload-form { grid-template-columns: repeat(2,minmax(0,1fr)); } #midi-upload-form button[type=submit] { grid-column: 1 / -1; } }
-@media(max-width:520px) { #midi-upload-form { grid-template-columns: minmax(0,1fr); } }
+:is(#midi-upload-form,#personal-midi-upload-form) { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(8rem,.7fr) minmax(0,1.2fr) auto; }
+:is(#midi-upload-form,#personal-midi-upload-form) :is(label,input,select) { min-width: 0; }
+:is(#midi-upload-form,#personal-midi-upload-form) input[type=file] { width: 100%; box-sizing: border-box; }
+:is(#midi-upload-form,#personal-midi-upload-form) button[type=submit] { justify-self: end; }
+@media(max-width:960px) { :is(#midi-upload-form,#personal-midi-upload-form) { grid-template-columns: repeat(2,minmax(0,1fr)); } :is(#midi-upload-form,#personal-midi-upload-form) button[type=submit] { grid-column: 1 / -1; } }
+@media(max-width:520px) { :is(#midi-upload-form,#personal-midi-upload-form) { grid-template-columns: minmax(0,1fr); } }
 
-#midi-upload-form input[type=file] { padding:.35rem; background:var(--surface-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:.65rem; font:inherit; }
-#midi-upload-form input[type=file]::file-selector-button { padding:.55rem .8rem; background:var(--primary-color); color:white; border:0; border-radius:.45rem; margin-inline-end:.6rem; font-weight:600; cursor:pointer; }
-#midi-upload-form input[type=file]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+:is(#midi-upload-form,#personal-midi-upload-form) input[type=file] { padding:.35rem; background:var(--surface-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:.65rem; font:inherit; }
+:is(#midi-upload-form,#personal-midi-upload-form) input[type=file]::file-selector-button { padding:.55rem .8rem; background:var(--primary-color); color:white; border:0; border-radius:.45rem; margin-inline-end:.6rem; font-weight:600; cursor:pointer; }
+:is(#midi-upload-form,#personal-midi-upload-form) input[type=file]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
 
 
 /* Shared library navigation and private library rows */
@@ -565,3 +565,8 @@ html:not([data-theme="dark"]) .songs-piece-actions .songs-practice-link:is(:hove
     .songs-source-tabs { width:100%; box-sizing:border-box; }
     .songs-source-tabs a { flex:1; }
 }
+
+.personal-song-upload { margin:0 0 24px; }
+#personal-midi-upload-form { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(8rem,.7fr) auto; }
+@media(max-width:960px) { #personal-midi-upload-form { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:520px) { #personal-midi-upload-form { grid-template-columns:minmax(0,1fr); } }
