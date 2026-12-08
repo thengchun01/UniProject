@@ -94,7 +94,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
         if ($phone === '' || mb_strlen($phone) > 40) throw new RuntimeException('Please enter a contact number.');
         if (!is_array($days)) $days = [];
         $allowedDays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-        $days = array_values(array_unique(array_intersect($allowedDays, array_map('strval', $days))));
+        if (in_array('Sunday',$days,true)) throw new RuntimeException('Sunday is closed. Please choose Monday to Saturday.');
+        $days = array_values(array_unique(array_intersect($allowedDays, array_filter($days,'is_string'))));
         if (!$days) throw new RuntimeException('Please select at least one preferred day.');
         $availableDurations = course_request_duration_options($selectedCourse['duration_options'] ?? '');
         $validDuration = false;
@@ -224,7 +225,7 @@ include __DIR__ . '/includes/header.php';
             <div class="course-request-section-title"><span>02</span><div><h2>Preferred schedule</h2><p>Select all days that could work for you.</p></div></div>
             <div class="request-day-grid">
                 <?php foreach (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] as $day): ?>
-                    <label><input type="checkbox" name="preferred_days[]" value="<?= $day ?>" <?= in_array($day, (array)($old['preferred_days'] ?? []), true) ? 'checked' : '' ?>><span><?= substr($day, 0, 3) ?></span></label>
+                    <label<?= $day==='Sunday'?' class="is-closed" title="Sunday — closed"':'' ?>><input type="checkbox" name="preferred_days[]" value="<?= $day ?>" <?= $day==='Sunday'?'disabled':(in_array($day,(array)($old['preferred_days']??[]),true)?'checked':'') ?>><span><?= substr($day,0,3) ?><?php if($day==='Sunday'): ?><small>Closed</small><?php endif; ?></span></label>
                 <?php endforeach; ?>
             </div>
             <div class="course-request-fields schedule-fields">
