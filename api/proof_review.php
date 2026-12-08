@@ -2,6 +2,7 @@
 // Review uploaded transaction proof. Payment proofs are reviewed by ADMIN;
 // commission proofs are reviewed by the assigned TEACHER.
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/monthly-commission.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -44,15 +45,16 @@ try {
         $sql=$action==='APPROVE' ? "UPDATE monthly_fees SET status='PAID' WHERE fee_id=?" : "UPDATE monthly_fees SET status='UNPAID',proof_path=NULL WHERE fee_id=?";
         $id=$feeId;
     } elseif ($kind==='COMMISSION' && $lessonId>0) {
-        $q=$db->prepare('SELECT teacher_id,commission_proof_path AS proof_path,commission_status AS status FROM lessons WHERE lesson_id=? FOR UPDATE');
-        $q->execute([$lessonId]);
-        $row=$q->fetch(PDO::FETCH_ASSOC);
-        if (!$row) throw new RuntimeException('Lesson not found.');
-        $reviewer=$role==='TEACHER' && (int)$row['teacher_id']===(int)$user['user_id'];
+        $group=monthly_commission_state(monthly_commission_rows($db,$lessonId,true));
+        if (!$group['ids']) throw new RuntimeException('Lesson not found.');
+        $reviewer=$role==='TEACHER' && $group['teacher_id']===(int)$user['user_id'];
         $uploader=$role==='ADMIN';
-        $state=$row['status']; $path=$row['proof_path'];
-        $sql=$action==='APPROVE' ? "UPDATE lessons SET commission_status='PAID' WHERE lesson_id=?" : "UPDATE lessons SET commission_status='UNPAID',commission_proof_path=NULL WHERE lesson_id=?";
-        $id=$lessonId;
+        $state=$group['state']; $path=$group['proof'];
+        if($state==='MIXED') throw new RuntimeException('Legacy mixed commission records require reconciliation before a new monthly payout.');
+        $holders=implode(',',array_fill(0,count($group['ids']),'?'));
+        $sql=$action==='APPROVE' ? "UPDATE lessons SET commission_status='PAID' WHERE lesson_id IN ($holders)" : "UPDATE lessons SET commission_status='UNPAID',commission_proof_path=NULL WHERE lesson_id IN ($holders)";
+        $id=$group['id'];
+
     } else throw new RuntimeException('Invalid proof target.');
     if ($action==='WITHDRAW' ? !$uploader : !$reviewer) {
         $db->rollBack();
@@ -61,7 +63,7 @@ try {
     $expected=$action==='REVOKE' ? 'PAID' : 'PENDING';
     if ($state!==$expected) throw new RuntimeException('The transaction status has changed. Refresh and try again.');
     if ($action==='APPROVE' && empty($path)) throw new RuntimeException('No proof awaiting approval.');
-    $q=$db->prepare($sql); $q->execute([$id]);
+    $q=$db->prepare($sql); $q->execute($kind==='COMMISSION'?$group['ids']:[$id]);
     if (!empty($path)) {
         $logAction=in_array($action,['APPROVE','REJECT'],true) ? $action : 'DELETE';
         $lessonsManager->logProof($kind==='MONTHLY_FEE'?'FEE':'COMMISSION',$kind==='COMMISSION'?$lessonId:null,null,$path,$logAction,(int)$user['user_id']);
