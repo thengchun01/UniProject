@@ -1,10 +1,12 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/classes/TeacherEligibility.php';
 
 header('Content-Type: application/json');
 
 function api_response(array $payload, int $status = 200): void
 {
+    if($status>=400 && is_database_connected() && db()->inTransaction()) db()->rollBack();
     http_response_code($status);
     echo json_encode($payload);
     exit;
@@ -36,8 +38,15 @@ if (!is_array($settings)) {
     api_response(['success' => false, 'message' => 'Missing settings object.'], 400);
 }
 
-// Load stored doc so partial updates (e.g. availability-only) never wipe keys.
+// Serialize with teacher availability edits and retain unrelated settings.
 $storedDoc = [];
+try {
+    db()->beginTransaction();
+    $lock=db()->prepare('SELECT user_id FROM users WHERE user_id=? FOR UPDATE');
+    $lock->execute([(int)$_SESSION['user_id']]);
+    if(!$lock->fetchColumn()) throw new RuntimeException('Account unavailable.');
+    $lock->closeCursor();
+} catch(Throwable $e){if(db()->inTransaction())db()->rollBack();api_response(['success'=>false,'message'=>'Unable to lock settings.'],500);}
 try {
     $storedStmt = db()->prepare('SELECT settings_json FROM user_settings WHERE user_id = :id');
     $storedStmt->execute(['id' => (int) $_SESSION['user_id']]);
@@ -47,7 +56,8 @@ try {
         $storedDoc = $decoded;
     }
 } catch (Throwable $e) {
-    $storedDoc = [];
+    if(db()->inTransaction())db()->rollBack();
+    api_response(['success'=>false,'message'=>'Unable to load settings.'],500);
 }
 
 // Piano keybind map { computerKey: midiNote }. Optional on availability-only saves.
@@ -95,37 +105,17 @@ if (array_key_exists('keybindPreset', $settings) && $settings['keybindPreset'] !
 // Teacher availability: [{dow: 1-6, start: "HH:MM", end: "HH:MM"}]. Optional.
 $availability = null;
 if (array_key_exists('availability', $settings)) {
-    $availability = $settings['availability'];
-    if (!is_array($availability) || count($availability) > 42) {
-        api_response(['success' => false, 'message' => 'Invalid availability list.'], 400);
-    }
-    $cleanAvailability = [];
-    foreach ($availability as $slot) {
-        if (!is_array($slot)) {
-            api_response(['success' => false, 'message' => 'Invalid availability slot.'], 400);
-        }
-        $dow = (int) ($slot['dow'] ?? 0);
-        $start = (string) ($slot['start'] ?? '');
-        $end = (string) ($slot['end'] ?? '');
-        if ($dow < 1 || $dow > 6) {
-            api_response(['success' => false, 'message' => 'Availability day must be Mon(1)–Sat(6).'], 400);
-        }
-        if (!preg_match('/^\d{2}:\d{2}$/', $start) || !preg_match('/^\d{2}:\d{2}$/', $end)) {
-            api_response(['success' => false, 'message' => 'Invalid availability time.'], 400);
-        }
-        [$sh, $sm] = array_map('intval', explode(':', $start));
-        [$eh, $em] = array_map('intval', explode(':', $end));
-        if (!in_array($sm, [0, 30], true) || !in_array($em, [0, 30], true) || ($eh * 60 + $em) <= ($sh * 60 + $sm)) {
-            api_response(['success' => false, 'message' => 'Availability must use :00/:30 slots with end after start.'], 400);
-        }
-        $cleanAvailability[] = ['dow' => $dow, 'start' => $start, 'end' => $end];
-    }
-    $availability = $cleanAvailability;
+    if(normalize_role(current_user()['role']??'')!=='TEACHER'||!$lessonsManager)api_response(['success'=>false,'message'=>'Teacher access required.'],403);
+    try{
+        if(!is_array($settings['availability']))throw new RuntimeException('Invalid availability list.');
+        $availability=TeacherEligibility::normalizeAvailability($settings['availability'],$lessonsManager);
+    }catch(Throwable $e){api_response(['success'=>false,'message'=>$e->getMessage()],400);}
 } elseif (isset($storedDoc['availability']) && is_array($storedDoc['availability'])) {
     $availability = $storedDoc['availability'];
 }
 
-$doc = ['keybinds' => $cleanKeybinds];
+$doc = $storedDoc;
+$doc['keybinds'] = $cleanKeybinds;
 
 if ($keybindPreset !== null) {
     $doc['keybindPreset'] = $keybindPreset;
@@ -146,11 +136,13 @@ try {
         'settings_json' => json_encode($doc),
     ]);
 
+    db()->commit();
     api_response([
         'success' => true,
         'message' => 'Settings saved to PSM.',
     ]);
 } catch (Throwable $exception) {
+    if(db()->inTransaction())db()->rollBack();
     api_response(['success' => false, 'message' => 'Unable to save settings.'], 500);
 }
 ?>
