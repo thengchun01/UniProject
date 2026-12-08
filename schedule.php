@@ -2025,8 +2025,6 @@ include __DIR__ . '/includes/header.php';
         var sub = document.getElementById('seriesTeacherSub');
         if (sub) sub.textContent = seriesName;
         tbody.innerHTML = '<tr><td colspan="5" class="sched-empty">Loading…</td></tr>';
-        var box = document.getElementById('seriesNewTeacherBox');
-        if (box) box.hidden = true;
         function row(t) {
             var tr = document.createElement('tr');
             if (t.id === currentTid) tr.className = 'is-current';
