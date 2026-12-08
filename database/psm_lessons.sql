@@ -122,6 +122,10 @@ CREATE TABLE IF NOT EXISTS `courses` (
 CREATE TABLE IF NOT EXISTS `course_teachers` (
   `course_id` int(11) NOT NULL,
   `teacher_id` int(11) NOT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'APPROVED',
+  `requested_at` datetime DEFAULT NULL,
+  `reviewed_by` int(11) DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
   PRIMARY KEY (`course_id`,`teacher_id`),
   CONSTRAINT `course_teachers_course_fk` FOREIGN KEY (`course_id`) REFERENCES `courses` (`course_id`) ON DELETE CASCADE,
   CONSTRAINT `course_teachers_user_fk` FOREIGN KEY (`teacher_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
