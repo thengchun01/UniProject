@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/monthly-commission.php';
 
 $user = current_user();
 if (!$user) {
@@ -13,8 +14,20 @@ if (!in_array($role, ['ADMIN', 'TEACHER', 'STUDENT'], true)) {
 $db = is_database_connected() ? db() : null;
 $stats = [];
 $registered = [];
+$nextClass = null;
+$nextLive = false;
+$nextTarget = 0;
+$now = date('Y-m-d H:i:s');
 $dashboardError = null;
 $money = static fn($amount) => 'RM ' . number_format((float) $amount, 2);
+
+// Deep links include every month represented in the actionable count.
+function manage_tx_link(string $field,string $status,array $months): string {
+    $months=array_values(array_unique(array_filter($months,static fn($m)=>is_string($m)&&preg_match('/^[0-9]{4}-[0-9]{2}$/D',$m))));
+    rsort($months);
+    if(!$months)$months=[date('Y-m')];
+    return 'transactions.php?'.http_build_query([$field=>$status,'year'=>substr($months[0],0,4),'months'=>$months,'multi_months'=>count($months)>1?'1':'']);
+}
 
 if ($db) {
     try {
@@ -35,17 +48,54 @@ if ($db) {
                 $registered[$key]=$lesson;
             }
             uasort($registered,static fn($a,$b)=>strcasecmp($a['course_name']?:$a['title'],$b['course_name']?:$b['title']));
+            // Show the live lesson first, otherwise the earliest future start,
+            // independent of the currently selected timetable month.
+            $nextWhere=["l.status='SCHEDULED'","TIMESTAMP(l.lesson_date,l.end_time)>?"];
+            $nextParams=[$now];
+            if($role==='TEACHER'){$nextWhere[]='l.teacher_id=?';$nextParams[]=(int)$user['user_id'];}
+            elseif($role==='STUDENT'){$nextWhere[]='EXISTS (SELECT 1 FROM lesson_enrollments own WHERE own.lesson_id=l.lesson_id AND own.student_id=?)';$nextParams[]=(int)$user['user_id'];}
+            $q=$db->prepare("SELECT l.lesson_id,l.title,c.course_name,l.lesson_date,l.start_time,l.end_time,u.username AS teacher_name,
+                (SELECT COUNT(*) FROM lesson_enrollments e WHERE e.lesson_id=l.lesson_id) AS students
+                FROM lessons l LEFT JOIN courses c ON c.course_id=l.course_id LEFT JOIN users u ON u.user_id=l.teacher_id
+                WHERE ".implode(' AND ',$nextWhere)."
+                ORDER BY CASE WHEN TIMESTAMP(l.lesson_date,l.start_time)<=? THEN 0 ELSE 1 END,
+                CASE WHEN TIMESTAMP(l.lesson_date,l.start_time)<=? THEN TIMESTAMP(l.lesson_date,l.end_time) ELSE TIMESTAMP(l.lesson_date,l.start_time) END,l.lesson_id LIMIT 1");
+            $q->execute(array_merge($nextParams,[$now,$now]));
+            $nextClass=$q->fetch(PDO::FETCH_ASSOC)?:null;
+            if($nextClass){
+                $nextLive=strtotime($nextClass['lesson_date'].' '.$nextClass['start_time'])<=time();
+                $nextTarget=(int)strtotime($nextClass['lesson_date'].' '.$nextClass[$nextLive?'end_time':'start_time']);
+            }
 
         }
 
         if ($role === 'ADMIN') {
-            $stats = [
-                ['label' => 'Total users', 'value' => (int) $db->query('SELECT COUNT(*) FROM users')->fetchColumn(), 'hint' => 'All registered accounts'],
-                ['label' => 'Active courses', 'value' => (int) $db->query('SELECT COUNT(*) FROM courses WHERE is_active = 1')->fetchColumn(), 'hint' => 'Available course presets'],
-                ['label' => 'Today’s classes', 'value' => (int) $db->query("SELECT COUNT(*) FROM lessons WHERE lesson_date = CURDATE() AND status = 'SCHEDULED'")->fetchColumn(), 'hint' => 'Scheduled for today'],
+            $feeGroups=['PENDING'=>['count'=>0,'months'=>[],'amount'=>0.0],'UNPAID'=>['count'=>0,'months'=>[],'amount'=>0.0]];
+            foreach($db->query("SELECT month,status,COUNT(*) AS records,SUM(amount) AS amount FROM monthly_fees WHERE status IN ('UNPAID','PENDING') GROUP BY month,status")->fetchAll(PDO::FETCH_ASSOC) as $r){
+                $state=$r['status'];$feeGroups[$state]['count']+=(int)$r['records'];$feeGroups[$state]['amount']+=(float)$r['amount'];$feeGroups[$state]['months'][]=$r['month'];
+            }
+            $commissionGroups=[];
+            $q=$db->query("SELECT l.lesson_id,l.teacher_id,l.recurrence_group,LEFT(l.lesson_date,7) AS month,l.commission_status,l.commission_proof_path,
+                EXISTS(SELECT 1 FROM lesson_enrollments e WHERE e.lesson_id=l.lesson_id) AS billed
+                FROM lessons l WHERE l.teacher_id IS NOT NULL ORDER BY l.lesson_id");
+            foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
+                $key=$r['month'].'|'.(int)$r['teacher_id'].'|'.($r['recurrence_group']?'G'.$r['recurrence_group']:'L'.$r['lesson_id']);
+                $commissionGroups[$key][]=$r;
+            }
+            $comm=['UNPAID'=>['count'=>0,'months'=>[]],'PENDING'=>['count'=>0,'months'=>[]],'MIXED'=>['count'=>0,'months'=>[]]];
+            foreach($commissionGroups as $group){
+                if(!array_filter($group,static fn($r)=>!empty($r['billed'])))continue;
+                $state=monthly_commission_state($group)['state'];
+                if(!isset($comm[$state]))continue;
+                $comm[$state]['count']++;$comm[$state]['months'][]=$group[0]['month'];
+            }
+            $stats=[
+                ['label'=>'Fee approvals','value'=>$feeGroups['PENDING']['count'],'hint'=>'Student proofs awaiting your review','icon'=>'check','href'=>manage_tx_link('payment','PENDING',$feeGroups['PENDING']['months'])],
+                ['label'=>'Commissions to pay','value'=>$comm['UNPAID']['count'],'hint'=>'Monthly class commissions without proof','icon'=>'wallet','href'=>manage_tx_link('commission','UNPAID',$comm['UNPAID']['months'])],
+                ['label'=>'Commission approvals','value'=>$comm['PENDING']['count'],'hint'=>'Awaiting teacher approval','icon'=>'clock','href'=>manage_tx_link('commission','PENDING',$comm['PENDING']['months'])],
+                ['label'=>'Unpaid student fees','value'=>$money($feeGroups['UNPAID']['amount']),'hint'=>$feeGroups['UNPAID']['count'].' unpaid monthly records','icon'=>'wallet','href'=>manage_tx_link('payment','UNPAID',$feeGroups['UNPAID']['months'])],
             ];
-            $pending = $db->query("SELECT COUNT(*) FROM monthly_fees WHERE UPPER(status) = 'PENDING'")->fetchColumn();
-            $stats[] = ['label' => 'Pending fee proofs', 'value' => (int) $pending, 'hint' => 'Monthly payments awaiting review'];
+            if($comm['MIXED']['count'])$stats[]=['label'=>'Commission review required','value'=>$comm['MIXED']['count'],'hint'=>'Conflicting legacy records','icon'=>'history','href'=>manage_tx_link('commission','MIXED',$comm['MIXED']['months'])];
         } elseif ($role === 'TEACHER') {
             $id = (int) $user['user_id'];
             $stmt = $db->prepare("SELECT COUNT(DISTINCT e.student_id) FROM lesson_enrollments e INNER JOIN lessons l ON l.lesson_id=e.lesson_id WHERE l.teacher_id=?");
@@ -71,16 +121,16 @@ if ($db) {
             ];
         } else {
             $id = (int) $user['user_id'];
-            $stmt = $db->prepare("SELECT COUNT(DISTINCT CASE WHEN c.course_id IS NOT NULL THEN CONCAT('C', c.course_id) ELSE CONCAT('T', l.title) END) FROM lesson_enrollments e INNER JOIN lessons l ON l.lesson_id=e.lesson_id LEFT JOIN courses c ON c.course_id=l.course_id WHERE e.student_id=?");
+            $stmt=$db->prepare("SELECT month,status,COUNT(*) AS records,COALESCE(SUM(amount),0) AS amount FROM monthly_fees WHERE student_id=? AND status IN ('UNPAID','PENDING') GROUP BY month,status");
             $stmt->execute([$id]);
-            $enrolled = (int) $stmt->fetchColumn();
-            $stmt = $db->prepare("SELECT COUNT(*),COALESCE(SUM(amount),0) FROM monthly_fees WHERE student_id=? AND UPPER(status)<>'PAID'");
-            $stmt->execute([$id]);
-            [$feeCount, $feeTotal] = $stmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
-            $stats = [
-                ['label' => 'Enrolled courses', 'value' => $enrolled, 'hint' => 'Courses linked to your classes'],
-                ['label' => 'Registered classes', 'value' => count($registered), 'hint' => 'Current and future class registrations'],
-                ['label' => 'Outstanding fees', 'value' => $money($feeTotal), 'hint' => (int) $feeCount . ' monthly fee record(s) unpaid or pending'],
+            $fees=['UNPAID'=>['count'=>0,'amount'=>0.0,'months'=>[]],'PENDING'=>['count'=>0,'amount'=>0.0,'months'=>[]]];
+            foreach($stmt->fetchAll(PDO::FETCH_ASSOC) as $r){
+                $state=$r['status'];$fees[$state]['count']+=(int)$r['records'];$fees[$state]['amount']+=(float)$r['amount'];$fees[$state]['months'][]=$r['month'];
+            }
+            $stats=[
+                ['label'=>'Registered classes','value'=>count($registered),'hint'=>'Current and future class registrations','icon'=>'book','href'=>'schedule.php'],
+                ['label'=>'Unpaid fees','value'=>$money($fees['UNPAID']['amount']),'hint'=>$fees['UNPAID']['count'].' payment records need proof','icon'=>'wallet','href'=>manage_tx_link('payment','UNPAID',$fees['UNPAID']['months'])],
+                ['label'=>'Awaiting approval','value'=>$fees['PENDING']['count'],'hint'=>$money($fees['PENDING']['amount']).' submitted for review','icon'=>'clock','href'=>manage_tx_link('payment','PENDING',$fees['PENDING']['months'])],
             ];
         }
     } catch (Throwable $e) {
@@ -103,13 +153,15 @@ include __DIR__ . '/includes/header.php';
 
     <?php if ($dashboardError): ?><div class="alert error"><?= e($dashboardError) ?></div><?php endif; ?>
 
-    <div class="workspace-stat-grid">
+    <div class="workspace-stat-grid manage-stat-grid" data-count="<?= count($stats) ?>">
         <?php foreach ($stats as $stat): ?>
-            <article class="workspace-stat-card">
-                <span><?= e($stat['label']) ?></span>
+            <?php $actionable=!empty($stat['href']); ?>
+            <?php if($actionable): ?><a class="workspace-stat-card manage-action-card" href="<?= e(url_path($stat['href'])) ?>"><?php else: ?><article class="workspace-stat-card"><?php endif; ?>
+                <span class="manage-stat-label"><?= e($stat['label']) ?><?php if(!empty($stat['icon'])): ?> <?= psm_icon($stat['icon']) ?><?php endif; ?></span>
                 <strong><?= e($stat['value']) ?></strong>
                 <small><?= e($stat['hint']) ?></small>
-            </article>
+                <?php if($actionable): ?><span class="manage-action-link">View <?= psm_icon('external') ?></span><?php endif; ?>
+            <?php if($actionable): ?></a><?php else: ?></article><?php endif; ?>
         <?php endforeach; ?>
     </div>
 
@@ -150,6 +202,22 @@ include __DIR__ . '/includes/header.php';
                 <a href="<?= e(url_path('account.php')) ?>"><span><?= psm_icon('user') ?></span><strong>My account</strong><small>Profile and activity</small></a>
             </div>
         </section>
+        </div>
     </div>
 </section>
+<script>
+(() => {
+    const clock=document.querySelector('.manage-countdown');
+    if(!clock)return;
+    const value=clock.querySelector('strong'), target=Number(clock.dataset.target)*1000;
+    let interval;
+    const tick=()=>{
+        const remaining=Math.max(0,Math.ceil((target-Date.now())/1000));
+        const d=Math.floor(remaining/86400),h=Math.floor(remaining%86400/3600),m=Math.floor(remaining%3600/60),s=remaining%60;
+        value.textContent=remaining===0?(clock.dataset.live==='1'?'Class ended':'Starting now'):(d?d+'d ':'')+[h,m,s].map(n=>String(n).padStart(2,'0')).join(':');
+        if(!remaining&&interval)clearInterval(interval);
+    };
+    interval=setInterval(tick,1000);tick();
+})();
+</script>
 <?php include __DIR__ . '/includes/footer.php'; ?>
