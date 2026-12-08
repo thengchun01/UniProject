@@ -534,3 +534,10 @@ html:not([data-theme="dark"]) .songs-piece-actions .songs-practice-link:is(:hove
     border-color: #56449c;
     color: #493783 !important;
 }
+
+#midi-upload-form { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(8rem,.7fr) minmax(0,1.2fr) auto; }
+#midi-upload-form :is(label,input,select) { min-width: 0; }
+#midi-upload-form input[type=file] { width: 100%; box-sizing: border-box; }
+#midi-upload-form button[type=submit] { justify-self: end; }
+@media(max-width:960px) { #midi-upload-form { grid-template-columns: repeat(2,minmax(0,1fr)); } #midi-upload-form button[type=submit] { grid-column: 1 / -1; } }
+@media(max-width:520px) { #midi-upload-form { grid-template-columns: minmax(0,1fr); } }
