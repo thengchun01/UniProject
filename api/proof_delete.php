@@ -66,13 +66,7 @@ try {
     } else {
         // Commission approval/withdrawal is handled by the monthly review API.
         proof_del_error('Use the monthly commission proof review controls to withdraw or revoke a commission.',403);
-        $lesson = $lessonsManager->getLesson($lessonId);
-        if ($lesson === null || empty($lesson['commission_proof_path'])) {
-            proof_del_error('No proof to delete.');
-        }
-        $path = $lesson['commission_proof_path'];
-        $stmt = $db->prepare('UPDATE lessons SET commission_proof_path = NULL, commission_status = 'UNPAID' WHERE lesson_id = :lid');
-        $stmt->execute(['lid' => $lessonId]);
+
     }
 
     $proofDir = realpath(__DIR__ . '/../uploads/proofs');
