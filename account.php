@@ -353,6 +353,7 @@ include __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if ($user): ?>
     <link rel="stylesheet" href="<?= e(url_path('assets/css/account_log.css')); ?>">
+    <link rel="stylesheet" href="<?= e(url_path('assets/css/profile-library.css')); ?>">
 <?php endif; ?>
 
 <div class="account-page-content">
