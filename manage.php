@@ -75,27 +75,52 @@ if ($db) {
                 $state=$r['status'];$feeGroups[$state]['count']+=(int)$r['records'];$feeGroups[$state]['amount']+=(float)$r['amount'];$feeGroups[$state]['months'][]=$r['month'];
             }
             $commissionGroups=[];
-            $q=$db->query("SELECT l.lesson_id,l.teacher_id,l.recurrence_group,LEFT(l.lesson_date,7) AS month,l.commission_status,l.commission_proof_path,
+            $q=$db->query("SELECT l.lesson_id,l.teacher_id,l.recurrence_group,LEFT(l.lesson_date,7) AS month,l.commission_status,l.commission_proof_path,l.commission_type,l.commission_value,
                 EXISTS(SELECT 1 FROM lesson_enrollments e WHERE e.lesson_id=l.lesson_id) AS billed
                 FROM lessons l WHERE l.teacher_id IS NOT NULL ORDER BY l.lesson_id");
             foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
                 $key=$r['month'].'|'.(int)$r['teacher_id'].'|'.($r['recurrence_group']?'G'.$r['recurrence_group']:'L'.$r['lesson_id']);
                 $commissionGroups[$key][]=$r;
             }
-            $comm=['UNPAID'=>['count'=>0,'months'=>[]],'PENDING'=>['count'=>0,'months'=>[]],'MIXED'=>['count'=>0,'months'=>[]]];
+            // Allocate the monthly fee once across the lessons it covers, as on Transactions.
+            $bases=[];$feeRows=[];
+            $q=$db->query("SELECT l.lesson_id,mf.fee_id,mf.amount FROM lessons l
+                JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id
+                JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7)
+                AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')");
+            foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
+                $feeRows[(int)$r['fee_id']]['amount']=(float)$r['amount'];
+                $feeRows[(int)$r['fee_id']]['lessons'][(int)$r['lesson_id']]=true;
+            }
+            foreach($feeRows as $fee){
+                $part=max(0,$fee['amount'])/max(1,count($fee['lessons']));
+                foreach($fee['lessons'] as $lessonId=>$unused)$bases[$lessonId]=($bases[$lessonId]??0)+$part;
+            }
+            $comm=['UNPAID'=>['count'=>0,'months'=>[],'amount'=>0.0],'PENDING'=>['count'=>0,'months'=>[],'amount'=>0.0],'MIXED'=>['count'=>0,'months'=>[],'amount'=>0.0]];
             foreach($commissionGroups as $group){
                 if(!array_filter($group,static fn($r)=>!empty($r['billed'])))continue;
                 $state=monthly_commission_state($group)['state'];
                 if(!isset($comm[$state]))continue;
-                $comm[$state]['count']++;$comm[$state]['months'][]=$group[0]['month'];
+                $amount=0.0;$percentBases=[];
+                foreach($group as $lesson){
+                    $basis=$bases[(int)$lesson['lesson_id']]??0.0;
+                    if($basis<=0)continue;
+                    [$type,$value]=$lessonsManager->resolveCommission((int)$lesson['teacher_id'],$lesson['commission_type'],$lesson['commission_value'],$basis);
+                    if($type==='PERCENT'){
+                        $rate=number_format((float)$value,2,'.','');
+                        $percentBases[$rate]=($percentBases[$rate]??0)+$basis;
+                    }else $amount+=$lessonsManager->commissionPayout($type,(float)$value,$basis);
+                }
+                foreach($percentBases as $rate=>$basis)$amount+=$lessonsManager->commissionPayout('PERCENT',(float)$rate,$basis);
+                $comm[$state]['count']++;$comm[$state]['months'][]=$group[0]['month'];$comm[$state]['amount']+=$amount;
             }
             $stats=[
-                ['label'=>'Fee approvals','value'=>$feeGroups['PENDING']['count'],'hint'=>'Student proofs awaiting your review','icon'=>'check','href'=>manage_tx_link('payment','PENDING',$feeGroups['PENDING']['months'])],
-                ['label'=>'Commissions to pay','value'=>$comm['UNPAID']['count'],'hint'=>'Monthly class commissions without proof','icon'=>'wallet','href'=>manage_tx_link('commission','UNPAID',$comm['UNPAID']['months'])],
-                ['label'=>'Commission approvals','value'=>$comm['PENDING']['count'],'hint'=>'Awaiting teacher approval','icon'=>'clock','href'=>manage_tx_link('commission','PENDING',$comm['PENDING']['months'])],
-                ['label'=>'Unpaid student fees','value'=>$money($feeGroups['UNPAID']['amount']),'hint'=>$feeGroups['UNPAID']['count'].' unpaid monthly records','icon'=>'wallet','href'=>manage_tx_link('payment','UNPAID',$feeGroups['UNPAID']['months'])],
+                ['label'=>'Unpaid student fees','value'=>$money($feeGroups['UNPAID']['amount']),'hint'=>$feeGroups['UNPAID']['count'].' unpaid monthly fee records','icon'=>'wallet','href'=>manage_tx_link('payment','UNPAID',$feeGroups['UNPAID']['months']),'section'=>'Student fees'],
+                ['label'=>'Fee approvals','value'=>$feeGroups['PENDING']['count'],'hint'=>$money($feeGroups['PENDING']['amount']).' awaiting your review','icon'=>'check','href'=>manage_tx_link('payment','PENDING',$feeGroups['PENDING']['months']),'section'=>'Student fees'],
+                ['label'=>'Unpaid teacher commissions','value'=>$money($comm['UNPAID']['amount']),'hint'=>$comm['UNPAID']['count'].' unpaid monthly commissions','icon'=>'wallet','href'=>manage_tx_link('commission','UNPAID',$comm['UNPAID']['months']),'section'=>'Teacher commissions'],
+                ['label'=>'Commission approvals','value'=>$comm['PENDING']['count'],'hint'=>$money($comm['PENDING']['amount']).' awaiting teacher approval','icon'=>'clock','href'=>manage_tx_link('commission','PENDING',$comm['PENDING']['months']),'section'=>'Teacher commissions'],
             ];
-            if($comm['MIXED']['count'])$stats[]=['label'=>'Commission review required','value'=>$comm['MIXED']['count'],'hint'=>'Conflicting legacy records','icon'=>'history','href'=>manage_tx_link('commission','MIXED',$comm['MIXED']['months'])];
+            if($comm['MIXED']['count'])$stats[]=['label'=>'Commission review required','value'=>$comm['MIXED']['count'],'hint'=>'Conflicting legacy records','section'=>'Teacher commissions','icon'=>'history','href'=>manage_tx_link('commission','MIXED',$comm['MIXED']['months'])];
         } elseif ($role === 'TEACHER') {
             $id = (int) $user['user_id'];
             $stmt = $db->prepare("SELECT COUNT(DISTINCT e.student_id) FROM lesson_enrollments e INNER JOIN lessons l ON l.lesson_id=e.lesson_id WHERE l.teacher_id=?");
@@ -153,8 +178,13 @@ include __DIR__ . '/includes/header.php';
 
     <?php if ($dashboardError): ?><div class="alert error"><?= e($dashboardError) ?></div><?php endif; ?>
 
-    <div class="workspace-stat-grid manage-stat-grid" data-count="<?= count($stats) ?>">
-        <?php foreach ($stats as $stat): ?>
+    <?php $statGroups=$role==='ADMIN'?['Student fees'=>array_values(array_filter($stats,static fn($s)=>($s['section']??'')==='Student fees')),'Teacher commissions'=>array_values(array_filter($stats,static fn($s)=>($s['section']??'')==='Teacher commissions'))]:[''=>$stats]; ?>
+    <div class="<?= $role==='ADMIN'?'manage-finance-groups':'' ?>">
+    <?php foreach($statGroups as $section=>$group): if(!$group)continue; ?>
+    <section class="manage-stat-section">
+    <?php if($section!==''): ?><h2 class="manage-finance-title"><?= e($section) ?></h2><?php endif; ?>
+    <div class="workspace-stat-grid manage-stat-grid" data-count="<?= count($group) ?>">
+        <?php foreach ($group as $stat): ?>
             <?php $actionable=!empty($stat['href']); ?>
             <?php if($actionable): ?><a class="workspace-stat-card manage-action-card" href="<?= e(url_path($stat['href'])) ?>"><?php else: ?><article class="workspace-stat-card"><?php endif; ?>
                 <span class="manage-stat-label"><?= e($stat['label']) ?><?php if(!empty($stat['icon'])): ?> <?= psm_icon($stat['icon']) ?><?php endif; ?></span>
@@ -163,6 +193,9 @@ include __DIR__ . '/includes/header.php';
                 <?php if($actionable): ?><span class="manage-action-link">View <?= psm_icon('external') ?></span><?php endif; ?>
             <?php if($actionable): ?></a><?php else: ?></article><?php endif; ?>
         <?php endforeach; ?>
+    </div>
+    </section>
+    <?php endforeach; ?>
     </div>
 
     <div class="workspace-content-grid">
