@@ -1,6 +1,6 @@
 <?php
 final class StudioProgress {
-    const SLOT_COST=10, SONG_COST=6, GAME_COST=40, SECTION_REWARD=10;
+    const SLOT_COST=30, SONG_COST=6, GAME_COST=40, SECTION_REWARD=10;
     const GAMES=['recognition','identify','car_race'];
     public static function uid(): int { return (int)($_SESSION['user_id'] ?? 0); }
     // Session-scoped preview: verify the active account and its current role.
