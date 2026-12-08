@@ -57,7 +57,7 @@ $navRole = normalize_role($currentUser['role'] ?? 'GUEST');
 $workspace = 'discover';
 if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'courses.php', 'users.php'], true) || ($navPage === 'account.php' && $currentUser)) {
     $workspace = 'manage';
-} elseif (in_array($navPage, ['studio.php', 'tutorial.php', 'lesson.php', 'songs.php', 'my-songs.php', 'shop.php', 'piano.php', 'game.php', 'pre-play.php', 'play.php', 'car_race.php', 'rankings.php'], true)) {
+} elseif (in_array($navPage, ['studio.php', 'tutorial.php', 'lesson.php', 'songs.php', 'my-songs.php', 'shop.php', 'piano.php', 'game.php', 'pre-play.php', 'play.php', 'car_race.php', 'rankings.php', 'game-history.php'], true)) {
     $workspace = 'studio';
 }
 $workspaceLinks = [
@@ -73,11 +73,11 @@ $workspaceLinks = [
     'studio' => [
         ['label' => 'Overview', 'path' => 'studio.php', 'pages' => ['studio.php']],
         ['label' => 'Tutorials', 'path' => 'tutorial.php', 'pages' => ['tutorial.php', 'lesson.php']],
-        ['label' => 'Shop', 'path' => 'shop.php', 'pages' => ['shop.php']],
         ['label' => 'My Songs', 'path' => 'my-songs.php', 'pages' => ['my-songs.php']],
         ['label' => 'Songs', 'path' => 'songs.php', 'pages' => ['songs.php']],
         ['label' => 'Piano', 'path' => 'piano.php', 'pages' => ['piano.php']],
         ['label' => 'Games', 'path' => 'game.php', 'pages' => ['game.php', 'pre-play.php', 'play.php', 'car_race.php', 'rankings.php']],
+        ['label' => 'History', 'path' => 'game-history.php', 'pages' => ['game-history.php']],
     ],
 ];
 if ($currentUser && $navRole === 'ADMIN') {
@@ -118,6 +118,7 @@ $navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
     <?php endif; ?>
 
     <div class="account-actions">
+        <?php if ($currentUser && $workspace==='studio'): ?><a class="account-nav-link studio-shop-nav<?= $navPage==='shop.php'?' active':'' ?>" href="<?= e(url_path('shop.php')) ?>" title="Studio Shop" aria-label="Studio Shop"><?= psm_icon('shop') ?><span>Shop</span></a><?php endif; ?>
         <?php if ($currentUser): ?>
             <a href="<?= e(url_path('account.php')) ?>" class="account-nav-link<?= $navPage === 'account.php' ? ' active' : '' ?>">Account</a>
             <a href="<?= e(url_path('logout.php')) ?>" class="account-nav-link logout-nav-link" data-logout-confirm>Log out</a>
