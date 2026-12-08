@@ -605,8 +605,6 @@
             trackBatchControls: $("track-batch-controls"),
             btnTracksEnableAll: $("btn-tracks-enable-all"),
             btnTracksDisableAll: $("btn-tracks-disable-all"),
-            focusTrackSection: $("focus-track-section"),
-            focusTrackList: $("focus-track-list"),
             toggleStaffLabels: $("toggle-staff-labels"),
             historyReplayPanel: $("history-replay-panel"),
             historyReplayTitle: $("history-replay-title"),
@@ -900,7 +898,6 @@
             renderer.resize(totalWidth, totalHeight);
             const context = renderer.getContext();
             const svg = ui.staffContainer.querySelector("svg");
-            const focusTrack = getFocusTrackIndex();
 
             trackEvents.forEach((track, rowIndex) => {
                 const rowY = rowIndex * rowHeight + 8;
@@ -933,9 +930,7 @@
                         tickables.forEach(tick => {
                             if (!tick._sourceEvent) return;
                             const noteX = tick.getAbsoluteX();
-                            if (focusTrack === null || focusTrack === track.trackIndex) {
-                                state.sheetMap.push({ x: noteX, time: tick._sourceEvent.time, trackIndex: track.trackIndex });
-                            }
+                            state.sheetMap.push({ x: noteX, time: tick._sourceEvent.time, trackIndex: track.trackIndex });
                             if (state.staffNoteLabels) {
                                 addSvgText(svg, noteX, rowY + rowHeight - 16, tick._sourceEvent.label, "sheet-note-label");
                             }
@@ -989,11 +984,6 @@
                 }
             });
             return events;
-        }
-
-        function getFocusTrackIndex() {
-            const checked = ui.focusTrackList?.querySelector("input[type=radio]:checked");
-            return checked ? Number(checked.dataset.trackIndex) : null;
         }
 
         function nameToMidi(name) {
@@ -1173,7 +1163,6 @@
                 checkbox.dataset.trackIndex = String(index);
                 checkbox.addEventListener("change", () => {
                     renderStaff();
-                    rebuildFocusList();
                     updateSongInfo();
                     resetTrainPosition();
                 });
@@ -1183,25 +1172,7 @@
             const multi = state.loadedTracks.length > 1;
             show(ui.trackListContainer, multi);
             show(ui.trackBatchControls, multi);
-            show(ui.focusTrackSection, multi);
             show(ui.labelMuteOthers, multi);
-            rebuildFocusList();
-        }
-
-        function rebuildFocusList() {
-            if (!ui.focusTrackList) return;
-            ui.focusTrackList.innerHTML = "";
-            getSelectedTrackIndices().forEach((trackIndex, position) => {
-                const label = document.createElement("label");
-                const radio = document.createElement("input");
-                radio.type = "radio";
-                radio.name = "focus-track-radio";
-                radio.dataset.trackIndex = String(trackIndex);
-                radio.checked = position === 0;
-                radio.addEventListener("change", renderStaff);
-                label.append(radio, " " + state.loadedTracks[trackIndex].name);
-                ui.focusTrackList.appendChild(label);
-            });
         }
 
         function updateSongInfo() {
@@ -2950,14 +2921,12 @@
         ui.btnTracksEnableAll?.addEventListener("click", () => {
             ui.trackListContainer?.querySelectorAll("input[type=checkbox]").forEach(input => input.checked = true);
             renderStaff();
-            rebuildFocusList();
             updateSongInfo();
             resetTrainPosition();
         });
         ui.btnTracksDisableAll?.addEventListener("click", () => {
             ui.trackListContainer?.querySelectorAll("input[type=checkbox]").forEach(input => input.checked = false);
             renderStaff();
-            rebuildFocusList();
             updateSongInfo();
             resetTrainPosition();
         });
