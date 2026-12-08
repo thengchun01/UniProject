@@ -3399,7 +3399,7 @@
             show($("gi-active"), false);
             show($("gi-end"), false);
             initAudio().catch(() => {});
-            startRound[mode]?.();
+            // Difficulty is chosen on the settings panel before starting.
         }
 
         function showGameMenu() {
@@ -3421,10 +3421,8 @@
         });
         menuBack?.addEventListener("click", showGameMenu);
 
-        const startRound = {
-            recognition: initNoteRecognitionGame(),
-            identify: initIdentifyGame()
-        };
+        initNoteRecognitionGame();
+        initIdentifyGame();
 
         const requestedGame = new URLSearchParams(window.location.search).get("mode");
         if (["recognition", "identify"].includes(requestedGame)) {
@@ -3446,7 +3444,7 @@
         const card = el("card"), total = 10, low = 60, high = 71;
         let cards = [], index = 0, solved = 0, misses = 0, cardStarted = 0, started = 0;
         let active = false, paused = false, pausedAt = 0, timer = 0, advance = 0, answered = false;
-        let score, sessionId, difficulty, attempts = [];
+        let score, sessionId, difficulty, attempts = [], lastTick = null;
         const held = new Map();
 
         function releaseKeys() {
@@ -3482,7 +3480,7 @@
             voice.draw(context, stave);
         }
         function showCard() {
-            answered = false; cardStarted = Date.now();
+            answered = false; cardStarted = Date.now(); lastTick = null;
             card.dataset.feedback = "";
             setElementText(el("progress"), "Card " + (index + 1) + " / " + total);
             setElementText(el("hint"), "Play the matching key");
@@ -3493,13 +3491,16 @@
         function updateTimer() {
             if (!active || paused || answered) return;
             const left = StudioRound.seconds(gameKey) - (Date.now() - cardStarted) / 1000;
-            setElementText(el("beat"), Math.max(0, Math.ceil(left)) + "s");
+            const seconds = Math.max(0, Math.ceil(left));
+            setElementText(el("beat"), seconds + "s");
+            if (lastTick !== null && seconds < lastTick && seconds > 0) StudioRound.timerTick(seconds);
+            lastTick = seconds;
             if (left <= 0) {
                 misses++; attempts.push({card:index+1, expected:midiName(cards[index]), timeout:true});
                 score.judge(false, card, "Time up");
                 card.dataset.feedback = "wrong";
                 setElementText(el("hint"), "Time up — try this note again");
-                cardStarted = Date.now();
+                cardStarted = Date.now(); lastTick = null;
             }
         }
         function nextCard() {
@@ -3541,12 +3542,12 @@
             index = solved = misses = 0; attempts = [];
             active = true; paused = false; started = Date.now();
             show(el("settings"), false); show(el("end"), false); show(el("active"), true);
-            showCard(); timer = setInterval(updateTimer, 200);
+            showCard(); StudioRound.centerPane(el("active")); timer = setInterval(updateTimer, 200);
         }
         function start() {
             stop();
             show(el("settings"), false); show(el("end"), false); show(el("active"), true);
-            StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("select")?.focus(); });
+            StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("select")?.focus(); }, el("active"));
         }
         function pause() {
             if (!active || paused) return;
