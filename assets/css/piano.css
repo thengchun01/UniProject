@@ -2492,3 +2492,62 @@ html:has(.studio-game-pause[open]), body:has(.studio-game-pause[open]) { overflo
     .history-game-grade { grid-column:1/-1; justify-self:start; }
 }
 @media(prefers-reduced-motion:reduce) { .round-difficulty-card { transition:none; } }
+
+
+/* Dedicated global ranking hub */
+#game-app .section-title .psm-icon { vertical-align:middle; width:1em; height:1em; margin-right:.15em; }
+#game-menu .game-menu-card > span .psm-icon { width:1.25em; height:1.25em; flex:none; }
+.studio-rankings-page { width:min(100%,1320px); margin:0 auto; padding:24px 20px 48px; box-sizing:border-box; }
+.studio-rankings-page .studio-page-hero { margin-bottom:20px; }
+.studio-rankings-page .section-title .psm-icon { width:1em; height:1em; vertical-align:middle; }
+.ranking-game-section { margin:0 0 28px; }
+.ranking-game-section > h2 { display:flex; align-items:center; gap:9px; margin:0 0 14px; font-size:1.25rem; color:var(--studio-text); }
+.ranking-game-section > h2 .psm-icon { width:22px; height:22px; color:var(--studio-accent); }
+.ranking-difficulty-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.ranking-board { min-width:0; border:1px solid var(--studio-border); border-radius:12px; background:var(--studio-panel); overflow:hidden; }
+.ranking-board-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:15px 16px; border-bottom:1px solid var(--studio-border); flex-wrap:wrap; }
+.ranking-board-head :is(h2,h3,p) { margin:0; }
+.ranking-board-head h2 { display:flex; gap:8px; align-items:center; font-size:1.25rem; }
+.ranking-board-head h3 { font-size:1.05rem; color:var(--studio-text); }
+.ranking-board-head :is(small,p:not(.eyebrow)) { color:var(--studio-muted); font-size:.8rem; }
+.ranking-table-wrap { overflow:auto; }
+.ranking-table { width:100%; border-collapse:collapse; font-size:.85rem; text-align:left; }
+.ranking-table :is(th,td) { padding:11px 10px; border-bottom:1px solid var(--studio-border); vertical-align:middle; }
+.ranking-table th { font-size:.72rem; text-transform:uppercase; letter-spacing:.035em; color:var(--studio-muted); background:var(--studio-panel-2); }
+.ranking-table :is(th,td):first-child { padding-left:16px; }
+.ranking-table :is(th,td):last-child { padding-right:16px; text-align:right; }
+.ranking-table td:nth-child(2) { overflow-wrap:anywhere; }
+.ranking-table tbody tr:last-child td { border-bottom:0; }
+.ranking-place { font-variant-numeric:tabular-nums; color:var(--studio-muted); font-weight:750; white-space:nowrap; }
+.ranking-place[data-place="1"] { color:#9a6700; }
+.ranking-place[data-place="2"] { color:var(--studio-text); }
+.ranking-place[data-place="3"] { color:#a26032; }
+html[data-theme="dark"] .ranking-place[data-place="1"] { color:#f4cf75; }
+html[data-theme="dark"] .ranking-place[data-place="3"] { color:#e5a77d; }
+.ranking-grade { display:inline-flex; min-width:2.2em; justify-content:center; border-radius:5px; background:var(--studio-panel-2); color:var(--studio-text); font-size:.8rem; padding:4px; font-weight:800; }
+.ranking-points { color:var(--studio-accent); font-weight:750; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ranking-mine { background:var(--studio-panel-2); }
+.ranking-you { color:var(--studio-accent); font-size:.7rem; white-space:nowrap; }
+.ranking-empty { color:var(--studio-muted); padding:24px 16px!important; text-align:center!important; font-size:.85rem; }
+.ranking-view-all { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-top:1px solid var(--studio-border); color:var(--studio-accent); font-size:.85rem; font-weight:700; text-decoration:none; }
+.ranking-view-all:hover { background:var(--studio-panel-2); }
+.ranking-song-picker { max-width:900px; margin:0 auto; }
+.ranking-song-picker h2 { margin:0 0 8px; }
+.ranking-song-picker > p { color:var(--studio-muted); line-height:1.5; }
+.ranking-search,.ranking-track-form { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:14px 0; }
+.ranking-search label,.ranking-track-form label { width:100%; color:var(--studio-muted); font-size:.8rem; font-weight:700; }
+.ranking-search input[type=search],.ranking-track-form select { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--studio-border); border-radius:8px; color:var(--studio-text); background:var(--studio-panel); font:inherit; }
+.ranking-track-form { margin:0; padding:14px 16px; border-bottom:1px solid var(--studio-border); }
+.ranking-song-list { display:grid; border:1px solid var(--studio-border); border-radius:12px; background:var(--studio-panel); overflow:hidden; }
+.ranking-song-option { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:14px; align-items:center; padding:14px 16px; color:var(--studio-text); border-bottom:1px solid var(--studio-border); text-decoration:none; }
+.ranking-song-option:last-child { border-bottom:0; }
+.ranking-song-option:hover,.ranking-song-option.active { background:var(--studio-panel-2); }
+.ranking-song-option > span:first-child { font-weight:700; overflow-wrap:anywhere; }
+.ranking-song-option small { display:block; color:var(--studio-muted); font-size:.78rem; font-weight:500; margin-top:4px; }
+.ranking-song-option .diff-badge { font-size:.72rem; border:1px solid var(--studio-border); border-radius:20px; padding:4px 9px; color:var(--studio-muted); }
+.ranking-song-open { color:var(--studio-accent); font-size:.85rem; font-weight:700; white-space:nowrap; }
+.ranking-song-board { max-width:900px; margin:0 auto; }
+.ranking-song-board .history-note { padding:0 16px 14px; }
+@media(max-width:1050px) { .ranking-difficulty-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:720px) { .ranking-difficulty-grid { grid-template-columns:minmax(0,1fr); } .studio-rankings-page { padding-inline:12px; } }
+@media(max-width:420px) { .ranking-song-option { grid-template-columns:minmax(0,1fr) auto; gap:8px; } .ranking-song-open { grid-column:1/-1; } }
