@@ -709,6 +709,7 @@
         const gradeColor=(entry,fallback)=>rhythmGradeColors[entry?.result?.grade||entry?.grade]||fallback;
         const gradeLabel=grade=>grade?grade.charAt(0).toUpperCase()+grade.slice(1):"";
         try {if(localStorage.getItem("tasto-practice-display")==="falling")state.practiceDisplay="falling";}catch{}
+        if (root.dataset.standalonePlay === "1") state.practiceDisplay = "falling";
         function isFallingPractice(){return (isPracticeMode()||isPlayMode())&&state.customTrackLoaded&&state.practiceDisplay==="falling";}
         function applyPracticeDisplay(){
             const active=isFallingPractice();
@@ -2271,7 +2272,44 @@
             historyReplay.activeNotes.clear();
         }
 
+        function drawReplayFalling() {
+            const canvas = $("replay-falling");
+            if (!canvas || canvas.hidden || !canvas.clientWidth) return;
+            const width = canvas.clientWidth, height = canvas.clientHeight;
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+            const lane = width / (historyReplay.high - historyReplay.low + 1);
+            const strike = height - 20, speed = strike / 3;
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(0, strike, width, 2);
+            for (const note of historyReplay.notes || []) {
+                const delta = note.time - historyReplay.currentTime;
+                if (delta > 3) break;
+                if (delta + note.duration < 0) continue;
+                const x = (note.midi - historyReplay.low) * lane;
+                const bottom = strike - delta * speed;
+                const top = bottom - Math.max(5, note.duration * speed);
+                ctx.fillStyle = delta <= 0 ? "#facc15" : "#93c5fd";
+                ctx.fillRect(x + 1, top, Math.max(2, lane - 2), Math.min(bottom, strike) - top);
+                if (delta <= 0 && lane > 20) {
+                    ctx.fillStyle = "#fff";
+                    ctx.fillText(midiName(note.midi), x + 2, height - 5);
+                }
+            }
+        }
+        function updateReplayView() {
+            const falling = $("replay-view").value === "falling";
+            show($("replay-falling"), falling);
+            show(ui.historyReplaySheet, !falling && !!historyReplay.notes?.length);
+            if (falling) drawReplayFalling();
+            else if (historyReplay.session) renderHistoryReplaySheet(historyReplay.session);
+        }
         function updateHistoryReplayTransport() {
+            drawReplayFalling();
             const duration = historyReplay.duration || 0;
             if (ui.historyReplayProgress) {
                 ui.historyReplayProgress.value = duration ? String((historyReplay.currentTime / duration) * 100) : "0";
@@ -2438,7 +2476,10 @@
             requestAnimationFrame(historyReplayLoop);
         }
 
+        let resultsReplaySession = null;
         function openHistoryReplay(session) {
+            resultsReplaySession = session;
+            show($("result-replay"), true);
             stopHistoryReplay(false);
             historyReplay.session = session;
             historyReplay.duration = getSessionDurationSeconds(session);
@@ -2446,7 +2487,10 @@
             historyReplay.nextIndex = 0;
             setElementText(ui.historyReplayTitle, sessionSongName(session, "Session replay"));
             show(ui.historyReplayPanel, true);
-            renderHistoryReplaySheet(session);
+            historyReplay.notes = getHistoryReplaySheetNotes(session).sort((a,b) => a.time-b.time);
+            historyReplay.low = historyReplay.notes.reduce((min,n) => Math.min(min,n.midi), 60);
+            historyReplay.high = historyReplay.notes.reduce((max,n) => Math.max(max,n.midi), 71);
+            updateReplayView();
             renderHistoryReplayMistakes(session);
             updateHistoryReplayTransport();
         }
@@ -2877,7 +2921,7 @@
         libraryPiece?.addEventListener("dblclick",()=>{$("piano-library-load")?.click();});
         document.querySelectorAll("[data-practice-display]").forEach(button=>button.addEventListener("click",()=>{
             state.practiceDisplay=button.dataset.practiceDisplay;
-            try{localStorage.setItem("tasto-practice-display",state.practiceDisplay);}catch{}
+            try{if (root.dataset.standalonePlay !== "1") localStorage.setItem("tasto-practice-display",state.practiceDisplay);}catch{}
             applyPracticeDisplay();
             if(!isFallingPractice()){renderStaff();updateTransport();focusSheetOnTime(playback.currentTime);}
             button.blur();refreshRhythmHints();
@@ -3000,6 +3044,18 @@
         });
         ui.btnPlaySessionStart?.addEventListener("click", beginPlaySession);
         ui.btnPlaySessionCancel?.addEventListener("click", hidePlaySessionPrompt);
+        $("result-retry")?.addEventListener("click", () => location.reload());
+        $("replay-view")?.addEventListener("change", updateReplayView);
+        $("result-replay")?.addEventListener("click", () => {
+            if (!resultsReplaySession) return;
+            if (historyReplay.isPlaying) {
+                setHistoryReplayPosition(0);
+            } else {
+                openHistoryReplay(resultsReplaySession);
+                startHistoryReplay();
+            }
+            ui.historyReplayPanel.scrollIntoView({block:"nearest"});
+        });
         ui.btnHistoryReplayPlay?.addEventListener("click", () => {
             if (historyReplay.isPlaying) stopHistoryReplay(false);
             else startHistoryReplay();
