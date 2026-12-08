@@ -545,3 +545,23 @@ html:not([data-theme="dark"]) .songs-piece-actions .songs-practice-link:is(:hove
 #midi-upload-form input[type=file] { padding:.35rem; background:var(--surface-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:.65rem; font:inherit; }
 #midi-upload-form input[type=file]::file-selector-button { padding:.55rem .8rem; background:var(--primary-color); color:white; border:0; border-radius:.45rem; margin-inline-end:.6rem; font-weight:600; cursor:pointer; }
 #midi-upload-form input[type=file]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+
+
+/* Shared library navigation and private library rows */
+.songs-source-tabs { display:flex; gap:6px; padding:4px; margin:0 0 14px; width:fit-content; max-width:100%; border:1px solid var(--studio-border); border-radius:10px; background:var(--studio-panel-2); }
+.songs-source-tabs a { padding:10px 16px; border-radius:7px; text-decoration:none; color:var(--studio-muted); font-weight:700; font-size:.9rem; text-align:center; }
+.songs-source-tabs a.active { background:var(--studio-panel); color:var(--studio-accent); box-shadow:var(--shadow-sm); }
+.songs-source-tabs a:focus-visible { outline:2px solid var(--studio-accent); outline-offset:2px; }
+.songs-selection-hint { margin:0 0 16px; color:var(--studio-muted); font-size:.9rem; line-height:1.5; }
+.personal-song-meta { display:block; font-weight:500; color:var(--studio-muted); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; }
+.personal-songs-page :is(.songs-list-header,.songs-row) { grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(170px,auto); gap:8px; }
+.personal-song-actions { flex-wrap:wrap; gap:6px; }
+.personal-song-upload { margin-top:24px; scroll-margin-top:90px; }
+.personal-song-upload .songs-selection-hint { margin:12px 0 0; }
+@media(max-width:600px) {
+    .personal-songs-page :is(.songs-list-header,.songs-row) { grid-template-columns:minmax(0,1fr) auto; }
+    .personal-songs-page .songs-row .col-action { grid-column:1/-1; justify-content:flex-start; }
+    .personal-songs-page .songs-list-header .col-action { display:none; }
+    .songs-source-tabs { width:100%; box-sizing:border-box; }
+    .songs-source-tabs a { flex:1; }
+}
