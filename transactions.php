@@ -835,13 +835,20 @@ include __DIR__ . '/includes/header.php';
                         $clsLabel = $c['g'] !== '' ? '#' . substr($c['g'], 0, 8) : $c['month'];
                         $clsName = !empty($c['course_name']) ? $c['course_name'] : ($c['g'] !== '' ? ($c['dname'] ?? ('Series #' . substr($c['g'], 0, 8))) : 'One-off lessons');
                         ?>
+                        <?php
+                        $monthly=$monthlyCommissionCache[(int)($c['proof_lesson_id']??0)]??['id'=>0,'state'=>'UNPAID','proof'=>null,'proofs'=>[]];
+                        $commissionId=(int)$monthly['id'];
+                        $commissionAlreadyShown=$commissionId&&isset($renderedCommissions[$commissionId]);
+                        ?>
                         <tr>
                             <td><?= $c['fee_id'] !== null ? (int) $c['fee_id'] : '—' ?></td>
                             <td><strong><?= e($clsName) ?></strong><?php if (!empty($c['lesson_title'])): ?><br><span style="color:#64748b;font-size:12px;">Title: <?= e($c['lesson_title']) ?></span><?php endif; ?><br><span style="color:#666;font-size:12px;"><?= e($clsLabel) ?> · <?= e($c['month']) ?> · <?= count($c['lessons']) ?> lesson<?= count($c['lessons']) === 1 ? '' : 's' ?></span></td>
                             <td><?= e($c['tname']) ?><?= $c['tid'] > 0 ? ' <span style="color:#666;font-size:12px;">#' . (int) $c['tid'] . '</span>' : '' ?></td>
                             <?php if ($role !== 'STUDENT'): ?>
                             <td>
-                                <?php if ($role === 'ADMIN' && $c['g'] !== ''): ?>
+                                <?php if ($commissionAlreadyShown): ?>
+                                    <span class="txn-status-label is-neutral">—</span>
+                                <?php elseif ($role === 'ADMIN' && $c['g'] !== ''): ?>
                                     <button type="button" class="txn-commission-value"
                                         data-comm-show="<?= e($c['g']) ?>"
                                         data-commission-type="<?= e($c['ctype']) ?>"
@@ -852,7 +859,7 @@ include __DIR__ . '/includes/header.php';
                                 <?php else: ?>
                                     <span class="txn-commission-value">RM <?= e(number_format((float) $c['due'], 2)) ?></span>
                                 <?php endif; ?>
-                                <span class="txn-commission-note <?= ($c['commission_type_label'] ?? 'Percentage') === 'Fixed' ? 'is-fixed' : 'is-percentage' ?>"><?= e($c['commission_type_label'] ?? 'Percentage') ?></span>
+                                <?php if(!$commissionAlreadyShown): ?><span class="txn-commission-note <?= ($c['commission_type_label'] ?? 'Percentage') === 'Fixed' ? 'is-fixed' : 'is-percentage' ?>"><?= e($c['commission_type_label'] ?? 'Percentage') ?></span><?php endif; ?>
                             </td>
                             <td>
                                 <?php
