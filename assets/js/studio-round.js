@@ -25,7 +25,7 @@
             panel.querySelector('.round-record').textContent = best;
             return 'Grade '+rank(accuracy)+' · Score '+score+' · '+best;
         },
-        start(begin) {
+        start(begin, chooseDifficulty) {
             if (pending) return;
             pending = true;
             try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
@@ -33,15 +33,38 @@
             dialog.className = 'studio-round-count';
             dialog.setAttribute('aria-label', 'Round countdown');
             const number = document.createElement('output');
-            dialog.append(number); document.body.append(dialog); dialog.showModal();
+            const settings = document.createElement('button');
+            settings.type = 'button';
+            settings.className = 'btn secondary';
+            settings.textContent = 'Choose difficulty';
+            dialog.append(number, settings);
+            document.body.append(dialog);
+            dialog.showModal();
             let seconds = 3;
-            number.textContent = seconds; tick(false);
-            const timer = setInterval(() => {
-                seconds--;
-                if (seconds) { number.textContent = seconds; tick(false); return; }
-                clearInterval(timer); pending = false; dialog.close(); dialog.remove(); tick(true); begin();
-            }, 1000);
-            dialog.addEventListener('cancel', () => { clearInterval(timer); pending = false; dialog.remove(); });
+            number.textContent = seconds;
+            let timer;
+            function finish(callback) {
+                clearInterval(timer);
+                pending = false;
+                dialog.close();
+                dialog.remove();
+                callback();
+            }
+            settings.addEventListener('click', () => finish(chooseDifficulty));
+            dialog.addEventListener('cancel', event => {
+                event.preventDefault();
+                finish(chooseDifficulty);
+            });
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (!dialog.open) return;
+                tick(false);
+                timer = setInterval(() => {
+                    seconds--;
+                    if (seconds) { number.textContent = seconds; tick(false); return; }
+                    tick(true);
+                    finish(begin);
+                }, 1000);
+            }));
         },
         feedback(anchor, label, positive) {
             if (!anchor) return;
