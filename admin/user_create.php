@@ -46,7 +46,20 @@ try {
         exit;
     }
 
-    // Issue 64: email is optional; validate format only when provided.
+    // Scheduling requires usable contact details for newly created accounts.
+    // Keep the existing optional-email policy for the separate Users page.
+    if (($_POST['schedule_create'] ?? '') === '1') {
+        if (!in_array($role,['TEACHER','STUDENT'],true) || $email === '' || !filter_var($email,FILTER_VALIDATE_EMAIL)) {
+            echo json_encode(['success'=>false,'message'=>'A valid email address is required for a student or teacher account.']);exit;
+        }
+        if ($password !== ($_POST['confirm_password'] ?? '')) {
+            echo json_encode(['success'=>false,'message'=>'Passwords do not match.']);exit;
+        }
+    }
+    if (strlen($username)>100 || strlen($email)>150) {
+        echo json_encode(['success'=>false,'message'=>'Username or email exceeds the allowed length.']);exit;
+    }
+    // Issue 64: email is optional outside the scheduling flow; validate when provided.
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         echo json_encode([
             'success' => false,
