@@ -88,11 +88,14 @@ try {
     }
     $midiId = (int)($input['midi_id'] ?? 0);
     if ($midiId > 0) {
-        $q = $db->prepare('SELECT midi_id FROM midi_file WHERE midi_id=?');
+        $q = $db->prepare('SELECT midi_id,user_id,song_id FROM midi_file WHERE midi_id=?');
         $q->execute([$midiId]);
-        $midiId = $q->fetchColumn() ? $midiId : null;
+        $piece = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$piece) throw new RuntimeException('Song unavailable.');
+        if ($piece['song_id'] === null && (int)$piece['user_id'] !== StudioProgress::uid()) throw new RuntimeException('Song unavailable.');
     } else $midiId = null;
-    if($midiId && !StudioProgress::songAllowed($db,StudioProgress::uid(),StudioProgress::pieceSong($db,$midiId)))throw new RuntimeException('Song locked.');
+    if(!StudioProgress::gateAllowed($db,StudioProgress::uid(),'game')) throw new RuntimeException('Play is locked.');
+    if($midiId && $piece['song_id'] !== null && !StudioProgress::songAllowed($db,StudioProgress::uid(),StudioProgress::pieceSong($db,$midiId)))throw new RuntimeException('Song locked.');
     $stmt = db()->prepare(
         'INSERT INTO performance_session (
             user_id,
