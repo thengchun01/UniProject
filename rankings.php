@@ -119,6 +119,7 @@ include __DIR__.'/includes/header.php';
     </nav>
     <?php if($error): ?><p class="empty-state-block">Rankings are currently unavailable. Please try again.</p>
     <?php elseif($songMode): ?>
+        <?php if(!$piece): ?>
         <section class="ranking-song-picker">
             <h2>Song Rhythm</h2><p>Choose a shared song version, then a track combination. Scores are compared only within the same arrangement and selection.</p>
             <form method="get" class="ranking-search"><input type="hidden" name="game" value="song_rhythm"><label for="ranking-song-search">Search songs or versions</label><input id="ranking-song-search" type="search" name="q" value="<?= e($search) ?>" placeholder="Search the song collection"><button class="btn secondary" type="submit"><?= psm_icon('search') ?> Search</button></form>
@@ -129,9 +130,10 @@ include __DIR__.'/includes/header.php';
                 <?php if($catalogMore): ?><p class="history-note">Showing the first 50 matching versions. Refine your search to find another version.</p><?php endif; ?>
             <?php else: ?><p class="ranking-empty">No matching song versions.</p><?php endif; ?>
         </section>
+        <?php endif; ?>
         <?php if($piece): ?>
             <section class="ranking-board ranking-song-board">
-                <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div></div>
+                <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>'song_rhythm','q'=>$search])) ?>">Change song</a></div>
                 <?php if($trackOptions): ?>
                     <form method="get" class="ranking-track-form"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="piece_id" value="<?= $pieceId ?>"><input type="hidden" name="q" value="<?= e($search) ?>"><label for="ranking-tracks">Track combination</label><select id="ranking-tracks" name="tracks"><?php foreach($trackOptions as $t): ?><option value="<?= e($t['tracks']) ?>" <?= $trackKey===$t['tracks']?'selected':'' ?>><?= e(ranking_track_label($t['tracks'])) ?> · <?= (int)$t['players'] ?> players</option><?php endforeach; ?></select><button class="btn secondary" type="submit">View rankings</button></form>
                     <?php ranking_rows($songRows,$uid); ?>
