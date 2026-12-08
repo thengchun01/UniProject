@@ -4,6 +4,7 @@
 // Upserts one row per student per month. JSON: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/monthly-commission.php';
 require_once __DIR__ . '/../includes/classes/ClassFee.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -160,7 +161,7 @@ if (trim($_POST['action'] ?? '') === 'delete') {
     if ($proofDir !== false) {
         foreach (array_unique($proofPaths) as $path) {
             $full = realpath(__DIR__ . '/../' . $path);
-            if ($full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
+            if (!commission_proof_referenced($db,(string)$path) && $full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
                 @unlink($full);
             }
         }
