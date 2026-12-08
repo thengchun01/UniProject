@@ -738,13 +738,22 @@
             falling.frame=0;
             if(!isFallingPractice()||!fallingCanvas||fallingView.hidden)return;
             falling.frame=requestAnimationFrame(drawFalling);
-            const field=fallingCanvas.getBoundingClientRect(),width=field.width,height=field.height;
+            const waitingToStart = isPlayMode() && !state.playSessionActive;
+            const time = waitingToStart ? -3 : (rhythm.pausedAt ?? (playback.isPlaying ? rhythmTime() : playback.currentTime));
+            if(waitingToStart)setFallingStatus("Ready · press Start session");
+            else if(time<0)setFallingStatus("Get ready");
+            else if(playback.isPlaying)setFallingStatus(rhythm.waitClock?.waiting()?waitingMessage():isPlayMode()?"Play in time · release at the end of each bar":waitForInputEnabled()?"Wait for input · hold until the bar ends":"Practise along with the timeline");
+            else setFallingStatus(rhythm.pausedAt!==null?"Paused · Space / Esc to resume":practiceInputChord()?.length?"Play the highlighted keys to start or resume":falling.notes.length?(isPlayMode()?"Ready · press Start session":"Ready · press Play"):"Select at least one track.");
+            paintFallingNotes(fallingCanvas, falling.notes, time, false);
+        }
+        function paintFallingNotes(canvas, notes, time, replay) {
+            const field=canvas.getBoundingClientRect(),width=field.width,height=field.height;
             if(width<1||height<1)return;
             const dpr=Math.min(2,window.devicePixelRatio||1);
-            if(fallingCanvas.width!==Math.round(width*dpr)||fallingCanvas.height!==Math.round(height*dpr)){
-                fallingCanvas.width=Math.round(width*dpr);fallingCanvas.height=Math.round(height*dpr);
+            if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+                canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
             }
-            const ctx=fallingCanvas.getContext("2d");if(!ctx)return;
+            const ctx=canvas.getContext("2d");if(!ctx)return;
             ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
             const keys=new Map(),keyboardRect=ui.keyboard?.getBoundingClientRect();
             const keyLeft=keyboardRect?Math.max(0,keyboardRect.left-field.left+44):0;
@@ -759,21 +768,14 @@
             }
             ctx.save();ctx.beginPath();ctx.rect(keyLeft,0,Math.max(0,keyRight-keyLeft),height);ctx.clip();
             keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
-            const waitingToStart = isPlayMode() && !state.playSessionActive;
-            const time = waitingToStart ? -3 : (rhythm.pausedAt ?? (playback.isPlaying ? rhythmTime() : playback.currentTime));
-            if(waitingToStart)setFallingStatus("Ready · press Start session");
-            else if(time<0)setFallingStatus("Get ready");
-            else if(playback.isPlaying)setFallingStatus(rhythm.waitClock?.waiting()?waitingMessage():isPlayMode()?"Play in time · release at the end of each bar":waitForInputEnabled()?"Wait for input · hold until the bar ends":"Practise along with the timeline");
-            else setFallingStatus(rhythm.pausedAt!==null?"Paused · Space / Esc to resume":practiceInputChord()?.length?"Play the highlighted keys to start or resume":falling.notes.length?(isPlayMode()?"Ready · press Start session":"Ready · press Play"):"Select at least one track.");
             // Notes fall toward the strike line. Duration is the length of each bar.
-            if(state.customTrackLoaded){
-                const notes=falling.notes;
+            {
                 for(const n of notes){
                     if(n.time>time+falling.lookAhead+.1)break;
                     if(n.time+n.duration<time-.04)continue;
                     if(isPracticeMode()&&practiceLoop.enabled&&!isInPracticeLoop(n))continue;
                     const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
-                    const entry=rhythm.judge?.bySource.get(n);
+                    const entry=replay ? undefined : rhythm.judge?.bySource.get(n);
                     const expected=time>=n.time-.25&&time<n.time+n.duration&&(!rhythm.waitClock||rhythm.waitClock.currentGroup()?.entries.has(entry));
                     const pressed=entry?.status==="held"||entry?.result?.correct;
                     const y=hitY-(n.time-time)*pps;
@@ -2005,17 +2007,9 @@
         function updateLivePlayStats(){
             const expected=state.playExpectedNotes.length||getVisibleExpectedNotes().length;
             const stats=window.TastoGradeSummary(state.analysisEvents,expected);
-            // While playing, grade only the notes that have received judgements;
-            // the final rank uses the full arrangement's maximum possible score.
-            const provisional=stats.consumed?window.TastoGradeSummary(state.analysisEvents,stats.consumed).rank:"—";
             show(ui.livePanel,isPlayMode()&&state.customTrackLoaded);
-            setElementText(ui.liveScore,provisional);
-            if(ui.liveScore)ui.liveScore.dataset.rank=rankTheme(provisional);
             setElementText($("live-raw-score"),formatPoints(stats.raw_score));
-            for(const grade of ["perfect","great","good","poor","miss"])setElementText($("live-"+grade),String(stats.grade_counts[grade]));
             setElementText($("live-combo"),formatPoints(stats.combo)+"×");
-            setElementText($("live-max-combo"),formatPoints(stats.max_combo)+"×");
-            setElementText(ui.liveTime,formatTime(playback.currentTime));
         }
 
         function showPlaySessionPrompt() {
@@ -2274,36 +2268,13 @@
 
         function drawReplayFalling() {
             const canvas = $("replay-falling");
-            if (!canvas || canvas.hidden || !canvas.clientWidth) return;
-            const width = canvas.clientWidth, height = canvas.clientHeight;
-            if (canvas.width !== width || canvas.height !== height) {
-                canvas.width = width;
-                canvas.height = height;
-            }
-            const ctx = canvas.getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            const lane = width / (historyReplay.high - historyReplay.low + 1);
-            const strike = height - 20, speed = strike / 3;
-            ctx.fillStyle = "#facc15";
-            ctx.fillRect(0, strike, width, 2);
-            for (const note of historyReplay.notes || []) {
-                const delta = note.time - historyReplay.currentTime;
-                if (delta > 3) break;
-                if (delta + note.duration < 0) continue;
-                const x = (note.midi - historyReplay.low) * lane;
-                const bottom = strike - delta * speed;
-                const top = bottom - Math.max(5, note.duration * speed);
-                ctx.fillStyle = delta <= 0 ? "#facc15" : "#93c5fd";
-                ctx.fillRect(x + 1, top, Math.max(2, lane - 2), Math.min(bottom, strike) - top);
-                if (delta <= 0 && lane > 20) {
-                    ctx.fillStyle = "#fff";
-                    ctx.fillText(midiName(note.midi), x + 2, height - 5);
-                }
+            if (canvas && !canvas.parentElement.hidden && historyReplay.notes) {
+                paintFallingNotes(canvas, historyReplay.notes, historyReplay.currentTime, true);
             }
         }
         function updateReplayView() {
             const falling = $("replay-view").value === "falling";
-            show($("replay-falling"), falling);
+            show($("replay-falling").parentElement, falling);
             show(ui.historyReplaySheet, !falling && !!historyReplay.notes?.length);
             if (falling) drawReplayFalling();
             else if (historyReplay.session) renderHistoryReplaySheet(historyReplay.session);
@@ -2476,10 +2447,7 @@
             requestAnimationFrame(historyReplayLoop);
         }
 
-        let resultsReplaySession = null;
         function openHistoryReplay(session) {
-            resultsReplaySession = session;
-            show($("result-replay"), true);
             stopHistoryReplay(false);
             historyReplay.session = session;
             historyReplay.duration = getSessionDurationSeconds(session);
@@ -2488,8 +2456,8 @@
             setElementText(ui.historyReplayTitle, sessionSongName(session, "Session replay"));
             show(ui.historyReplayPanel, true);
             historyReplay.notes = getHistoryReplaySheetNotes(session).sort((a,b) => a.time-b.time);
-            historyReplay.low = historyReplay.notes.reduce((min,n) => Math.min(min,n.midi), 60);
-            historyReplay.high = historyReplay.notes.reduce((max,n) => Math.max(max,n.midi), 71);
+
+
             updateReplayView();
             renderHistoryReplayMistakes(session);
             updateHistoryReplayTransport();
@@ -3046,16 +3014,6 @@
         ui.btnPlaySessionCancel?.addEventListener("click", hidePlaySessionPrompt);
         $("result-retry")?.addEventListener("click", () => location.reload());
         $("replay-view")?.addEventListener("change", updateReplayView);
-        $("result-replay")?.addEventListener("click", () => {
-            if (!resultsReplaySession) return;
-            if (historyReplay.isPlaying) {
-                setHistoryReplayPosition(0);
-            } else {
-                openHistoryReplay(resultsReplaySession);
-                startHistoryReplay();
-            }
-            ui.historyReplayPanel.scrollIntoView({block:"nearest"});
-        });
         ui.btnHistoryReplayPlay?.addEventListener("click", () => {
             if (historyReplay.isPlaying) stopHistoryReplay(false);
             else startHistoryReplay();
