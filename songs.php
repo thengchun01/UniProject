@@ -313,7 +313,7 @@ include __DIR__ . '/includes/header.php';
                     ${progressionLocked
                         ? `<button type="button" class="btn-play-row studio-lock-label" aria-label="Locked — view requirements"><?= psm_icon('lock') ?> Locked</button>`
                         : playable
-                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `Unlock · 20 tokens`}</button>`
+                        ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `Unlock · <?= StudioProgress::SONG_COST ?> tokens`}</button>`
                         : `<span class="btn-play-row disabled">No Data</span>`}
                 </span>
             `;
@@ -330,7 +330,7 @@ include __DIR__ . '/includes/header.php';
 
     async function unlockSong(id,name) {
         if(<?= $songBlocked?'true':'false' ?>){PSMModal.alert({title:'Songs locked',message:<?= json_encode(studio_gate_message($songGate),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>});return;}
-        if(!await PSMModal.confirm({title:'Unlock '+name+'?',message:'Spend 20 Music Tokens to permanently unlock all versions. Current balance: <?= (int)$studio['tokens'] ?> tokens.',confirmText:'Unlock'}))return;
+        if(!await PSMModal.confirm({title:'Unlock '+name+'?',message:'Spend <?= StudioProgress::SONG_COST ?> Music Tokens to permanently unlock all versions. Current balance: <?= (int)$studio['tokens'] ?> tokens.',confirmText:'Unlock'}))return;
         try {const r=await fetch(BASE_URL+'api/studio_unlock.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'song',key:String(id)})});const d=await r.json();if(!d.success)throw Error(d.message);location.reload();}catch(e){PSMModal.toast(e.message,'error');}
     }
     function escHtml(str) {
