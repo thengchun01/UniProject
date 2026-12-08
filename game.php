@@ -32,6 +32,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
             </div>
             <div class="studio-hero-actions">
                 <button class="btn secondary" id="gm-menu-back" type="button" hidden>Game Menu</button>
+                <a href="<?= e(url_path('game-history.php')) ?>" class="btn secondary"><?= psm_icon('history') ?> History</a>
                 <a href="rankings.php" class="btn primary">View Rankings</a>
             </div>
         </div>
