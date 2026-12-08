@@ -1185,7 +1185,46 @@
             show(ui.labelMuteOthers, multi);
         }
 
+        let rankingRequest=0, rankingKey="";
+        async function refreshSetupRankings() {
+            const panel=$("preplay-ranking"), results=$("preplay-ranking-results");
+            if(!panel||!results||panel.dataset.private==="1")return;
+            const tracks=getSelectedTrackIndices().slice().sort((a,b)=>a-b);
+            const signature=tracks.join(","), key=String(state.midiId||"")+":"+signature;
+            if(key===rankingKey)return;
+            rankingKey=key;
+            const request=++rankingRequest;
+            const message=text=>{const p=document.createElement("p");p.className="ranking-empty";p.textContent=text;results.replaceChildren(p);};
+            setElementText($("preplay-ranking-tracks"),tracks.length?"Track"+(tracks.length===1?" ":"s ")+tracks.map(n=>n+1).join(", "):"No tracks selected");
+            const link=$("preplay-ranking-link");
+            if(!state.midiId||!tracks.length){if(link)link.hidden=true;message("Select tracks to view rankings.");return;}
+            const url=new URL(panel.dataset.api,location.href);
+            url.searchParams.set("piece_id",state.midiId);url.searchParams.set("tracks",signature);
+            if(link){const target=new URL(panel.dataset.rankingUrl,location.href);target.searchParams.set("game","song_rhythm");target.searchParams.set("piece_id",state.midiId);target.searchParams.set("tracks",signature);link.href=target.href;link.hidden=false;}
+            message("Loading rankings…");
+            try {
+                const response=await fetch(url,{credentials:"same-origin"});
+                const data=await response.json();
+                if(request!==rankingRequest)return;
+                if(!response.ok||!data.success)throw Error("Rankings unavailable");
+                if(data.private){if(link)link.hidden=true;message("Private song · Personal results only.");return;}
+                if(!data.rows.length){message("No ranked results yet. Be the first!");return;}
+                const table=document.createElement("table");table.className="ranking-table";
+                const head=table.createTHead().insertRow();
+                for(const label of ["Rank","Player","Grade","Score"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+                const body=table.createTBody();
+                for(const player of data.rows){
+                    const row=body.insertRow();if(player.mine)row.className="ranking-mine";
+                    for(const [i,value] of ["#"+player.place,player.username+(player.mine?" (You)":""),player.grade,Number(player.points).toLocaleString()].entries()){
+                        const cell=row.insertCell();cell.textContent=value;if(i===3)cell.className="ranking-points";
+                    }
+                }
+                results.replaceChildren(table);
+            }catch(error){if(request===rankingRequest){rankingKey="";message("Rankings unavailable.");}}
+        }
+
         function updateSongInfo() {
+            refreshSetupRankings();
             const visibleNotes = getVisibleExpectedNotes();
             // Song stats live in the top banner now; the old card stays hidden.
             show(ui.songInfoPanel, false);
