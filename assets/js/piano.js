@@ -715,6 +715,10 @@
             if($("practice-display-toolbar"))$("practice-display-toolbar").hidden=!(isPracticeMode()||isPlayMode())||!state.customTrackLoaded;
             if($("visualizer"))$("visualizer").hidden=active;
             if(fallingView)fallingView.hidden=!active;
+            if (root.dataset.standalonePlay === "1" && ui.livePanel) {
+                const host = active ? fallingView : root.querySelector(".score-board");
+                if (host && ui.livePanel.parentElement !== host) host.prepend(ui.livePanel);
+            }
             const label=ui.toggleStaffLabels?.closest("label");if(label)label.hidden=active;
             document.querySelectorAll("[data-practice-display]").forEach(b=>{
                 const yes=b.dataset.practiceDisplay===state.practiceDisplay;
@@ -1487,6 +1491,7 @@
             startRhythm(start,false);
         }
         function stopPlayback(natural){
+            if ($("round-countdown")) $("round-countdown").hidden = true;
             playback.isPlaying=false;rhythm.run++;cancelAnimationFrame(rhythm.frame);rhythm.frame=0;
             pausedPracticeChord=null;
             rhythm.judge=null;rhythm.waitClock=null;rhythm.resumeGate=false;rhythm.pausedAt=null;rhythm.tick=null;rhythm.notes=[];rhythm.guideNotes=[];rhythm.guideIndex=0;rhythm.focusKey="";
@@ -1576,18 +1581,23 @@
                 if(scored&&state.playSessionActive){state.analysisEvents.push(result);state.playExpectedIndex=rhythm.judge.settled;}
             },judgement);
             const now=performance.now();
-            rhythm.origin=now+((scored?2:0)-start)*1000;
+            rhythm.origin=now+((scored?3:0)-start)*1000;
             rhythm.resumeGate=!scored&&resumeOnInput&&!waitForInputEnabled();
             rhythm.waitClock=!scored&&(waitForInputEnabled()||rhythm.resumeGate)?new window.TastoWaitForInputClock(rhythm.judge.entries,start,now):null;
             if(scored&&state.currentSession)state.currentSession.startedAt=rhythm.origin;
             playback.currentTime=start;playback.isPlaying=true;
             ensureGuideAudio();
             const run=++rhythm.run;
-            updateSessionControls();updateTransport();judgement(scored?"Get ready · 2":rhythm.waitClock?"Step-by-step · play the highlighted notes":"Play along · match timing and release");
+            updateSessionControls();updateTransport();judgement(scored?"Get ready · 3":rhythm.waitClock?"Step-by-step · play the highlighted notes":"Play along · match timing and release");
             function timestampForUI(){return performance.now();}
             function tick(){
                 if(run!==rhythm.run||!playback.isPlaying||!rhythm.judge)return;
                 const t=rhythmTime();playback.currentTime=Math.max(0,Math.min(playback.duration,t));
+                const countdown = $("round-countdown");
+                if (countdown && scored) {
+                    countdown.hidden = t >= 0;
+                    if (t < 0 && countdown.textContent !== String(Math.ceil(-t))) countdown.textContent = String(Math.ceil(-t));
+                }
                 if(t<-.25)judgement("Get ready · "+Math.ceil(-t));
                 if(rhythm.waitClock?.waiting()){
                     const group=rhythm.waitClock.currentGroup();
@@ -2843,7 +2853,8 @@
                 if(state.playSessionActive){
                     if(playback.isPlaying)pauseScoredPlay();
                     else resumeScoredPlay();
-                }else showPlaySessionPrompt();
+                }else if (root.dataset.standalonePlay === "1") beginPlaySession();
+                else showPlaySessionPrompt();
                 return;
             }
             if(!isPracticeMode())return;
