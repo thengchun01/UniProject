@@ -116,7 +116,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
     <div id="song-load-banner" style="display:none; background:linear-gradient(90deg,#7c3aed22,#7c3aed11); border-left:4px solid var(--studio-accent); padding:10px 18px; font-size:0.9rem; align-items:center; gap:10px; flex-wrap:wrap;">
         <span id="song-load-banner-text">Loading song piece…</span>
         <span id="song-banner-stats" class="song-banner-stats"></span>
-        <button class="btn secondary danger" id="btn-unload-song" type="button" style="margin-left:auto" hidden><?= psm_icon('close') ?> Unload song</button>
+        <?php if (!$isStandalonePlayRoute): ?><button class="btn secondary danger" id="btn-unload-song" type="button" style="margin-left:auto" hidden><?= psm_icon('close') ?> Unload song</button><?php endif; ?>
     </div>
 
     <div class="piano-workspace">
@@ -130,7 +130,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     <div class="stat-card song-info-card" id="song-info-panel" hidden>
                         <div class="song-info-head">
                             <div class="stat-label">Song</div>
-                            <button class="discard-song-btn" id="btn-discard-song" type="button" aria-label="Discard loaded song" title="Discard loaded song">×</button>
+                            <?php if (!$isStandalonePlayRoute): ?><button class="discard-song-btn" id="btn-discard-song" type="button" aria-label="Discard loaded song" title="Discard loaded song">×</button><?php endif; ?>
                         </div>
                         <strong id="song-title">No MIDI loaded</strong>
                         <div class="song-info-grid">
@@ -181,6 +181,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                 </div>
 
                 <div class="piano-timeline" id="piano-timeline" hidden>
+                    <?php if ($isStandalonePlayRoute): ?><output id="round-countdown" aria-live="polite" hidden></output><?php endif; ?>
                     <div class="piano-timeline-head">
                         <div class="piano-timeline-actions">
                             <label id="practice-flow-label" class="practice-flow-label">
