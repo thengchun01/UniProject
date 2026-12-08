@@ -6,37 +6,12 @@ if (!is_database_connected()) redirect_to('index.php');
 $db = db();
 $message = '';
 $error = '';
-$activeTab = (($_POST['tab'] ?? $_GET['tab'] ?? 'courses') === 'requests') ? 'requests' : 'courses';
+if (($_GET['tab'] ?? '') === 'requests') redirect_to('course-requests.php');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim((string)($_POST['action'] ?? ''));
     try {
-        if ($action === 'request_assign_teacher') {
-            $requestId = (int) ($_POST['request_id'] ?? 0);
-            $teacherId = (int) ($_POST['teacher_id'] ?? 0);
-            if ($requestId <= 0 || $teacherId <= 0) throw new RuntimeException('Choose a request and a teacher.');
-            $teacherCheck = $db->prepare("SELECT COUNT(*) FROM users WHERE user_id=? AND role='TEACHER'");
-            $teacherCheck->execute([$teacherId]);
-            if ((int) $teacherCheck->fetchColumn() !== 1) throw new RuntimeException('The selected teacher account is not valid.');
-            $requestCheck = $db->prepare('SELECT scheduled_lesson_id FROM course_requests WHERE request_id=?');
-            $requestCheck->execute([$requestId]);
-            $requestRow = $requestCheck->fetch(PDO::FETCH_ASSOC);
-            if (!$requestRow) throw new RuntimeException('Course request not found.');
-            if (!empty($requestRow['scheduled_lesson_id'])) throw new RuntimeException('This request has already been added to the schedule.');
-            $db->prepare("UPDATE course_requests SET assigned_teacher_id=?, status='CONTACTED', reviewed_by=?, reviewed_at=NOW() WHERE request_id=?")
-                ->execute([$teacherId, (int) $user['user_id'], $requestId]);
-            $message = 'Teacher assigned to the course request.';
-        } elseif ($action === 'request_update') {
-            $requestId = (int) ($_POST['request_id'] ?? 0);
-            $status = strtoupper(trim((string) ($_POST['status'] ?? 'PENDING')));
-            $adminNote = trim((string) ($_POST['admin_note'] ?? ''));
-            $allowedStatuses = ['PENDING', 'CONTACTED', 'APPROVED', 'REJECTED', 'CLOSED', 'SCHEDULED'];
-            if ($requestId <= 0 || !in_array($status, $allowedStatuses, true)) throw new RuntimeException('Invalid course request update.');
-            if (mb_strlen($adminNote) > 3000) throw new RuntimeException('Admin note is too long.');
-            $stmt = $db->prepare("UPDATE course_requests SET status=?, admin_note=?, reviewed_by=?, reviewed_at=NOW() WHERE request_id=?");
-            $stmt->execute([$status, $adminNote ?: null, (int) $user['user_id'], $requestId]);
-            $message = 'Course request updated.';
-        } elseif ($action === 'create' || $action === 'update') {
+        if ($action === 'create' || $action === 'update') {
             $courseId = (int)($_POST['course_id'] ?? 0);
             $name = trim((string)($_POST['course_name'] ?? ''));
             $mode = trim((string)($_POST['class_mode'] ?? 'Individual'));
@@ -94,17 +69,6 @@ $courses = $db->query(
 )->fetchAll(PDO::FETCH_ASSOC);
 
 
-$courseRequests = [];
-$requestTableReady = true;
-try {
-    $courseRequests = $db->query("SELECT * FROM course_requests ORDER BY FIELD(status,'PENDING','CONTACTED','SCHEDULED','APPROVED','REJECTED','CLOSED'), created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
-} catch (Throwable $e) {
-    $requestTableReady = false;
-}
-$pendingRequestCount = count(array_filter($courseRequests, static fn($request) => strtoupper((string) $request['status']) === 'PENDING'));
-
-$requestTeachers = $db->query("SELECT user_id, username FROM users WHERE role='TEACHER' ORDER BY username ASC")->fetchAll(PDO::FETCH_ASSOC);
-
 $teacherMap = [];
 if ($courses) {
     $ids = array_map(static fn($c)=>(int)$c['course_id'], $courses);
@@ -157,80 +121,6 @@ include __DIR__ . '/includes/header.php';
     <?php if ($error !== ''): ?><div class="courses-alert error"><?= e($error) ?></div><?php endif; ?>
 
 
-    <nav class="courses-tabs" aria-label="Course management sections">
-        <a href="<?= e(url_path('courses.php?tab=requests')) ?>" class="<?= $activeTab === 'requests' ? 'active' : '' ?>">
-            Course requests <span><?= $pendingRequestCount ?></span>
-        </a>
-        <a href="<?= e(url_path('courses.php?tab=courses')) ?>" class="<?= $activeTab === 'courses' ? 'active' : '' ?>">All courses</a>
-    </nav>
-    <?php if ($activeTab === 'requests'): ?>
-        <section class="course-requests-admin">
-            <div class="courses-list-heading">
-                <div><h2>Enquiry inbox</h2><p>Review preferred course schedules and contact prospective students.</p></div>
-                <span><?= count($courseRequests) ?> total requests</span>
-            </div>
-            <?php if (!$requestTableReady): ?>
-                <div class="courses-alert error">The course request table has not been created yet. Run <code>database/course_requests.sql</code> in phpMyAdmin first.</div>
-            <?php elseif (!$courseRequests): ?>
-                <div class="course-request-empty"><strong>No course requests yet</strong><p>New enquiries submitted from the public course catalogue will appear here.</p></div>
-            <?php else: ?>
-                <div class="course-request-admin-list">
-                    <?php foreach ($courseRequests as $request): ?>
-                        <?php $requestStatus = strtoupper((string) $request['status']); ?>
-                        <article class="course-request-admin-card">
-                            <div class="course-request-admin-top">
-                                <div><span class="request-reference">REQUEST #<?= (int) $request['request_id'] ?> · <?= e(date('d M Y, g:i a', strtotime($request['created_at']))) ?></span><h3><?= e($request['full_name']) ?></h3><p><?= e($request['course_name']) ?></p></div>
-                                <span class="request-status-badge <?= e(strtolower($requestStatus)) ?>"><?= e($requestStatus) ?></span>
-                            </div>
-                            <div class="course-request-admin-details">
-                                <div><small>Contact</small><a href="mailto:<?= e($request['email']) ?>"><?= e($request['email']) ?></a><a href="tel:<?= e($request['phone']) ?>"><?= e($request['phone']) ?></a></div>
-                                <div><small>Student age</small><strong><?= e($request['student_age'] ?: 'Not provided') ?></strong></div>
-                                <div><small>Preferred days</small><strong><?= e($request['preferred_days']) ?></strong></div>
-                                <div><small>Lesson duration</small><strong><?= e($request['lesson_duration'] ?: 'Not specified') ?></strong></div>
-                                <div><small>Preferred class time</small><strong><?= e(date('g:i a', strtotime($request['preferred_time_start']))) ?> – <?= e(date('g:i a', strtotime($request['preferred_time_end']))) ?></strong></div>
-                                <div><small>Preferred start</small><strong><?= !empty($request['preferred_start_date']) ? e(date('d M Y', strtotime($request['preferred_start_date']))) : 'Flexible' ?></strong></div>
-                            </div>
-                            <?php if (!empty($request['notes'])): ?><div class="course-request-admin-note"><small>Message from applicant</small><p><?= nl2br(e($request['notes'])) ?></p></div><?php endif; ?>
-                            <div class="course-request-review-form">
-                                <form method="post" class="course-request-teacher-form">
-                                    <input type="hidden" name="action" value="request_assign_teacher">
-                                    <input type="hidden" name="tab" value="requests">
-                                    <input type="hidden" name="request_id" value="<?= (int) $request['request_id'] ?>">
-                                    <label>Assign teacher
-                                        <select name="teacher_id" required <?= !empty($request['scheduled_lesson_id']) ? 'disabled' : '' ?>>
-                                            <option value="">Choose a teacher</option>
-                                            <?php foreach ($requestTeachers as $teacherOption): ?>
-                                                <option value="<?= (int) $teacherOption['user_id'] ?>" <?= (int)($request['assigned_teacher_id'] ?? 0) === (int)$teacherOption['user_id'] ? 'selected' : '' ?>><?= e($teacherOption['username']) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </label>
-                                    <?php if (empty($request['scheduled_lesson_id'])): ?><button type="submit" class="course-primary-btn">Save teacher</button><?php endif; ?>
-                                </form>
-                                <?php if (!$requestTeachers): ?>
-                                    <p class="course-request-next-step">No teacher accounts are available yet. <a href="<?= e(url_path('admin/users.php')) ?>">Create a teacher account in User Management</a>, then return here.</p>
-                                <?php endif; ?>
-                                <?php if (!empty($request['scheduled_lesson_id'])): ?>
-                                    <span class="course-request-scheduled">Already added to schedule · Lesson #<?= (int)$request['scheduled_lesson_id'] ?></span>
-                                <?php elseif (!empty($request['assigned_teacher_id']) && !empty($request['student_id'])): ?>
-                                    <a class="course-primary-btn" href="<?= e(url_path('course-request-schedule.php?request_id='.(int)$request['request_id'])) ?>">＋ Add to Schedule</a>
-                                <?php else: ?>
-                                    <?php if (empty($request['student_id'])): ?><p class="course-request-next-step">This older request is not linked to a student account. Ask the student to sign up and submit a new request.</p><?php else: ?><p class="course-request-next-step">Assign a teacher before adding this request to the schedule.</p><?php endif; ?>
-                                <?php endif; ?>
-                                <form method="post" class="request-admin-note-form">
-                                    <input type="hidden" name="action" value="request_update">
-                                    <input type="hidden" name="tab" value="requests">
-                                    <input type="hidden" name="request_id" value="<?= (int) $request['request_id'] ?>">
-                                    <input type="hidden" name="status" value="<?= e($requestStatus) ?>">
-                                    <label class="request-admin-note-field">Admin note / follow-up<textarea name="admin_note" rows="2" maxlength="3000" placeholder="Record contact attempts or agreed details"><?= e($request['admin_note'] ?? '') ?></textarea></label>
-                                    <button type="submit" class="course-secondary-btn">Save note</button>
-                                </form>
-                            </div>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </section>
-    <?php else: ?>
     <section class="courses-panel">
         <div class="courses-panel-title"><div><h2>Create a course</h2><p>Add each available lesson duration in its own field.</p></div></div>
         <form method="post" class="course-form">
@@ -358,5 +248,5 @@ include __DIR__ . '/includes/header.php';
     renderSort();
 })();
 </script>
-    <?php endif; ?>
+</section>
 <?php include __DIR__ . '/includes/footer.php'; ?>
