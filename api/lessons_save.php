@@ -3,6 +3,7 @@
 // POST form fields. JSON shape: {success, data|error}.
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/monthly-commission.php';
 require_once __DIR__ . '/../includes/classes/ClassService.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -159,7 +160,7 @@ try {
         if ($proofDir !== false) {
             foreach ($paths as $p) {
                 $full = realpath(__DIR__ . '/../' . $p);
-                if ($full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
+                if (!commission_proof_referenced($db,(string)$p) && $full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
                     @unlink($full);
                 }
             }
@@ -221,7 +222,7 @@ try {
         if ($proofDir !== false) {
             foreach ($paths as $p) {
                 $full = realpath(__DIR__ . '/../' . $p);
-                if ($full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
+                if (!commission_proof_referenced($db,(string)$p) && $full !== false && strpos($full, $proofDir) === 0 && is_file($full)) {
                     @unlink($full);
                 }
             }
