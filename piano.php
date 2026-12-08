@@ -6,17 +6,14 @@ $isPrePlayRoute = defined('PSM_PREPLAY_ROUTE') && PSM_PREPLAY_ROUTE;
 $isStandalonePlayRoute = defined('PSM_STANDALONE_PLAY_ROUTE') && PSM_STANDALONE_PLAY_ROUTE;
 $prePlaySource = in_array($_GET['from'] ?? '', ['game','game-personal','my-songs','piano','play'], true) ? $_GET['from'] : 'songs';
 $songQuery = array_intersect_key($_GET, array_flip(['piece_id', 'local', 'name', 'tracks']));
-$prePlayBackUrl = $prePlaySource === 'game'
-    ? url_path('songs.php?mode=rhythm')
-    : ($prePlaySource === 'game-personal'
-        ? url_path('my-songs.php?mode=rhythm')
-        : ($prePlaySource === 'my-songs'
-            ? url_path('my-songs.php')
-    : ($prePlaySource === 'piano'
-        ? url_path('piano.php' . ($requestedPieceId ? '?piece_id=' . $requestedPieceId : ''))
-        : ($prePlaySource === 'play'
-            ? url_path('play.php?' . http_build_query($songQuery))
-            : url_path('songs.php')))));
+$prePlayBackUrl = url_path(match ($prePlaySource) {
+    'game' => 'songs.php?mode=rhythm',
+    'game-personal' => 'my-songs.php?mode=rhythm',
+    'my-songs' => 'my-songs.php',
+    'piano' => 'piano.php' . ($requestedPieceId ? '?piece_id=' . $requestedPieceId : ''),
+    'play' => 'play.php?' . http_build_query($songQuery),
+    default => 'songs.php'
+});
 $prePlayBackLabel = ['game'=>'Back to song list','game-personal'=>'Back to song list','my-songs'=>'Back to My Songs','piano'=>'Back to piano','play'=>'Back to play','songs'=>'Back to songs'][$prePlaySource];
 if (!$isPrePlayRoute && !$isStandalonePlayRoute && ($_GET['mode'] ?? '') === 'play') {
     $query = $requestedPieceId > 0 ? '?piece_id=' . $requestedPieceId : '';
@@ -73,7 +70,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             <?php if($isPrePlayRoute): ?>
                 <a class="btn secondary" href="<?= e($prePlayBackUrl) ?>"><?= e($prePlayBackLabel) ?></a>
             <?php elseif($isStandalonePlayRoute): ?>
-                <a class="btn secondary" id="btn-edit-play-setup" href="<?= e(url_path('pre-play.php?' . http_build_query($songQuery + ['from' => 'play']))) ?>">Song setup</a>
+                <a class="btn secondary" id="btn-edit-play-setup" href="<?= e(url_path('pre-play.php?' . http_build_query($songQuery + ['from' => $prePlaySource === 'songs' ? 'songs' : $prePlaySource]))) ?>">Song setup</a>
             <?php else: ?>
                 <button class="btn secondary" id="btn-load-library" type="button"><?= psm_icon('music') ?> Load song</button>
                 <a class="btn primary" id="btn-open-preplay" href="<?= e(url_path('pre-play.php'.($requestedPieceId?'?piece_id='.$requestedPieceId.'&from=piano':'?from=piano'))) ?>">Prepare to play</a>
@@ -118,7 +115,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
     <div id="song-load-banner" style="display:none; background:linear-gradient(90deg,#7c3aed22,#7c3aed11); border-left:4px solid var(--studio-accent); padding:10px 18px; font-size:0.9rem; align-items:center; gap:10px; flex-wrap:wrap;">
         <span id="song-load-banner-text">Loading song piece…</span>
         <span id="song-banner-stats" class="song-banner-stats"></span>
-        <?php if (!$isStandalonePlayRoute): ?><button class="btn secondary danger" id="btn-unload-song" type="button" style="margin-left:auto" hidden><?= psm_icon('close') ?> Unload song</button><?php endif; ?>
+        <?php if (!$isStandalonePlayRoute && !$isPrePlayRoute): ?><button class="btn secondary danger" id="btn-unload-song" type="button" style="margin-left:auto" hidden><?= psm_icon('close') ?> Unload song</button><?php endif; ?>
     </div>
 
     <div class="piano-workspace">
@@ -132,7 +129,7 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     <div class="stat-card song-info-card" id="song-info-panel" hidden>
                         <div class="song-info-head">
                             <div class="stat-label">Song</div>
-                            <?php if (!$isStandalonePlayRoute): ?><button class="discard-song-btn" id="btn-discard-song" type="button" aria-label="Discard loaded song" title="Discard loaded song">×</button><?php endif; ?>
+                            <?php if (!$isStandalonePlayRoute && !$isPrePlayRoute): ?><button class="discard-song-btn" id="btn-discard-song" type="button" aria-label="Discard loaded song" title="Discard loaded song">×</button><?php endif; ?>
                         </div>
                         <strong id="song-title">No MIDI loaded</strong>
                         <div class="song-info-grid">
