@@ -190,6 +190,27 @@ include __DIR__ . '/includes/header.php';
             <?php endif; ?>
         </section>
 
+        <div class="manage-side-stack">
+        <section class="workspace-panel manage-next-class">
+            <div class="workspace-panel-heading">
+                <div><p class="eyebrow"><?= $nextLive?'HAPPENING NOW':'COMING UP NEXT' ?></p><h2><?= $nextLive?'Current class':'Next class' ?></h2></div>
+                <?= psm_icon('calendar') ?>
+            </div>
+            <?php if($nextClass): ?>
+                <div class="manage-next-body">
+                    <span class="workspace-date"><strong><?= e(date('d',strtotime($nextClass['lesson_date']))) ?></strong><small><?= e(date('M',strtotime($nextClass['lesson_date']))) ?></small></span>
+                    <div class="workspace-list-main"><strong><?= e($nextClass['course_name']?:($nextClass['title']?:'Piano class')) ?></strong>
+                        <small><?= e(date('D, j M Y',strtotime($nextClass['lesson_date']))) ?> · <?= e(date('g:i A',strtotime($nextClass['start_time']))) ?>–<?= e(date('g:i A',strtotime($nextClass['end_time']))) ?></small>
+                        <?php if($role!=='TEACHER'): ?><small>Teacher: <?= e($nextClass['teacher_name']?:'Unassigned') ?></small><?php endif; ?>
+                        <?php if($role!=='STUDENT'): ?><small><?= (int)$nextClass['students'] ?> enrolled student(s)</small><?php endif; ?>
+                    </div>
+                </div>
+                <div class="manage-next-footer">
+                    <div class="manage-countdown" data-target="<?= $nextTarget ?>" data-live="<?= $nextLive?'1':'0' ?>"><small><?= $nextLive?'Time remaining':'Starts in' ?></small><strong>Calculating…</strong></div>
+                    <a class="btn secondary" href="<?= e(url_path('schedule.php?'.http_build_query(['month'=>substr($nextClass['lesson_date'],0,7),'week'=>$nextClass['lesson_date'],'lesson_id'=>(int)$nextClass['lesson_id']]))) ?>">Open class <?= psm_icon('external') ?></a>
+                </div>
+            <?php else: ?><div class="workspace-empty"><strong>No upcoming class</strong><p>Your next scheduled class will appear here.</p></div><?php endif; ?>
+        </section>
         <section class="workspace-panel">
             <div class="workspace-panel-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>Management tools</h2></div></div>
             <div class="workspace-shortcuts">
