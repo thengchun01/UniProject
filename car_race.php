@@ -623,10 +623,11 @@ let raceSessionId='',raceStartedAt=0, lastRaceTick=null;
 function start() {
     if (gameRunning || gamePaused) return;
     const overlay = document.getElementById('race-overlay');
+    document.getElementById('car_race-preset').hidden = false;
     overlay.style.display = 'none';
     StudioRound.start(beginRace, () => {
         overlay.style.display = 'flex';
-        overlay.querySelector('select')?.focus();
+        overlay.querySelector('input:checked')?.focus();
     }, document.querySelector('.race-page'));
 }
 function beginRace() {
@@ -681,7 +682,7 @@ function endGame() {
     gameRunning = false;
     document.getElementById("race-pause").disabled = true;
     try { PianoCore.getSynth()?.releaseAll(); } catch {}
-    fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,summary:{best_streak:bestCombo,distance_m:Math.round(distance)},score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
+    fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,summary:{difficulty:StudioRound.level('car_race'),best_streak:bestCombo,distance_m:Math.round(distance)},score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
     if (animId) { cancelAnimationFrame(animId); animId = null; }
 
     // Draw final frame static
@@ -692,6 +693,7 @@ function endGame() {
 
     const overlay = document.getElementById('race-overlay');
     document.getElementById('overlay-title').textContent = 'Race Over';
+    document.getElementById('car_race-preset').hidden = true;
     document.getElementById('overlay-sub').style.display  = 'none';
     const res = document.getElementById('overlay-result');
     res.style.display = 'block';
@@ -734,6 +736,7 @@ function restart() {
     document.getElementById('overlay-title').textContent  = 'Piano Race';
     document.getElementById('overlay-sub').style.display  = '';
     document.getElementById('overlay-result').style.display = 'none';
+    document.getElementById('car_race-preset').hidden = false;
     document.getElementById('btn-start').style.display    = 'inline-block';
     document.getElementById('btn-restart').style.display  = 'none';
     start();
