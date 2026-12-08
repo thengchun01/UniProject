@@ -46,7 +46,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
     <div class="studio-gated-region<?= $gameBlocked?' is-gated':'' ?>">
     <?php if($gameBlocked): ?><?= studio_gate_overlay($gameGate,'Training games locked') ?><?php endif; ?>
     <section class="game-menu" id="game-menu" <?= $gameBlocked?'inert':'' ?>>
-        <a class="game-menu-card" href="<?= e(url_path('pre-play.php?from=game')) ?>">
+        <a class="game-menu-card" href="<?= e(url_path('songs.php?mode=rhythm')) ?>">
             <span><?= psm_icon('piano') ?> Song Rhythm</span>
             <small>Play unlocked songs in real time. Match pitch, timing and note duration to earn a performance score.</small>
         </a>
@@ -81,7 +81,7 @@ $canPlayCarRace=$allowed['car_race'];$carRaceMsg=$messages['car_race'];
 </section>
 
 
-<script src="<?= e(url_path('assets/js/studio-round.js')) ?>"></script>
+<script src="<?= e(url_path('assets/js/studio-round.js').'?v='.filemtime(__DIR__.'/assets/js/studio-round.js')) ?>"></script>
 <script>
 document.querySelectorAll('[data-studio-game]').forEach(b=>b.addEventListener('click',async ()=>{
  if(<?= $gameBlocked?'true':'false' ?>){PSMModal.alert({title:'Games locked',message:<?= json_encode(studio_gate_message($gameGate),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>});return;}
