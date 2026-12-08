@@ -20,13 +20,14 @@ if (!is_logged_in()) {
 }
 
 $input = json_decode(file_get_contents('php://input'), true);
-$gameKey = trim($input['game_key'] ?? '');
+if(!is_array($input)){http_response_code(400);echo json_encode(['success'=>false,'message'=>'Invalid game data']);exit;}
+$gameKey = is_string($input['game_key']??null)?trim($input['game_key']):'';
 $sessionId = substr(trim((string)($input['session_id'] ?? '')),0,100);
 $score = (int) ($input['score'] ?? 0);
 $accuracy = (float) ($input['accuracy'] ?? 0);
 $duration = (int) ($input['duration'] ?? 0);
 
-if ($gameKey === '' || $score < 0) {
+if (!in_array($gameKey,StudioProgress::GAMES,true) || $score < 0 || !is_finite($accuracy) || $accuracy<0 || $accuracy>100 || $duration<0) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Invalid game data']);
     exit;
@@ -88,7 +89,8 @@ try {
 
 } catch (Throwable $e) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Server error: ' . $e->getMessage()]);
+    error_log('Game score save failed: '.$e->getMessage());
+    http_response_code($e instanceof RuntimeException && !($e instanceof PDOException)?409:500);
+    echo json_encode(['success'=>false,'message'=>$e instanceof RuntimeException && !($e instanceof PDOException)?$e->getMessage():'Unable to save game score.']);
 }
 ?>
