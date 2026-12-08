@@ -206,3 +206,87 @@ html[data-theme="dark"] .request-status-badge.closed{background:rgba(148,163,184
 .course-primary-btn:disabled,.course-secondary-btn:disabled { opacity:.5; cursor:not-allowed; pointer-events:none; }
 @media(max-width:1000px){.teacher-management-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.teacher-week-summary{grid-template-columns:repeat(4,minmax(0,1fr))}.teacher-availability-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.teacher-availability-row label:first-child{grid-column:1/-1}.teacher-availability-row [data-remove-availability]{grid-column:2;justify-self:end}.teacher-selector{flex-wrap:wrap}.teacher-selector .request-field{flex-basis:100%}.teacher-form-actions{justify-content:flex-start}}
+
+
+/* Final course-workspace polish: use the shared palette in both themes. */
+.courses-page,.course-request-page {
+    --course-accent-text:var(--primary-color);
+    --course-accent-bg:rgba(124,58,237,.10);
+}
+html[data-theme="dark"] :is(.courses-page,.course-request-page) {
+    --course-accent-text:#c4b5fd;
+    --course-accent-bg:rgba(167,139,250,.14);
+}
+.course-form :is(input,select,textarea),.course-sort-controls select {
+    background:var(--bg-color);
+    color:var(--text-color);
+    border-color:var(--border-color);
+}
+.course-secondary-btn {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    background:var(--surface-color);
+    color:var(--text-color);
+    border:1px solid var(--border-color);
+    text-decoration:none;
+    min-height:40px;
+}
+.course-primary-btn {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:40px;
+    text-decoration:none;
+}
+.course-secondary-btn:hover:not(:disabled) {
+    border-color:var(--course-accent-text,var(--primary-color));
+    color:var(--course-accent-text,var(--primary-color));
+}
+.courses-page :is(.course-info-label,.course-more-teachers,.course-muted,.course-teacher-list small) {
+    color:var(--text-muted);
+}
+.course-card-info strong { color:var(--text-color); }
+.courses-page :is(.courses-eyebrow,.course-schedule-link,.course-teacher-list a,.course-add-duration,.course-request-admin-details a),
+.course-request-page .request-time-preview {
+    color:var(--course-accent-text);
+}
+.courses-page :is(.courses-count,.courses-list-heading>span,.course-sort-controls>span,.course-enrollment-count),
+.course-request-page .course-request-section-title>span,
+.courses-page .courses-tabs a.active {
+    color:var(--course-accent-text);
+    background:var(--course-accent-bg);
+}
+.course-request-page .request-day-grid input:checked+span {
+    color:var(--course-accent-text);
+    background:var(--course-accent-bg);
+    border-color:var(--course-accent-text);
+}
+.courses-panel-title { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.courses-panel-title > div { min-width:0; }
+.courses-panel-title > a { flex-shrink:0; }
+.course-request-admin-details {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));
+    gap:16px;
+}
+.course-request-admin-details strong,.course-request-admin-details a {
+    font-size:13px; line-height:1.45;
+}
+.teacher-match-table th,.teacher-match-table td { vertical-align:middle; }
+.teacher-match-table td:last-child label { min-height:40px; }
+.teacher-match-table input[type=radio] { width:18px; height:18px; flex:none; }
+.teacher-match-table .teacher-eligible td:last-child { color:var(--course-accent-text); }
+html[data-theme="dark"] .request-status-badge.scheduled,
+html[data-theme="dark"] .course-status.active,
+html[data-theme="dark"] .course-request-scheduled,
+html[data-theme="dark"] .courses-alert.success { background:rgba(34,197,94,.16); color:#86efac; }
+html[data-theme="dark"] .course-status.inactive,
+html[data-theme="dark"] .request-status-badge:is(.not-assigned,.revoked) { background:var(--bg-color); color:var(--text-muted); border-color:var(--border-color); }
+html[data-theme="dark"] .courses-alert.error { background:rgba(239,68,68,.15); color:#fca5a5; }
+@media(max-width:600px) {
+    .courses-heading { display:flex; flex-direction:column; gap:12px; }
+    .course-request-admin-details { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .course-request-admin-top { flex-wrap:wrap; gap:8px; }
+    .course-primary-btn,.course-secondary-btn { min-height:44px; white-space:normal; text-align:center; }
+    .teacher-permission-row .course-primary-btn,.teacher-permission-row .course-secondary-btn { min-height:40px; }
+}
