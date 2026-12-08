@@ -3485,6 +3485,7 @@
             showCard(); StudioRound.centerPane(el("active")); timer = setInterval(updateTimer, 200);
         }
         function start() {
+            initAudio().catch(() => {});
             stop();
             show(el("settings"), false); show(el("end"), false); show(el("active"), true);
             StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("input:checked")?.focus(); }, el("active"));
