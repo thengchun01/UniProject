@@ -98,15 +98,19 @@
             record.textContent = document.querySelector('#' + key + '-preset .round-record').textContent;
             target.replaceChildren(badge, points, combo, record);
         },
-        level(key) { return document.querySelector('#'+key+'-preset select').value; },
+        level(key) { return document.querySelector('#'+key+'-preset input[type=radio]:checked')?.value || 'easy'; },
         seconds(key) { return {easy:8,medium:5,hard:3}[this.level(key)]; },
         report(key, score, accuracy) {
             const panel = document.getElementById(key+'-preset');
+            const card = panel.querySelector('[data-level="'+this.level(key)+'"]');
+            if (!card) return '';
             if (score !== undefined) {
-                panel.dataset.points = Math.max(Number(panel.dataset.points),score);
-                panel.dataset.accuracy = Math.max(Number(panel.dataset.accuracy),accuracy);
+                card.dataset.points = card.dataset.points === '' ? score : Math.max(Number(card.dataset.points), score);
+                card.dataset.accuracy = card.dataset.accuracy === '' ? accuracy : Math.max(Number(card.dataset.accuracy), accuracy);
             }
-            const best = panel.dataset.points === '' ? 'No personal best yet' : 'Best score '+panel.dataset.points+' · Best grade '+grade(Number(panel.dataset.accuracy));
+            card.querySelector('.difficulty-best-score').textContent = card.dataset.points === '' ? '—' : Number(card.dataset.points).toLocaleString();
+            card.querySelector('.difficulty-grade').textContent = card.dataset.accuracy === '' ? '—' : grade(Number(card.dataset.accuracy));
+            const best = card.dataset.points === '' ? 'No personal best yet' : 'Best score '+Number(card.dataset.points).toLocaleString()+' · Best grade '+grade(Number(card.dataset.accuracy));
             panel.querySelector('.round-record').textContent = best;
             return 'Grade '+grade(accuracy)+' · Score '+score+' · '+best;
         },
@@ -157,5 +161,5 @@
             document.body.append(badge); setTimeout(() => badge.remove(), 750);
         }
     };
-document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.round-preset').forEach(el => StudioRound.report(el.id.replace('-preset',''))));
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.round-preset').forEach(el => { const key=el.id.replace('-preset',''); StudioRound.report(key); el.addEventListener('change', () => StudioRound.report(key)); }));
 })();
