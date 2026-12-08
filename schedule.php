@@ -1162,14 +1162,19 @@ include __DIR__ . '/includes/header.php';
             <thead><tr><th>ID</th><th>Teacher</th><th>Commission</th><th>Availability</th><th></th></tr></thead>
             <tbody id="seriesTeacherRows"></tbody>
         </table>
-        <p style="margin:12px 0 4px;"><button type="button" class="secondary-btn" id="seriesNewTeacherToggle" style="font-size:13px;">＋ New teacher account</button></p>
-        <div id="seriesNewTeacherBox" hidden>
-            <div id="seriesNewTeacherMsg" class="alert" style="display:none;"></div>
-            <div class="form-field"><label>Username<input type="text" id="seriesNewTeacherUsername" maxlength="100" autocomplete="off"></label></div>
-            <div class="form-field"><label>Email (optional)<input type="email" id="seriesNewTeacherEmail" maxlength="100" autocomplete="off"></label></div>
-            <div class="form-field"><label>Password (min 6 characters)<input type="password" id="seriesNewTeacherPassword" autocomplete="new-password"></label></div>
-            <button type="button" class="secondary-btn" id="seriesNewTeacherCreate" style="width:100%;">Create teacher</button>
-        </div>
+        <details class="sched-account-create" data-account-create="TEACHER">
+            <summary>＋ Create new teacher account</summary>
+            <p class="sched-dialog-sub">Create a login for the teacher, then select the account from the list above.</p>
+            <div class="sched-account-grid">
+                <div class="form-field"><label>Username<input data-account-field="username" type="text" maxlength="100" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Email<input data-account-field="email" type="email" maxlength="150" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Password (min. 6 characters)<input data-account-field="password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+                <div class="form-field"><label>Confirm password<input data-account-field="confirm_password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+            </div>
+            <p class="sched-account-message" role="status" aria-live="polite"></p>
+            <button type="button" class="primary-btn" data-account-submit>Create teacher</button>
+        </details>
+
         <div class="sched-dialog-actions">
             <button type="button" class="secondary-btn" data-series-close>Close</button>
         </div>
@@ -1186,6 +1191,19 @@ include __DIR__ . '/includes/header.php';
             <thead><tr><th>ID</th><th>Student</th><th>Fee (RM)</th><th></th></tr></thead>
             <tbody id="seriesStudentRows"></tbody>
         </table>
+        <details class="sched-account-create" data-account-create="STUDENT">
+            <summary>＋ Create new student account</summary>
+            <p class="sched-dialog-sub">Create a login for the student, then select the account from the list above.</p>
+            <div class="sched-account-grid">
+                <div class="form-field"><label>Username<input data-account-field="username" type="text" maxlength="100" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Email<input data-account-field="email" type="email" maxlength="150" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Password (min. 6 characters)<input data-account-field="password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+                <div class="form-field"><label>Confirm password<input data-account-field="confirm_password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+            </div>
+            <p class="sched-account-message" role="status" aria-live="polite"></p>
+            <button type="button" class="primary-btn" data-account-submit>Create student</button>
+        </details>
+
         <div class="sched-dialog-actions">
             <button type="button" class="secondary-btn" data-series-close>Close</button>
         </div>
@@ -1201,6 +1219,19 @@ include __DIR__ . '/includes/header.php';
             <thead><tr><th>ID</th><th>Teacher</th><th>Commission</th><th>Availability</th><th></th></tr></thead>
             <tbody id="createTeacherRows"></tbody>
         </table>
+        <details class="sched-account-create" data-account-create="TEACHER">
+            <summary>＋ Create new teacher account</summary>
+            <p class="sched-dialog-sub">Create a login for the teacher, then select the account from the list above.</p>
+            <div class="sched-account-grid">
+                <div class="form-field"><label>Username<input data-account-field="username" type="text" maxlength="100" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Email<input data-account-field="email" type="email" maxlength="150" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Password (min. 6 characters)<input data-account-field="password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+                <div class="form-field"><label>Confirm password<input data-account-field="confirm_password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+            </div>
+            <p class="sched-account-message" role="status" aria-live="polite"></p>
+            <button type="button" class="primary-btn" data-account-submit>Create teacher</button>
+        </details>
+
         <div class="sched-dialog-actions">
             <button type="button" class="secondary-btn" data-series-close>Close</button>
         </div>
@@ -1216,6 +1247,19 @@ include __DIR__ . '/includes/header.php';
             <thead><tr><th>ID</th><th>Student</th><th>Fee (RM/month)</th><th></th></tr></thead>
             <tbody id="createStudentRows"></tbody>
         </table>
+        <details class="sched-account-create" data-account-create="STUDENT">
+            <summary>＋ Create new student account</summary>
+            <p class="sched-dialog-sub">Create a login for the student, then select the account from the list above.</p>
+            <div class="sched-account-grid">
+                <div class="form-field"><label>Username<input data-account-field="username" type="text" maxlength="100" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Email<input data-account-field="email" type="email" maxlength="150" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Password (min. 6 characters)<input data-account-field="password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+                <div class="form-field"><label>Confirm password<input data-account-field="confirm_password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+            </div>
+            <p class="sched-account-message" role="status" aria-live="polite"></p>
+            <button type="button" class="primary-btn" data-account-submit>Create student</button>
+        </details>
+
         <div class="sched-dialog-actions">
             <button type="button" class="secondary-btn" data-series-close>Close</button>
         </div>
@@ -1442,9 +1486,7 @@ include __DIR__ . '/includes/header.php';
                     </fieldset>
                     <fieldset class="sched-group">
                         <legend>Teacher &amp; Commission</legend>
-                        <?php if (empty($teachers)): ?>
-                            <span class="sched-empty">No teachers yet — create accounts in Admin → Manage Users first.</span>
-                        <?php else: ?>
+                        
                             <div class="sched-field-head">
                                 <span class="sched-field-title">Assigned teacher</span>
                                 <button type="button" class="secondary-btn" id="schedEditPickTeacherBtn">Pick teacher</button>
@@ -1454,7 +1496,7 @@ include __DIR__ . '/includes/header.php';
                                 <input type="hidden" name="teacher_id" id="schedPickedTeacherId" value="<?= (int) $selectedLesson['teacher_id'] ?>">
                                 <input type="hidden" id="schedPickedTeacherName" value="<?= e($selectedTeacherName ?? '') ?>">
                             </div>
-                        <?php endif; ?>
+                        
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
                             <div class="form-field"><label>Commission<select name="commission_type"><option value="">Default</option><option value="PERCENT" <?= $selectedLesson['commission_type'] === 'PERCENT' ? 'selected' : '' ?>>Percent %</option><option value="FIXED" <?= $selectedLesson['commission_type'] === 'FIXED' ? 'selected' : '' ?>>Fixed RM</option></select></label></div>
                             <div class="form-field"><label>Value<input type="number" name="commission_value" min="0" step="0.01" value="<?= e($selectedLesson['commission_value'] !== null ? number_format((float) $selectedLesson['commission_value'], 2, '.', '') : '') ?>" placeholder="blank = default"></label></div>
@@ -1462,9 +1504,7 @@ include __DIR__ . '/includes/header.php';
                     </fieldset>
                     <fieldset class="sched-group">
                         <legend>Students (<?= count($selectedEnrollments) ?>)</legend>
-                        <?php if (empty($students)): ?>
-                            <span class="sched-empty">No students yet — create accounts in Admin → Manage Users first.</span>
-                        <?php else: ?>
+                        
                             <table class="data-table modern-table" style="margin:0 0 8px;" aria-label="Currently enrolled students">
                                 <thead><tr><th>ID</th><th>Name</th><th>Fee (RM/month)</th><th>Status</th><th></th></tr></thead>
                                 <tbody>
@@ -1484,7 +1524,7 @@ include __DIR__ . '/includes/header.php';
                                 <button type="button" class="secondary-btn" id="schedEditAddStudentBtn">＋ Add student</button>
                             </div>
                             <p style="color:var(--text-muted,#666);font-size:13px;margin:0;">Click the button above to pick from the available student list.</p>
-                        <?php endif; ?>
+                        
                     </fieldset>
                     <button type="submit" class="primary-btn" style="width:100%;">Save Changes</button>
                 </form>
@@ -1545,9 +1585,7 @@ include __DIR__ . '/includes/header.php';
                     </fieldset>
                     <fieldset class="sched-group">
                         <legend>Students</legend>
-                        <?php if (empty($students)): ?>
-                            <span class="sched-empty">No students yet — create accounts in Admin → Manage Users first.</span>
-                        <?php else: ?>
+                        
                             <div class="sched-field-head">
                                 <span class="sched-count" id="schedPickedCount">0 picked</span>
                                 <button type="button" class="secondary-btn" id="schedPickStudentsBtn">＋ Add students</button>
@@ -1557,13 +1595,11 @@ include __DIR__ . '/includes/header.php';
                                 <tbody id="schedPickedStudents"></tbody>
                             </table>
                             <p class="sched-empty" id="schedPickedEmpty">No students picked yet.</p>
-                        <?php endif; ?>
+                        
                     </fieldset>
                     <fieldset class="sched-group">
                         <legend>Teacher &amp; Commission</legend>
-                        <?php if (empty($teachers)): ?>
-                            <span class="sched-empty">No teachers yet — create accounts in Admin → Manage Users first.</span>
-                        <?php else: ?>
+                        
                             <div class="sched-field-head">
                                 <span class="sched-field-title">Assigned teacher</span>
                                 <button type="button" class="secondary-btn" id="schedPickTeacherBtn">Pick teacher</button>
@@ -1573,18 +1609,10 @@ include __DIR__ . '/includes/header.php';
                                 <input type="hidden" name="teacher_id" id="schedPickedTeacherId" value="">
                                 <input type="hidden" id="schedPickedTeacherName" value="">
                             </div>
-                        <?php endif; ?>
+                        
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
                             <div class="form-field"><label>Commission<select name="commission_type"><option value="">Default</option><option value="PERCENT">Percent %</option><option value="FIXED">Fixed RM</option></select></label></div>
                             <div class="form-field"><label>Value<input type="number" name="commission_value" min="0" step="0.01" placeholder="e.g. 20"></label></div>
-                        </div>
-                        <p style="margin:10px 0 4px;font-size:13px;"><a href="#" id="schedNewTeacherToggle">＋ Create new teacher account</a></p>
-                        <div id="schedNewTeacherBox" style="display:none;border-top:1px solid var(--border-color,#eaeaea);padding-top:12px;margin-top:4px;">
-                            <div id="schedNewTeacherMsg" class="alert" style="display:none;"></div>
-                            <div class="form-field"><label>Username<input type="text" id="schedNewTeacherUsername" maxlength="100" autocomplete="off"></label></div>
-                            <div class="form-field"><label>Email (optional)<input type="email" id="schedNewTeacherEmail" maxlength="100" autocomplete="off"></label></div>
-                            <div class="form-field"><label>Password (min 6 characters)<input type="password" id="schedNewTeacherPassword" autocomplete="new-password"></label></div>
-                            <button type="button" class="secondary-btn" id="schedNewTeacherCreate" style="width:100%;">Create teacher</button>
                         </div>
                     </fieldset>
                     <p class="sched-empty" style="margin:0 0 12px;font-size:12px;">Repeats every week until the end of the lesson's month. Dates outside working hours are skipped automatically.</p>
@@ -1672,6 +1700,19 @@ include __DIR__ . '/includes/header.php';
         <thead><tr><th>ID</th><th>Student</th><th></th></tr></thead>
         <tbody id="schedEditStudentRows"></tbody>
     </table>
+        <details class="sched-account-create" data-account-create="STUDENT">
+            <summary>＋ Create new student account</summary>
+            <p class="sched-dialog-sub">Create a login for the student, then select the account from the list above.</p>
+            <div class="sched-account-grid">
+                <div class="form-field"><label>Username<input data-account-field="username" type="text" maxlength="100" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Email<input data-account-field="email" type="email" maxlength="150" autocomplete="off" required></label></div>
+                <div class="form-field"><label>Password (min. 6 characters)<input data-account-field="password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+                <div class="form-field"><label>Confirm password<input data-account-field="confirm_password" type="password" minlength="6" autocomplete="new-password" required></label></div>
+            </div>
+            <p class="sched-account-message" role="status" aria-live="polite"></p>
+            <button type="button" class="primary-btn" data-account-submit>Create student</button>
+        </details>
+
 </dialog>
 <?php endif; ?>
 
@@ -1827,6 +1868,33 @@ include __DIR__ . '/includes/header.php';
         }
     })();
     var apiUserCreateUrl = '<?= e(url_path('admin/user_create.php')) ?>';
+    document.querySelectorAll('[data-account-create]').forEach(function (box) {
+        var role=box.dataset.accountCreate, button=box.querySelector('[data-account-submit]'), message=box.querySelector('.sched-account-message');
+        var fields=Array.from(box.querySelectorAll('[data-account-field]'));
+        button.addEventListener('click',async function () {
+            message.textContent='';message.className='sched-account-message';
+            for(var field of fields) {
+                if(!field.checkValidity()){field.reportValidity();return;}
+            }
+            var fd=new FormData();
+            fields.forEach(function(field){fd.append(field.dataset.accountField,field.value);});
+            if(fd.get('password')!==fd.get('confirm_password')){message.textContent='Passwords do not match.';message.classList.add('is-error');return;}
+            fd.append('role',role);fd.append('schedule_create','1');
+            button.disabled=true;
+            try {
+                var response=await fetch(apiUserCreateUrl,{method:'POST',body:fd,credentials:'same-origin'});
+                var data=await response.json();
+                if(!response.ok||!data.success)throw Error(data.message||data.error||'Account could not be created.');
+                fields.forEach(function(field){field.value='';});
+                message.textContent='Account created. Select '+data.user.username+' from the list above.';
+                message.classList.add('is-success');
+                var dlg=box.closest('dialog');
+                if(dlg&&typeof dlg._refreshAccounts==='function')dlg._refreshAccounts();
+            }catch(error){message.textContent=error.message;message.classList.add('is-error');}
+            finally{button.disabled=false;}
+        });
+    });
+
     var apiMfeeUrl = '<?= e(url_path('api/monthly_fees_save.php')) ?>';
     function seriesEsc(s) {
         return String(s == null ? '' : s)
@@ -1948,6 +2016,7 @@ include __DIR__ . '/includes/header.php';
     }
     function openTeacherPicker(group, seriesName, ranges, currentTid) {
         var dlg = document.getElementById('seriesTeacherDialog');
+        if (dlg) dlg._refreshAccounts = function () { openTeacherPicker(group, seriesName, ranges, currentTid); };
         var tbody = document.getElementById('seriesTeacherRows');
         if (!dlg || !tbody) {
             PSMModal.toast('Teacher picker is unavailable on this page.', 'error');
@@ -2006,35 +2075,10 @@ include __DIR__ . '/includes/header.php';
             openTeacherPicker(btn.getAttribute('data-series-teacher'), name, ranges, parseInt(btn.getAttribute('data-teacher') || '0', 10));
         });
     });
-    // Create-teacher inside the picker (same endpoint as admin Users page).
-    (function () {
-        var toggle = document.getElementById('seriesNewTeacherToggle');
-        var create = document.getElementById('seriesNewTeacherCreate');
-        if (toggle) toggle.addEventListener('click', function () {
-            var box = document.getElementById('seriesNewTeacherBox');
-            if (box) box.hidden = !box.hidden;
-        });
-        if (create) create.addEventListener('click', function () {
-            var fd = new FormData();
-            fd.append('username', (document.getElementById('seriesNewTeacherUsername') || {}).value || '');
-            fd.append('email', (document.getElementById('seriesNewTeacherEmail') || {}).value || '');
-            fd.append('password', (document.getElementById('seriesNewTeacherPassword') || {}).value || '');
-            fd.append('role', 'TEACHER');
-            fetch(apiUserCreateUrl, { method: 'POST', body: fd })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    if (!data.success) {
-                        PSMModal.toast(data.message || data.error || 'Could not create teacher.', 'error');
-                        return;
-                    }
-                    window.location.reload();
-                })
-                .catch(function (err) { PSMModal.toast('Network error: ' + err.message, 'error'); });
-        });
-    })();
     // Student picker.
     function openStudentPicker(group, seriesName) {
         var dlg = document.getElementById('seriesStudentDialog');
+        if (dlg) dlg._refreshAccounts = function () { openStudentPicker(group, seriesName); };
         var tbody = document.getElementById('seriesStudentRows');
         var sub = document.getElementById('seriesStudentSub');
         var filter = document.getElementById('seriesStudentFilter');
@@ -2677,6 +2721,7 @@ include __DIR__ . '/includes/header.php';
         }
         function openCreateStudents() {
             var dlg = document.getElementById('createStudentDialog');
+        if (dlg) dlg._refreshAccounts = openCreateStudents;
             var tbody = document.getElementById('createStudentRows');
             if (!dlg || !tbody) { PSMModal.toast('Student picker is unavailable.', 'error'); return; }
             tbody.innerHTML = '<tr><td colspan="3" class="sched-empty">Loading…</td></tr>';
@@ -2724,6 +2769,7 @@ include __DIR__ . '/includes/header.php';
         }
         function openCreateTeacher() {
             var dlg = document.getElementById('createTeacherDialog');
+        if (dlg) dlg._refreshAccounts = openCreateTeacher;
             var tbody = document.getElementById('createTeacherRows');
             if (!dlg || !tbody) { PSMModal.toast('Teacher picker is unavailable.', 'error'); return; }
             var ranges = [];
@@ -2805,6 +2851,7 @@ include __DIR__ . '/includes/header.php';
         var labelEl = document.getElementById('schedPickedTeacherLabel');
         pickET.addEventListener('click', function () {
             var dlg = document.getElementById('createTeacherDialog');
+            if (dlg) dlg._refreshAccounts = function () { pickET.click(); };
             var tbody = document.getElementById('createTeacherRows');
             if (!dlg || !tbody) { PSMModal.toast('Teacher picker is unavailable.', 'error'); return; }
             var curId = hidId ? hidId.value : '';
@@ -3134,6 +3181,7 @@ include __DIR__ . '/includes/header.php';
     var editPickStudentBtn = document.getElementById('schedEditAddStudentBtn');
     if (editPickStudentBtn) editPickStudentBtn.addEventListener('click', function () {
         var dlg = document.getElementById('schedEditStudentPicker');
+        if (dlg) dlg._refreshAccounts = function () { editPickStudentBtn.click(); };
         var tbody = document.getElementById('schedEditStudentRows');
         if (!dlg || !tbody) { PSMModal.toast('Student picker is unavailable.', 'error'); return; }
         tbody.innerHTML = '<tr><td colspan="3" class="sched-empty">Loading…</td></tr>';
@@ -3147,6 +3195,7 @@ include __DIR__ . '/includes/header.php';
                     PSMModal.toast(data.error || 'Could not load students.', 'error');
                     return;
                 }
+                tbody.innerHTML = '';
                 var curEnrolledSet = {};
                 <?php foreach ($selectedEnrollments as $en): ?>
                 curEnrolledSet[<?= (int) $en['student_id'] ?>] = true;
@@ -3252,71 +3301,6 @@ include __DIR__ . '/includes/header.php';
             }
         });
     }
-    // Issue 65 follow-up: create a teacher account without leaving the lesson form.
-    var newTToggle = document.getElementById('schedNewTeacherToggle');
-    var newTBox = document.getElementById('schedNewTeacherBox');
-    if (newTToggle && newTBox) newTToggle.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        var open = newTBox.style.display === 'none';
-        newTBox.style.display = open ? 'block' : 'none';
-        newTToggle.textContent = open ? '– Hide new teacher form' : '＋ Create new teacher account';
-    });
-    var newTBtn = document.getElementById('schedNewTeacherCreate');
-    if (newTBtn) newTBtn.addEventListener('click', function () {
-        var u = document.getElementById('schedNewTeacherUsername').value.trim();
-        var m = document.getElementById('schedNewTeacherEmail').value.trim();
-        var p = document.getElementById('schedNewTeacherPassword').value;
-        var msg = document.getElementById('schedNewTeacherMsg');
-        function newTMsg(text, ok) {
-            msg.style.display = 'block';
-            msg.className = 'alert ' + (ok ? 'success' : 'error');
-            msg.textContent = text;
-        }
-        if (u === '' || p === '') { newTMsg('Username and password are required (email may be left blank).', false); return; }
-        newTBtn.disabled = true; newTBtn.textContent = 'Creating...';
-        var fd = new FormData();
-        fd.append('username', u); fd.append('email', m); fd.append('password', p); fd.append('role', 'TEACHER');
-        fetch('<?= e(url_path('admin/user_create.php')) ?>', { method: 'POST', body: fd })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                newTBtn.disabled = false; newTBtn.textContent = 'Create teacher';
-                if (data.success && data.user) {
-                    var tbody = document.querySelector('#schedTeacherTable tbody');
-                    if (tbody) {
-                        var tr = document.createElement('tr');
-                        tr.setAttribute('data-teacher', String(data.user.user_id));
-                        tr.setAttribute('data-name', String(data.user.username).toLowerCase());
-                        tr.setAttribute('data-status', '3');
-                        var radio = document.createElement('input');
-                        radio.type = 'radio'; radio.name = 'teacher_id';
-                        radio.value = String(data.user.user_id); radio.checked = true;
-                        var lab = document.createElement('label');
-                        lab.className = 'sched-pick-label';
-                        lab.appendChild(radio);
-                        lab.appendChild(document.createTextNode(' ' + data.user.username));
-                        var tdName = document.createElement('td'); tdName.appendChild(lab);
-                        var tdAv = document.createElement('td');
-                        tdAv.className = 'sched-t-avail sched-empty'; tdAv.textContent = 'No info';
-                        var tdSt = document.createElement('td');
-                        tdSt.className = 'sched-t-status';
-                        tdSt.innerHTML = '<span class="sched-pill is-muted">—</span>';
-                        tr.appendChild(tdName); tr.appendChild(tdAv); tr.appendChild(tdSt);
-                        tbody.appendChild(tr);
-                    }
-                    document.getElementById('schedNewTeacherUsername').value = '';
-                    document.getElementById('schedNewTeacherEmail').value = '';
-                    document.getElementById('schedNewTeacherPassword').value = '';
-                    refreshTeacherTable();
-                    newTMsg('Teacher account created and selected.', true);
-                } else {
-                    newTMsg(data.message || 'Account creation failed.', false);
-                }
-            })
-            .catch(function (err) {
-                newTBtn.disabled = false; newTBtn.textContent = 'Create teacher';
-                newTMsg('Network error: ' + err.message, false);
-            });
-    });
     document.querySelectorAll('[data-enroll-remove]').forEach(function (b) {
         b.addEventListener('click', function () {
             PSMModal.confirm({
