@@ -1,4 +1,4 @@
-<section id="sequencer-panel" class="seq-panel" data-user-id="<?= (int)StudioProgress::uid() ?>" hidden aria-label="MIDI sequencer">
+<section id="sequencer-panel" class="seq-panel" data-project-limit="<?= StudioProgress::slots(db(),StudioProgress::uid(),'project_slot') ?>" data-user-id="<?= (int)StudioProgress::uid() ?>" hidden aria-label="MIDI sequencer">
     <div class="seq-heading">
         <div><p class="eyebrow">Composition</p><h2>Piano roll</h2><p class="seq-muted">Compose with colour-coded instruments and export your own MIDI.</p></div>
         <div class="seq-actions">
