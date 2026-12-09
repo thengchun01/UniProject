@@ -76,23 +76,29 @@
         if(Array.isArray(block.roll))return {roll:block.roll,bars:block.bars};
         return window.TutorialScore.fromLegacy(parseNotes(block.notation,block.type==='sheet'));
     }
-    function sequencerEnabled(block){
-        return block.type==='piano'&&(typeof block.enable_sequencer==='boolean'?block.enable_sequencer:!Array.isArray(block.roll)&&!!String(block.notation||'').trim());
+    function guidedPreference(block){
+        return typeof block.guided_practice==='boolean'?block.guided_practice:typeof block.enable_sequencer==='boolean'?block.enable_sequencer:!Array.isArray(block.roll)&&!!String(block.notation||'').trim();
     }
+    function compositionEnabled(block){
+        return block.type==='piano'&&(typeof block.composition_enabled==='boolean'?block.composition_enabled:guidedPreference(block)||block.show_sheet===true);
+    }
+    function guidedEnabled(block){return compositionEnabled(block)&&guidedPreference(block);}
+    function pianoSheetEnabled(block){return compositionEnabled(block)&&block.show_sheet===true;}
     function practiceGroups(block){
-        if((block.type==='sheet'&&block.enable_piano===true)||sequencerEnabled(block)){
+        if((block.type==='sheet'&&block.enable_piano===true)||guidedEnabled(block)){
             const data=scoreData(block);
             return window.TutorialScore.practiceSteps(data.roll,data.bars);
         }
         return [];
     }
     function normalizePiano(block){
-        const enabled=sequencerEnabled(block);
+        const guided=guidedPreference(block),composition=compositionEnabled(block);
         if(!Array.isArray(block.roll)){
             const data=scoreData(block);
             block.roll=data.roll;block.bars=Math.max(2,data.bars);
         }
-        block.enable_sequencer=enabled;
+        block.composition_enabled=composition;block.guided_practice=guided;
+        delete block.enable_sequencer;
         delete block.notation;delete block.notes;
         return block;
     }
@@ -254,7 +260,7 @@
             }
             if(block.type==='text')card.append(el('p','ct-text-content',block.text||''));
             else if(block.type==='sheet'||block.type==='piano'){
-                const sheet=block.type==='sheet',linked=sheet?block.enable_piano===true:block.show_sheet===true;
+                const sheet=block.type==='sheet',linked=sheet?block.enable_piano===true:pianoSheetEnabled(block);
                 let markScore=()=>{};
                 if(sheet||linked){
                     const paper=el('div','ct-score-paper'+(linked?' ct-linked-score':''));
@@ -392,26 +398,38 @@
                     const settings=el('div','ct-piano-settings');
                     settings.append(field(block,'octave','Starting view','select',Array.from({length:7},(_,i)=>[i+1,'C'+(i+1)]))[0],check(block,'labels','Show key labels'));
                     card.append(el('p','ct-muted','Free play by default. All 88 keys are available; the starting view only changes where the keyboard opens.'),settings);
-                    const seqSettings=el('div','ct-linked-settings');
-                    seqSettings.append(el('p','ct-muted','Guide students through the notes and chords drawn in the sequencer.'),check(block,'hint','Highlight target keys'));
-                    const sheetSettings=el('div','ct-linked-settings');
-                    const [clef,clefInput]=field(block,'clef','Clef','select',[['treble','Treble'],['bass','Bass']]);
-                    sheetSettings.append(el('p','ct-muted','Display notation from the same sequencer. With guided practice off, students can play freely while reading the sheet.'),clef);
+                    const composition=el('div','ct-composition-panel');
+                    const head=el('div','ct-composition-heading');
+                    head.append(el('strong','','Sequencer editor'),el('p','ct-muted','Draw the notes and chords once. Choose how students will use them below.'));
                     const roll=el('div','ct-roll-editor ct-piano-roll');
+                    const options=el('div','ct-composition-options');
+                    const notation=check(block,'show_sheet','Show music sheet');
+                    const guided=check(block,'guided_practice','Enable guided practice');
+                    const sheetSettings=el('div','ct-composition-option-details');
+                    const [clef,clefInput]=field(block,'clef','Clef','select',[['treble','Treble'],['bass','Bass']]);
+                    sheetSettings.append(clef,el('p','ct-muted','Show the same composition as traditional notation.'));
+                    const guideSettings=el('div','ct-composition-option-details');
+                    guideSettings.append(check(block,'hint','Highlight target keys'),el('p','ct-muted','Students must play the correct notes and chords to complete the exercise.'));
+                    const mode=el('p','ct-composition-mode');mode.setAttribute('role','status');
+                    options.append(el('strong','','Student experience'),notation,sheetSettings,guided,guideSettings,mode);
+                    composition.append(head,roll,options);
                     let refresh=null;
                     function update(){
-                        const visible=block.enable_sequencer===true||block.show_sheet===true;
-                        roll.hidden=!visible;
-                        if(visible&&!refresh){
+                        const enabled=compositionEnabled(block);
+                        sheetSettings.hidden=!block.show_sheet;
+                        guideSettings.hidden=!block.guided_practice;
+                        mode.textContent='Student mode: '+(guidedEnabled(block)?'Guided practice':'Free play')+(pianoSheetEnabled(block)?' with music sheet':'');
+                        if(enabled&&!refresh){
                             try{refresh=window.TutorialScore.mount(roll,block,[],mark);}
                             catch(e){roll.replaceChildren(el('p','ct-muted','Cannot load sequencer: '+e.message));}
-                        }else if(visible)refresh?.();
+                        }else if(enabled)refresh?.();
                     }
-                    const switches=el('div','ct-actions ct-piano-switches');
-                    switches.append(linkToggle(block,'enable_sequencer','＋ Enable sequencer','✓ Sequencer enabled · Disable',seqSettings,update),linkToggle(block,'show_sheet','＋ Enable music sheet','✓ Music sheet enabled · Disable',sheetSettings,update));
+                    const toggle=linkToggle(block,'composition_enabled','＋ Add composition','✓ Composition enabled · Disable',composition,update);
                     const tryHost=el('div','ct-practice-host');
                     const tryButton=button('Try free piano',()=>mountPiano(tryHost,tryButton,block,[],0,()=>{},()=>{},()=>{}));
-                    card.append(tryButton,tryHost,switches,seqSettings,sheetSettings,roll);
+                    card.append(tryButton,tryHost,toggle,composition);
+                    notation.addEventListener('change',update);
+                    guided.addEventListener('change',update);
                     clefInput.addEventListener('input',()=>refresh?.());update();
                 }
                 list.append(card);
@@ -423,7 +441,7 @@
         addButtons.forEach(b=>b.addEventListener('click',()=>{
             const type=b.dataset.addWidget;
             if(blocks.length>=40||!Object.hasOwn(types,type)||(type==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)))return;
-            blocks.push(type==='sheet'?{type,...defaults[type],roll:[],bars:2}:type==='piano'?{type,...defaults[type],roll:[],bars:2,enable_sequencer:false}:{type,...defaults[type]});mark();renderEditor(blocks.length-1);
+            blocks.push(type==='sheet'?{type,...defaults[type],roll:[],bars:2}:type==='piano'?{type,...defaults[type],roll:[],bars:2,composition_enabled:false,guided_practice:false}:{type,...defaults[type]});mark();renderEditor(blocks.length-1);
         }));
         previewButton.addEventListener('click',()=>{
             previewing=!previewing;previewButton.textContent=previewing?'Return to editor':'Preview';previewButton.setAttribute('aria-pressed',String(previewing));
@@ -447,7 +465,7 @@
                     if(b.type==='piano'){
                         const data=scoreData(b);
                         window.TutorialScore.validate(data.roll,data.bars);
-                        if(publish&&(sequencerEnabled(b)||b.show_sheet===true)&&!data.roll.length)throw Error('Add notes in piano widget '+(i+1)+' using the sequencer, or disable the optional features.');
+                        if(publish&&(guidedEnabled(b)||pianoSheetEnabled(b))&&!data.roll.length)throw Error('Add notes in piano widget '+(i+1)+' using the sequencer, or turn off guided practice and music sheet.');
                     }
                     if(publish&&b.type==='sheet'&&b.enable_piano===true&&!practiceGroups(b).length)throw Error('Add playable notes in widget '+(i+1)+' before enabling linked practice.');
                     if(b.type==='image'){
