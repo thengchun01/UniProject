@@ -7,20 +7,40 @@ $staff=CustomTutorials::staff($user);$ready=CustomTutorials::ready(db());$rows=[
 if($ready){try{$rows=CustomTutorials::library(db(),$user);}catch(Throwable $e){$error='The tutorial library is temporarily unavailable.';}}
 include __DIR__.'/includes/header.php';
 ?>
+<link rel="stylesheet" href="<?= e(url_path('assets/css/tutorial.css')) ?>">
 <link rel="stylesheet" href="<?= e(url_path('assets/css/custom-tutorial.css').'?v='.filemtime(__DIR__.'/assets/css/custom-tutorial.css')) ?>">
-<section class="ct-page">
-    <div class="ct-heading"><div><p class="eyebrow">STUDIO · CUSTOM LEARNING</p><h1><?= $staff?'Tutorial library':'My tutorials' ?></h1><p><?= $staff?'Create and share your own interactive piano lessons.':'Additional lessons shared by your teachers and the academy.' ?></p></div><div class="ct-actions"><a class="ct-btn" href="<?= e(url_path('tutorial.php')) ?>">Built-in tutorials</a><?php if($staff&&$ready): ?><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php')) ?>">＋ Create tutorial</a><?php endif; ?></div></div>
+<section class="tutorial-page ct-page ct-catalog">
+    <div class="tutorial-hero">
+        <p class="eyebrow">Custom studies</p>
+        <h1>Custom Tutorials</h1>
+        <p><?= $staff?'Create and arrange interactive piano lessons.':'Learn step by step with lessons shared by your teachers and the academy.' ?></p>
+        <div class="ct-catalog-tabs" aria-label="Tutorial collection"><a class="ct-btn" href="<?= e(url_path('tutorial.php')) ?>">Built-in tutorials</a><a class="ct-btn ct-primary" aria-current="page" href="<?= e(url_path('custom-tutorials.php')) ?>">Custom tutorials</a></div>
+    </div>
     <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
+    <?php if($staff&&$ready): ?><div class="ct-catalog-toolbar"><p class="ct-muted"><?= count($rows) ?> tutorials · Lessons are ordered within each author's collection.</p><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php')) ?>">＋ Create tutorial</a></div><?php endif; ?>
     <?php if(!$ready): ?><p class="alert error">Custom tutorials require the database/custom_tutorials.sql migration.</p><?php elseif($error): ?><p class="alert error"><?= e($error) ?></p><?php elseif(!$rows): ?><div class="ct-empty"><strong><?= $staff?'Create your first tutorial':'No shared tutorials yet' ?></strong><p><?= $staff?'Combine explanation, musical notation and interactive piano exercises.':'Published tutorials will appear here when available to you.' ?></p></div><?php else: ?>
-    <div class="ct-library-grid">
-        <?php foreach($rows as $r): $edit=CustomTutorials::canEdit($user,$r);$id=(int)$r['custom_tutorial_id']; ?>
-        <article class="ct-library-card">
-            <div class="ct-card-meta"><span class="ct-symbol"><?= psm_icon('book') ?></span><span class="ct-status <?= $r['status']==='PUBLISHED'?'is-published':'' ?>"><?= $r['status']==='DRAFT'?'Draft':(!empty($r['completed'])?'Completed':'Published') ?></span></div>
-            <h2><?= e($r['title']) ?></h2><p><?= e($r['description']?:'Interactive piano tutorial') ?></p>
-            <small>By <?= e($r['author']) ?> · <?= $r['audience']==='ALL'?'All signed-in learners':'Registered students' ?></small>
-            <div class="ct-actions"><a class="ct-btn <?= !$edit?'ct-primary':'' ?>" href="<?= e(url_path('custom-tutorial.php?id='.$id)) ?>"><?= $edit?'Preview':(!empty($r['completed'])?'Review':'Open tutorial') ?></a><?php if($edit): ?><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php?id='.$id)) ?>">Edit tutorial</a><?php endif; ?></div>
-        </article>
+        <?php $collections=[];foreach($rows as $r)$collections[(int)$r['owner_id']][]=$r; ?>
+        <?php foreach($collections as $collection): ?>
+        <section class="ct-author-collection">
+            <div class="ct-collection-heading"><h2><?= e($collection[0]['author']) ?>'s tutorials</h2><span class="ct-muted"><?= count($collection) ?> lessons</span></div>
+            <div class="tutorial-list">
+            <?php $lessonNumber=0;foreach($collection as $r): $edit=CustomTutorials::canEdit($user,$r);$id=(int)$r['custom_tutorial_id'];$draft=$r['status']==='DRAFT';$number=$draft?0:++$lessonNumber; ?>
+                <article class="tutorial-card ct-ordered-card">
+                    <a class="ct-lesson-link" href="<?= e(url_path('custom-tutorial.php?id='.$id)) ?>">
+                        <span class="card-number"><?= $draft?'Draft':'Lesson '.$number ?></span>
+                        <h2><?= e($r['title']) ?></h2>
+                        <p><?= e($r['description']?:'Interactive piano tutorial') ?></p>
+                    </a>
+                    <div class="card-footer">
+                        <span class="difficulty-badge"><?= $draft?'Draft':($r['audience']==='ALL'?'Academy':'Teacher lesson') ?></span>
+                        <span class="progress-indicator<?= !empty($r['completed'])?' completed':'' ?>"><?= !empty($r['completed'])?'✓ Completed':(int)$r['part_count'].' parts' ?></span>
+                    </div>
+                    <?php if($edit): ?><div class="ct-card-author-actions"><small>Order: <?= (int)$r['order_index']?:'Auto' ?></small><a class="ct-btn" href="<?= e(url_path('custom-tutorial.php?id='.$id)) ?>">Preview</a><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php?id='.$id)) ?>">Edit tutorial</a></div><?php endif; ?>
+                </article>
+            <?php endforeach; ?>
+            </div>
+        </section>
         <?php endforeach; ?>
-    </div><?php endif; ?>
+    <?php endif; ?>
 </section>
 <?php include __DIR__.'/includes/footer.php'; ?>
