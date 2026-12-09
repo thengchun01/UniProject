@@ -183,3 +183,22 @@ html[data-theme="dark"] .ct-roll-feedback[data-state=error]{color:#fca5a5}
 .ct-composition-option-details>.ct-field{margin:0;min-width:110px}
 .ct-composition-mode{font-size:12px;font-weight:650;color:var(--text-muted);padding:10px 12px;border-radius:8px;background:var(--bg-color);margin-top:6px}
 @media(max-width:500px){.ct-composition-panel{padding:10px}.ct-composition-option-details{margin-left:10px;padding:8px}}
+
+
+/* Sequential learning checkpoints. Locked sections show only their heading. */
+.ct-section-content[hidden],.ct-section-lock[hidden],.ct-next-section[hidden]{display:none!important}
+.ct-section-content>.ct-btn{margin-top:12px}
+.ct-section-locked{background:var(--bg-color);border-style:dashed}
+.ct-section-locked .ct-widget-heading h2{color:var(--text-muted)}
+.ct-section-lock{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;line-height:1.55;margin:0}
+.ct-section-lock::before{content:'🔒';font-size:13px;flex:none}
+.ct-checkpoint-state{font-size:12px;font-weight:650;line-height:1.5;padding:9px 12px;margin:0 0 14px;border-radius:8px;background:rgba(124,58,237,.10);color:var(--text-color);border:1px solid var(--border-color)}
+.ct-checkpoint-state[data-state=success]{color:var(--color-success);background:var(--color-success-bg)}
+html[data-theme="dark"] .ct-checkpoint-state[data-state=success]{color:#86efac;background:rgba(34,197,94,.14)}
+.ct-next-section{display:flex;width:fit-content;margin-top:16px}
+.ct-page .ct-outline-step{display:block;width:100%;text-align:left;font:inherit;font-size:13px;line-height:1.45;overflow-wrap:anywhere;padding:8px 9px;border-radius:7px;background:transparent;color:var(--text-color);border:1px solid transparent;box-shadow:none;transform:none;cursor:pointer}
+.ct-page .ct-outline-step:is(:hover,:focus-visible):not(:disabled){color:var(--text-color);background:var(--bg-color);border-color:var(--border-color);box-shadow:none;transform:none}
+.ct-page .ct-outline-step:disabled{color:var(--text-muted);opacity:.65;cursor:not-allowed;background:transparent;box-shadow:none;transform:none}
+html[data-theme="dark"] .ct-page .ct-outline-step{background:transparent;color:var(--text-color);border-color:transparent}
+html[data-theme="dark"] .ct-page .ct-outline-step:is(:hover,:focus-visible):not(:disabled){background:var(--bg-color);color:var(--text-color);border-color:var(--border-color)}
+html[data-theme="dark"] .ct-page .ct-outline-step:disabled{color:var(--text-muted);background:transparent}
