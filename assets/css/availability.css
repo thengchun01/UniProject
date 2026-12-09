@@ -1,0 +1,82 @@
+.availability-roster {
+    display:grid;
+    border:1px solid var(--border-color);
+    border-radius:1rem;
+    overflow:hidden;
+    background:var(--surface-color);
+    margin-block:1rem;
+}
+.availability-row {
+    display:grid;
+    grid-template-columns:minmax(8rem,1fr) minmax(0,5fr);
+    gap:1rem;
+    align-items:center;
+    padding:1rem;
+    color:var(--text-color);
+    text-decoration:none;
+    scroll-margin-top:6rem;
+}
+.availability-row + .availability-row { border-top:1px solid var(--border-color); }
+.availability-row:is(:hover,:focus-visible) { background:var(--bg-color); color:var(--text-color); }
+.availability-row:focus-visible { outline:2px solid var(--primary-color); outline-offset:-3px; }
+.availability-name { display:grid; gap:.3rem; overflow-wrap:anywhere; }
+.availability-name small { color:var(--course-accent-text); }
+.availability-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.35rem; }
+.availability-day {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:.2rem;
+    text-align:center;
+    padding:.5rem .15rem;
+    border-radius:.5rem;
+    background:var(--bg-color);
+    color:var(--text-muted);
+    font-size:.75rem;
+    font-variant-numeric:tabular-nums;
+}
+.availability-day.has-hours { background:var(--course-accent-bg); color:var(--course-accent-text); }
+.availability-drawer {
+    position:fixed;
+    inset:0 0 0 auto;
+    width:min(36rem,100%);
+    height:100vh;
+    height:100dvh;
+    max-width:100%;
+    max-height:none;
+    margin:0;
+    padding:0 1rem 1rem;
+    box-sizing:border-box;
+    overflow:auto;
+    overscroll-behavior:contain;
+    border:0;
+    border-inline-start:1px solid var(--border-color);
+    background:var(--bg-color);
+    color:var(--text-color);
+}
+.availability-drawer::backdrop { background:rgb(18 15 25 / 55%); }
+.availability-drawer-head {
+    position:sticky;
+    top:0;
+    z-index:1;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:.75rem;
+    padding-block:.85rem;
+    background:var(--bg-color);
+    border-bottom:1px solid var(--border-color);
+}
+.availability-drawer-head h2 { margin:0; overflow-wrap:anywhere; }
+.availability-drawer .courses-panel { margin-block:.85rem; min-width:0; }
+.availability-drawer .teacher-availability-row { grid-template-columns:repeat(3,minmax(0,1fr)) auto; }
+html:has(.availability-drawer:modal) { overflow:hidden; }
+@media(max-width:950px) {
+    .availability-row { grid-template-columns:1fr; gap:.6rem; }
+    .availability-name { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+}
+@media(max-width:620px) {
+    .availability-days { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .availability-row { padding:.8rem; }
+    .availability-drawer .teacher-availability-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
