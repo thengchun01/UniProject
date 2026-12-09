@@ -143,6 +143,19 @@
         }else a.feedback.textContent='Free play · Choose any key.';
     }
     function heldPitches(a){return new Set([...a.held].map(k=>Number(k.split(':').pop())));}
+    function restartExercise(a,mistake=false){
+        a.step=0;
+        a.fresh.clear();
+        // Retain physical held-key state. All keys must be released before
+        // a fresh attempt, especially after an incomplete or incorrect chord.
+        a.waitForRelease=a.held.size>0;
+        a.onReset();
+        updateExercise(a);
+        if(mistake||a.waitForRelease){
+            a.feedback.textContent=(mistake?'Wrong note · Exercise restarted. ':'Exercise restarted. ')+(a.waitForRelease?'Release all keys to begin again.':'Start from the first note.');
+            a.feedback.dataset.state=mistake?'error':'';
+        }
+    }
     function press(a,midi,source){
         if(active!==a||!Number.isInteger(midi)||midi<a.start||midi>a.end)return;
         const token=source+':'+midi;
@@ -153,10 +166,9 @@
         a.keyboard.querySelector('.key[data-midi="'+midi+'"]')?.classList.add('active-key');
         sound(midi);
         const target=a.notes[a.step];
-        if(!target)return;
+        if(!target||a.waitForRelease)return;
         if(!target.some(n=>n.midi===midi)){
-            a.feedback.textContent='Not quite · Release incorrect keys and try again.';
-            a.feedback.dataset.state='error';return;
+            restartExercise(a,true);return;
         }
         a.fresh.add(midi);
         if(matchesStep(target,a.fresh,heldPitches(a))){
@@ -174,6 +186,10 @@
             a.fresh.delete(midi);
             a.keyboard.querySelector('.key[data-midi="'+midi+'"]')?.classList.remove('active-key');
         }
+        if(a.waitForRelease&&a.held.size===0){
+            a.waitForRelease=false;
+            updateExercise(a);
+        }
     }
     function mountPiano(host,open,block,notes,progress,onStep,onDone,onReset){
         deactivate();
@@ -185,9 +201,9 @@
         const feedback=el('p','ct-feedback');feedback.setAttribute('role','status');
         const keyboard=el('div','ct-keyboard');keyboard.tabIndex=0;keyboard.setAttribute('aria-label','Interactive piano. Focus here to play with your keyboard.');
         const controls=el('div','ct-actions');
-        const a={host,open,block,notes,step:progress,keyboard,feedback,start,end,onStep,onDone,held:new Set(),fresh:new Set(),physical:new Map()};
+        const a={host,open,block,notes,step:progress,keyboard,feedback,start,end,onStep,onDone,onReset,waitForRelease:false,held:new Set(),fresh:new Set(),physical:new Map()};
         controls.append(button('← Keys',()=>{keyboard.scrollLeft-=Math.max(80,keyboard.clientWidth*.65);}),button('Keys →',()=>{keyboard.scrollLeft+=Math.max(80,keyboard.clientWidth*.65);}));
-        if(notes.length)controls.append(button('Restart exercise',()=>{a.step=0;a.fresh.clear();onReset();updateExercise(a);}));
+        if(notes.length)controls.append(button('Restart exercise',()=>restartExercise(a)));
         controls.append(button('Close piano',()=>{deactivate();open.focus();}));
         host.append(feedback,keyboard,controls);
         active=a;
@@ -423,7 +439,7 @@
                     const pianoSettings=el('div','ct-composition-option-details ct-music-piano-settings');
                     const guided=check(block,'guided_practice','Require guided practice');
                     const guideSettings=el('div','ct-piano-guide-settings');
-                    guideSettings.append(check(block,'hint','Highlight target keys'),el('p','ct-muted','Correct notes and chords unlock the next tutorial section.'));
+                    guideSettings.append(check(block,'hint','Highlight target keys'),el('p','ct-muted','Correct notes and chords unlock the next tutorial section. A wrong note restarts this exercise.'));
                     const tryHost=el('div','ct-practice-host');
                     const tryButton=button('Try free piano',()=>mountPiano(tryHost,tryButton,block,[],0,()=>{},()=>{},()=>{}));
                     pianoSettings.append(field(block,'octave','Starting view','select',Array.from({length:7},(_,i)=>[i+1,'C'+(i+1)]))[0],check(block,'labels','Show key labels'),guided,guideSettings,tryButton,tryHost);
