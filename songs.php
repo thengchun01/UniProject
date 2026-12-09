@@ -56,8 +56,10 @@ if ($user && is_database_connected()) {
     }
 }
 // Encode for JS
-$songListJson = json_encode(array_map(function($row) use ($studio, $bests) {
+$starterId = $songList ? (int)(StudioProgress::starterSong(db())['song_id'] ?? 0) : 0;
+$songListJson = json_encode(array_map(function($row) use ($studio, $bests, $starterId) {
     return [
+        'starter' => (int)$row['song_id'] === $starterId,
         'best' => $bests[$row['song_id']] ?? null,
         'midi_id'    => (int)$row['midi_id'],
         'song_id'=>(int)$row['song_id'],
@@ -287,11 +289,13 @@ include __DIR__ . '/includes/header.php';
         const seen = {};
         filtered.forEach(row => {
             const name = row.song_name || 'Untitled Song';
-            if (!seen[name]) { seen[name] = { name: name, pieces: [], diffs: [] }; bySong.push(seen[name]); }
-            seen[name].pieces.push(row);
-            if (row.difficulty && seen[name].diffs.indexOf(row.difficulty) === -1) seen[name].diffs.push(row.difficulty);
+            const id = row.song_id;
+            if (!seen[id]) { seen[id] = { id, name, pieces: [], diffs: [] }; bySong.push(seen[id]); }
+            seen[id].pieces.push(row);
+            if (row.difficulty && seen[id].diffs.indexOf(row.difficulty) === -1) seen[id].diffs.push(row.difficulty);
         });
         const rank = d => DIFF_ORDER[d] || 9;
+        if (sortVal === 'default') bySong.sort((a,b) => Number(b.pieces[0].starter) - Number(a.pieces[0].starter));
         if (sortVal === 'name-asc')  bySong.sort((a, b) => a.name.localeCompare(b.name));
         if (sortVal === 'name-desc') bySong.sort((a, b) => b.name.localeCompare(a.name));
         if (sortVal === 'diff-asc')  bySong.sort((a, b) => Math.min(...a.diffs.map(rank)) - Math.min(...b.diffs.map(rank)));
@@ -318,7 +322,7 @@ include __DIR__ . '/includes/header.php';
                 tr.dataset.lockAction=<?= json_encode(StudioProgress::uid()?'Continue tutorials':'Log in') ?>;
             }
             tr.innerHTML = `
-                <span class="col-song">${escHtml(song.name)}${song.pieces.length > 1 ? `<span class="songs-var-marker" title="${song.pieces.length} versions — select to choose">*</span>` : ''}<small style="display:block">${song.pieces[0].best ? 'Personal best · ' + Number(song.pieces[0].best[0]).toLocaleString() + ' pts · ' + escHtml(song.pieces[0].best[1]) : 'No ranked play yet'}</small></span>
+                <span class="col-song">${escHtml(song.name)}${song.pieces[0].starter ? '<small style="display:block">Chapter reward · Starter song</small>' : ''}${song.pieces.length > 1 ? `<span class="songs-var-marker" title="${song.pieces.length} versions — select to choose">*</span>` : ''}<small style="display:block">${song.pieces[0].best ? 'Personal best · ' + Number(song.pieces[0].best[0]).toLocaleString() + ' pts · ' + escHtml(song.pieces[0].best[1]) : 'No ranked play yet'}</small></span>
                 <span class="col-diff">${song.diffs.map(d => {
                     const c = DIFF_COLOR[d] || '#888';
                     return `<span class="diff-badge" style="color:${c};border-color:${c};">${escHtml(d)}</span>`;
@@ -334,7 +338,7 @@ include __DIR__ . '/includes/header.php';
 
             // Row click opens the version picker (except dead rows).
             if (playable && !progressionLocked) {
-                tr.addEventListener('click', async () => { if(unlocked) openPicker(song.name,tr.querySelector('.btn-play-row')); else await unlockSong(song.pieces[0].song_id,song.name); });
+                tr.addEventListener('click', async () => { if(unlocked) openPicker(song.id,song.name,tr.querySelector('.btn-play-row')); else await unlockSong(song.pieces[0].song_id,song.name); });
                 tr.style.cursor = 'pointer';
             }
 
@@ -361,9 +365,9 @@ include __DIR__ . '/includes/header.php';
     const pickerClose = document.getElementById('songs-picker-close');
     let pickerOpener = null;
 
-    function openPicker(songName, opener) {
+    function openPicker(songId, songName, opener) {
         if (!picker) return;
-        const pieces = ALL_SONGS.filter(r => r.song_name === songName && r.has_data);
+        const pieces = ALL_SONGS.filter(r => r.song_id === songId && r.has_data);
         if (!pieces.length) return;
         if (RHYTHM_SELECT && pieces.length === 1) {
             location.href = BASE_URL + 'pre-play.php?piece_id=' + pieces[0].midi_id + '&from=game';
