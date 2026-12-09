@@ -180,25 +180,27 @@ final class CustomTutorials
                 $item['caption']=self::text($b['caption']??'',500,'Image caption');
                 $item['width']=in_array($b['width']??null,['small','medium','full'],true)?$b['width']:'full';
             }elseif($type==='piano'){
-                // Preserve old tutorials, but new piano blocks are authored visually.
+                // Keep existing content readable; old sequencer flag meant guided practice.
                 if(array_key_exists('roll',$b)){
                     $item['bars']=$b['bars']??2;
                     $item['roll']=self::roll($b['roll'],$item['bars']);
-                    $item['enable_sequencer']=($b['enable_sequencer']??false)===true;
                     $hasNotes=!empty($item['roll']);
+                    $legacyGuided=($b['enable_sequencer']??false)===true;
                 }else{
                     $item['notation']=self::text($b['notation']??'',500,'Practice notes');
                     $item['notes']=self::notes($item['notation'],false);
                     $hasNotes=!empty($item['notes']);
-                    $item['enable_sequencer']=array_key_exists('enable_sequencer',$b)?$b['enable_sequencer']===true:$hasNotes;
+                    $legacyGuided=array_key_exists('enable_sequencer',$b)?$b['enable_sequencer']===true:$hasNotes;
                 }
+                $item['guided_practice']=array_key_exists('guided_practice',$b)?$b['guided_practice']===true:$legacyGuided;
+                $item['show_sheet']=($b['show_sheet']??false)===true;
+                $item['composition_enabled']=array_key_exists('composition_enabled',$b)?$b['composition_enabled']===true:($item['guided_practice']||$item['show_sheet']);
                 $item['hint']=($b['hint']??false)===true;
                 $item['labels']=($b['labels']??true)===true;
                 $item['octave']=max(1,min(7,(int)($b['octave']??4)));
-                $item['show_sheet']=($b['show_sheet']??false)===true;
                 $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
-                if($publish&&($item['enable_sequencer']||$item['show_sheet'])&&!$hasNotes)
-                    throw new RuntimeException('Add notes using the piano sequencer before publishing, or disable the optional exercise and sheet.');
+                if($publish&&$item['composition_enabled']&&($item['guided_practice']||$item['show_sheet'])&&!$hasNotes)
+                    throw new RuntimeException('Add notes to the composition before publishing with guided practice or music sheet enabled.');
             }else throw new RuntimeException('Unknown widget type at position '.($i+1).'.');
             $clean[]=$item;
         }
