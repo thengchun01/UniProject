@@ -36,3 +36,6 @@ CREATE TABLE IF NOT EXISTS custom_tutorial_images (
     KEY idx_custom_image_tutorial (custom_tutorial_id),
     CONSTRAINT fk_custom_image_tutorial FOREIGN KEY (custom_tutorial_id) REFERENCES custom_tutorials(custom_tutorial_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Optional lesson ordering, safe to re-import on existing installations.
+ALTER TABLE custom_tutorials ADD COLUMN IF NOT EXISTS order_index INT UNSIGNED NOT NULL DEFAULT 0;
