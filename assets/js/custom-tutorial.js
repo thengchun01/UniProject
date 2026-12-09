@@ -252,29 +252,41 @@
     function firstCheckpoint(required,done){
         return [...required].sort((a,b)=>a-b).find(index=>!done.has(index))??Infinity;
     }
-    function renderLesson(host,blocks,onProgress,review=false){
+    function normalizeSections(data){
+        if(!Array.isArray(data))return [];
+        return data.filter(x=>x&&typeof x==='object').map(entry=>{
+            const grouped=entry.type==='section'&&Array.isArray(entry.widgets);
+            return {type:'section',title:String(entry.title||''),widgets:(grouped?entry.widgets:[entry]).filter(b=>b&&Object.hasOwn(types,b.type)).map(normalizeMusic)};
+        });
+    }
+    function renderLesson(host,data,onProgress,review=false){
         deactivate();host.replaceChildren();
-        blocks=blocks.map(normalizeMusic);
-        const required=new Set(),done=new Set(),sections=new Map();
-        const allParts=new Set(blocks.map((_,i)=>i));let current=0;
+        // Keep the actual editor widget objects for unsaved image previews.
+        const parts=normalizeSections(data),done=new Set(),sections=new Map(),passedExercises=new Set(),required=new Map();
+        const allParts=new Set(parts.map((_,i)=>i));let current=0;
         const progress=host.id==='ct-viewer-content'?document.getElementById('ct-part-progress'):null;
-        const outline=document.getElementById('ct-outline');
+        const outline=document.getElementById(host.id==='ct-preview-content'?'ct-preview-outline':'ct-outline');
         if(outline)outline.replaceChildren();
-        blocks.forEach((block,index)=>{
-            if(guidedEnabled(block)){
-                try{if(practiceGroups(block).length)required.add(index);}catch(e){required.add(index);}
-            }
+        parts.forEach((part,index)=>{
+            const keys=new Set();
+            part.widgets.forEach((block,i)=>{
+                if(guidedEnabled(block)){
+                    const key=index+':'+i;
+                    // Invalid or empty required exercises fail closed in the preview.
+                    keys.add(key);
+                    if(review)passedExercises.add(key);
+                }
+            });
+            required.set(index,keys);
         });
         if(review)allParts.forEach(index=>done.add(index));
+        function canFinish(index){return [...(required.get(index)||[])].every(key=>passedExercises.has(key));}
         function status(){
             const gate=firstCheckpoint(allParts,done);
             for(const [index,section] of sections){
                 const locked=index>gate,passed=done.has(index),selected=index===current;
                 section.card.hidden=!selected;
-                section.content.hidden=locked;
                 section.content.inert=locked;
-                section.lock.hidden=!locked;
-                section.card.classList.toggle('ct-section-passed',passed);
                 if(section.outline){
                     section.outline.disabled=locked;
                     section.outline.classList.toggle('active',selected);
@@ -283,48 +295,49 @@
                     section.outlineStatus.textContent=passed?'✓':locked?'🔒':String(index+1);
                     section.outline.setAttribute('aria-label','Part '+(index+1)+': '+section.title+(locked?' · Locked':passed?' · Completed':''));
                 }
-                if(section.state){
-                    section.state.textContent=passed?'Checkpoint completed':'Required checkpoint · Finish to continue';
-                    section.state.dataset.state=passed?'success':'required';
+                for(const [key,state] of section.states){
+                    const completed=passedExercises.has(key);
+                    state.textContent=completed?'Exercise completed':'Required exercise · Finish to continue';
+                    state.dataset.state=completed?'success':'required';
                 }
-                if(section.next){
-                    section.next.disabled=required.has(index)&&!passed;
-                    section.next.textContent=index===blocks.length-1?(passed?'Part completed':'Finish part'):'Next part →';
-                    section.next.hidden=index===blocks.length-1&&passed;
+                if(section.summary){
+                    const keys=required.get(index);
+                    section.summary.textContent=[...keys].filter(k=>passedExercises.has(k)).length+' / '+keys.size+' required exercises completed';
                 }
+                section.next.disabled=!canFinish(index);
+                section.next.textContent=index===parts.length-1?(passed?'Part completed':'Finish part'):'Next part →';
+                section.next.hidden=index===parts.length-1&&passed;
             }
-            if(progress)progress.textContent=done.size+' / '+blocks.length+' parts completed';
-            onProgress?.(done.size,blocks.length,current);
+            if(progress)progress.textContent=done.size+' / '+parts.length+' parts completed';
+            onProgress?.(done.size,parts.length,current);
         }
         function go(index,focus=true){
             if(!sections.has(index)||index>firstCheckpoint(allParts,done))return;
             deactivate();current=index;status();
-            if(focus){
-                const heading=sections.get(index).heading;
-                heading.scrollIntoView({block:'start'});heading.tabIndex=-1;heading.focus({preventScroll:true});
-            }
+            if(focus){const heading=sections.get(index).heading;heading.scrollIntoView({block:'start'});heading.tabIndex=-1;heading.focus({preventScroll:true});}
         }
-        blocks.forEach((block,index)=>{
-            const type=types[block.type];if(!type)return;
+        parts.forEach((part,index)=>{
             const card=el('section','ct-lesson-widget ct-active-part');card.id='ct-lesson-block-'+index;card.hidden=index!==0;
-            const heading=el('div','ct-widget-heading');
-            heading.append(el('span','ct-widget-type','Part '+(index+1)+' of '+blocks.length+' · '+type),el('h2','',block.title||type));
-            card.append(heading);
-            const content=el('div','ct-section-content'),lock=el('p','ct-section-lock','Complete the earlier required piano exercise to unlock this section.');
-            lock.hidden=true;
-            const section={card,heading,content,lock,title:block.title||type,outline:null,state:null,next:null};
-            sections.set(index,section);
+            const heading=el('div','ct-widget-heading'),title=part.title||'Part '+(index+1);
+            heading.append(el('span','ct-widget-type','Part '+(index+1)+' of '+parts.length),el('h2','',title));
+            const sectionContent=el('div','ct-section-content');
+            const section={card,heading,content:sectionContent,title,outline:null,states:new Map(),summary:null,next:null};
+            sections.set(index,section);card.append(heading,sectionContent);
             if(outline){
                 const nav=button('',()=>go(index),'ct-outline-step');
                 section.outlineStatus=el('span','section-status',String(index+1));section.outlineStatus.setAttribute('aria-hidden','true');
-                const name=el('span','ct-part-label');name.append(el('strong','','Part '+(index+1)),el('small','',section.title));
+                const name=el('span','ct-part-label');name.append(el('strong','','Part '+(index+1)),el('small','',title));
                 nav.append(section.outlineStatus,name);section.outline=nav;outline.append(nav);
             }
-            if(required.has(index)){
-                section.state=el('p','ct-checkpoint-state');section.state.setAttribute('role','status');
-                content.append(section.state);
-            }
-            card.append(lock,content);
+            part.widgets.forEach((block,widgetIndex)=>{
+                const type=types[block.type];if(!type)return;
+                const exerciseKey=index+':'+widgetIndex;
+                const content=el('div','ct-section-widget');
+                if(block.title&&block.title!==title)content.append(el('h3','ct-section-widget-title',block.title));
+                if(required.get(index).has(exerciseKey)){
+                    const state=el('p','ct-checkpoint-state');state.setAttribute('role','status');section.states.set(exerciseKey,state);content.append(state);
+                }
+                sectionContent.append(content);
             if(block.type==='text')content.append(el('p','ct-text-content',block.text||''));
             else if(block.type==='sheet'){
                 const notation=sheetVisible(block),piano=block.enable_piano===true;
@@ -342,14 +355,14 @@
                 if(piano){
                     let notes=[];
                     try{notes=practiceGroups(block);}
-                    catch(error){content.append(el('p','ct-muted',error.message));host.append(card);return;}
+                    catch(error){content.append(el('p','ct-muted',error.message));return;}
                     let step=0;
                     const description=el('p','ct-muted',notes.length?(notation?'Follow the sheet and play the highlighted note or chord. Rests are skipped.':'Play each note in sequence.')+' '+notes.length+' step(s).':(notation?'Read the sheet and play freely. No required notes.':'Explore the virtual piano freely.'));
                     const playHost=el('div','ct-practice-host');
                     if(!notation&&notes.length)content.append(el('p','ct-muted','Guided practice · Follow the target keys and feedback.'));
                     const open=button(notes.length?'Start practice':'Open piano',()=>{
                         if(notes.length)markScore(step,true);
-                        mountPiano(playHost,open,block,notes,step,n=>{step=n;markScore(step,true);},()=>{done.add(index);open.textContent='Review piano';status();},()=>{step=0;markScore(0,true);open.textContent=done.has(index)?'Review piano':'Start practice';status();});
+                        mountPiano(playHost,open,block,notes,step,n=>{step=n;markScore(step,true);},()=>{passedExercises.add(exerciseKey);open.textContent='Review piano';status();},()=>{step=0;markScore(0,true);open.textContent=passedExercises.has(exerciseKey)?'Review piano':'Start practice';status();});
                     },'ct-btn ct-primary');
                     content.append(description);
                     if(notes.some(group=>group.length>1))content.append(el('p','ct-muted','For chords, hold the keys together using your computer keyboard, a MIDI device or multi-touch. Release keys between steps.'));
@@ -358,17 +371,22 @@
             }else if(block.type==='image'){
                 const media=el('div','ct-image-view');showImage(media,block);content.append(media);
             }
+
+            });
+            if(!part.widgets.length)sectionContent.append(el('p','ct-muted','This section has no widgets yet.'));
+            if(required.get(index).size){
+                section.summary=el('p','ct-section-exercise-summary');section.summary.setAttribute('role','status');sectionContent.append(section.summary);
+            }
             const navigation=el('div','lesson-nav ct-part-nav');
             const previous=button('← Previous part',()=>go(index-1));previous.disabled=index===0;
             section.next=button('Next part →',()=>{
-                if(required.has(index)&&!done.has(index))return;
+                if(!canFinish(index))return;
                 done.add(index);
-                if(index+1<blocks.length)go(index+1);else status();
+                if(index+1<parts.length)go(index+1);else status();
             },'ct-btn ct-primary');
-            navigation.append(previous,section.next);content.append(navigation);
-            host.append(card);
+            navigation.append(previous,section.next);sectionContent.append(navigation);host.append(card);
         });
-        if(!blocks.length)host.append(el('div','ct-empty','No widgets added yet.'));
+        if(!parts.length)host.append(el('div','ct-empty','No sections added yet.'));
         status();
     }
     const form=document.getElementById('ct-form');
@@ -378,7 +396,11 @@
         const target=document.getElementById('ct-blocks-input');
         const addButtons=[...document.querySelectorAll('[data-add-widget]')];
         const defaults={text:{title:'',text:''},sheet:{title:'',notation:'',clef:'treble',show_sheet:true,enable_piano:false,guided_practice:true,hint:true,labels:true,octave:4},image:{title:'',image_id:0,alt:'',caption:'',width:'full'}};
-        let blocks=Array.isArray(initialBlocks)?initialBlocks.filter(b=>b&&Object.hasOwn(types,b.type)).map(normalizeMusic).map(b=>({...defaults[b.type],...b})):[],dirty=false,previewing=false;
+        const parts=normalizeSections(initialBlocks).map(part=>({...part,widgets:part.widgets.map(b=>({...defaults[b.type],...b}))}));
+        if(!parts.length)parts.push({type:'section',title:'',widgets:[]});
+        let selectedPart=0,blocks=parts[0].widgets,dirty=false,previewing=false;
+        const allWidgets=()=>parts.flatMap(p=>p.widgets);
+        const switchPart=index=>{selectedPart=index;blocks=parts[index].widgets;renderEditor();};
         const mark=()=>{dirty=true;};
         function field(block,key,label,kind,options){
             const wrap=el('label','ct-field');wrap.append(el('span','',label));
@@ -431,32 +453,64 @@
                 button('Clear image',()=>{input.value='';const prior=imagePreviews.get(block);if(prior)URL.revokeObjectURL(prior);imagePreviews.delete(block);block.image_id=0;mark();update();},'ct-btn ct-danger'));
             update();
         }
-        const editorOutline=document.getElementById('ct-editor-outline');
+        const editorOutline=document.getElementById('ct-editor-outline'),sectionSettings=document.getElementById('ct-section-settings'),addSection=document.getElementById('ct-add-section');
         function renderPartIndex(){
             if(!editorOutline)return;
-            editorOutline.replaceChildren();
-            blocks.forEach((block,index)=>{
-                const row=el('div','ct-editor-part-row');
-                const jump=button('Part '+(index+1)+' · '+(block.title||types[block.type]),()=>{const card=list.children[index];card?.scrollIntoView({block:'start'});card?.querySelector('input')?.focus({preventScroll:true});},'ct-editor-part-jump');
-                const move=delta=>{const to=index+delta;if(to<0||to>=blocks.length)return;[blocks[index],blocks[to]]=[blocks[to],blocks[index]];mark();renderEditor(to);};
-                const up=button('↑',()=>move(-1)),down=button('↓',()=>move(1));
-                up.disabled=index===0;down.disabled=index===blocks.length-1;up.setAttribute('aria-label','Move part '+(index+1)+' up');down.setAttribute('aria-label','Move part '+(index+1)+' down');
-                row.append(jump,up,down);editorOutline.append(row);
+            editorOutline.replaceChildren();sectionSettings.replaceChildren();
+            parts.forEach((part,index)=>{
+                const tab=button('',()=>switchPart(index),'ct-section-tab');
+                tab.setAttribute('role','tab');tab.id='ct-section-tab-'+index;tab.setAttribute('aria-controls','ct-widget-list');tab.setAttribute('aria-selected',String(index===selectedPart));
+                tab.tabIndex=index===selectedPart?0:-1;
+                tab.append(el('strong','','Part '+(index+1)),el('small','ct-tab-title',part.title||'Untitled section'),el('span','ct-tab-count',part.widgets.length+' widgets'));
+                tab.addEventListener('keydown',event=>{
+                    const to=event.key==='ArrowRight'?(index+1)%parts.length:event.key==='ArrowLeft'?(index+parts.length-1)%parts.length:event.key==='Home'?0:event.key==='End'?parts.length-1:-1;
+                    if(to>=0){event.preventDefault();switchPart(to);editorOutline.children[to]?.focus();}
+                });
+                editorOutline.append(tab);
             });
-            editorOutline.parentElement.hidden=!blocks.length;
+            list.setAttribute('role','tabpanel');list.setAttribute('aria-labelledby','ct-section-tab-'+selectedPart);
+            const part=parts[selectedPart],title=field(part,'title','Section title','text');
+            title[1].placeholder='e.g. Introduction and practice';
+            title[1].addEventListener('input',()=>{const name=editorOutline.children[selectedPart]?.querySelector('.ct-tab-title');if(name)name.textContent=part.title||'Untitled section';});
+            const actions=el('div','ct-actions');
+            const move=delta=>{
+                const to=selectedPart+delta;if(to<0||to>=parts.length)return;
+                [parts[selectedPart],parts[to]]=[parts[to],parts[selectedPart]];mark();switchPart(to);
+            };
+            const left=button('← Move section',()=>move(-1)),right=button('Move section →',()=>move(1));
+            left.disabled=selectedPart===0;right.disabled=selectedPart===parts.length-1;
+            const remove=button('Delete section',()=>{
+                if(!confirm('Delete this section and all '+part.widgets.length+' widgets?'))return;
+                part.widgets.forEach(releaseImage);parts.splice(selectedPart,1);
+                if(!parts.length)parts.push({type:'section',title:'',widgets:[]});
+                mark();switchPart(Math.min(selectedPart,parts.length-1));
+            },'ct-btn ct-danger');
+            actions.append(left,right,remove);sectionSettings.append(title[0],actions);
+            addSection.disabled=parts.length>=40;
         }
+        addSection.addEventListener('click',()=>{
+            if(parts.length>=40)return;
+            parts.push({type:'section',title:'',widgets:[]});mark();switchPart(parts.length-1);
+            sectionSettings.querySelector('input')?.focus();
+        });
         function renderEditor(focusIndex){
             deactivate();list.replaceChildren();renderPartIndex();
             blocks.forEach((block,index)=>{
                 const card=el('section','ct-widget-editor');card.dataset.index=index;
                 const bar=el('div','ct-widget-toolbar');
-                bar.append(el('strong','','Part '+(index+1)+' · '+types[block.type]));
+                bar.append(el('strong','','Widget '+(index+1)+' · '+types[block.type]));
                 const actions=el('div','ct-actions');
                 const up=button('↑',()=>{[blocks[index-1],blocks[index]]=[blocks[index],blocks[index-1]];mark();renderEditor(index-1);});
                 const down=button('↓',()=>{[blocks[index+1],blocks[index]]=[blocks[index],blocks[index+1]];mark();renderEditor(index+1);});
                 up.disabled=index===0;down.disabled=index===blocks.length-1;up.setAttribute('aria-label','Move widget up');down.setAttribute('aria-label','Move widget down');
                 actions.append(up,down,button('Remove',()=>{if(!confirm('Remove this widget?'))return;releaseImage(block);blocks.splice(index,1);mark();renderEditor(Math.min(index,blocks.length-1));},'ct-btn ct-danger'));
-                bar.append(actions);const [titleField,titleInput]=field(block,'title','Part title (optional)','text');titleInput.addEventListener('input',()=>{const jump=editorOutline?.children[index]?.querySelector('.ct-editor-part-jump');if(jump)jump.textContent='Part '+(index+1)+' · '+(block.title||types[block.type]);});card.append(bar,titleField);
+                                if(parts.length>1){
+                    const destination=el('select','ct-widget-destination');destination.setAttribute('aria-label','Move widget to section');
+                    parts.forEach((part,i)=>{if(i===selectedPart)return;const option=el('option','','Part '+(i+1)+(part.title?' · '+part.title:''));option.value=i;destination.append(option);});
+                    const move=button('Move to',()=>{const to=Number(destination.value);if(!parts[to]||to===selectedPart)return;blocks.splice(index,1);parts[to].widgets.push(block);mark();switchPart(to);});
+                    const moveRow=el('div','ct-widget-move');moveRow.append(destination,move);card.append(bar,moveRow);
+                }else card.append(bar);
+                card.append(field(block,'title','Widget title (optional)','text')[0]);
                 if(block.type==='text')card.append(field(block,'text','Lesson text','textarea')[0]);
                 else if(block.type==='image')renderImageEditor(card,block);
                 else if(block.type==='sheet'){
@@ -500,29 +554,29 @@
                 list.append(card);
             });
             empty.hidden=blocks.length>0;
-            addButtons.forEach(b=>b.disabled=blocks.length>=40||previewing||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)));
+            addButtons.forEach(b=>b.disabled=allWidgets().length>=40||previewing||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||allWidgets().filter(x=>x.type==='image').length>=6)));
             if(Number.isInteger(focusIndex)&&focusIndex>=0)list.children[focusIndex]?.querySelector('input,textarea')?.focus();
         }
         addButtons.forEach(b=>b.addEventListener('click',()=>{
             const type=b.dataset.addWidget;
-            if(blocks.length>=40||!Object.hasOwn(defaults,type)||(type==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)))return;
+            if(allWidgets().length>=40||!Object.hasOwn(defaults,type)||(type==='image'&&(form.dataset.imagesReady!=='1'||allWidgets().filter(x=>x.type==='image').length>=6)))return;
             blocks.push(type==='sheet'?{type,...defaults[type],roll:[],bars:2}:{type,...defaults[type]});mark();renderEditor(blocks.length-1);
         }));
         previewButton.addEventListener('click',()=>{
             previewing=!previewing;previewButton.textContent=previewing?'Return to editor':'Preview';previewButton.setAttribute('aria-pressed',String(previewing));
             list.hidden=previewing;empty.hidden=previewing||blocks.length>0;preview.hidden=!previewing;
-            if(editorOutline)editorOutline.parentElement.hidden=previewing||!blocks.length;
-            addButtons.forEach(b=>b.disabled=previewing||blocks.length>=40||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)));
-            if(previewing)renderLesson(document.getElementById('ct-preview-content'),blocks);
+            if(editorOutline)editorOutline.parentElement.hidden=previewing;
+            addButtons.forEach(b=>b.disabled=previewing||allWidgets().length>=40||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||allWidgets().filter(x=>x.type==='image').length>=6)));
+            if(previewing)renderLesson(document.getElementById('ct-preview-content'),parts);
             else deactivate();
         });
         form.addEventListener('input',mark);
         form.addEventListener('submit',event=>{
             const publish=event.submitter?.value==='publish';
             try{
-                if(publish&&!blocks.length)throw Error('Add at least one widget before publishing.');
+                if(publish&&parts.some(p=>!p.widgets.length))throw Error('Add at least one widget to every section before publishing.');
                 let uploadBytes=0;
-                blocks.forEach((b,i)=>{
+                allWidgets().forEach((b,i)=>{
                     if(publish&&b.type==='text'&&!String(b.text||'').trim())throw Error('Enter text in widget '+(i+1)+'.');
                     if(b.type==='sheet'){
                         const data=scoreData(b);
@@ -534,7 +588,7 @@
                     }
                     if(b.type==='image'){
                         const input=imageInputs.get(b),file=input?.files[0];
-                        if(input)input.name='ct_image_'+i;
+                        // Uploads are appended in flattened section order by formdata.
                         if(file)uploadBytes+=file.size;
                         if(publish&&!file&&!b.image_id)throw Error('Upload an image for widget '+(i+1)+'.');
                         if(publish&&!String(b.alt||'').trim())throw Error('Enter an image description for widget '+(i+1)+'.');
@@ -543,9 +597,12 @@
                 if(uploadBytes>6*1024*1024)throw Error('Upload at most 6 MB of new images per save. Save a draft first, then add the remaining images.');
                 if(event.submitter?.value==='draft'&&event.submitter.textContent.includes('Unpublish')&&!confirm('Unpublish this tutorial? Students will no longer have access.')){event.preventDefault();return;}
                 if(publish&&dirty&&form.dataset.published==='1'&&!confirm('Publish these changes? Students will need to complete the revised lesson again.')){event.preventDefault();return;}
-                target.value=JSON.stringify(blocks.map(({notes,...rest})=>rest));
+                target.value=JSON.stringify(parts.map(p=>({type:'section',title:p.title,widgets:p.widgets.map(({notes,...rest})=>rest)})));
                 dirty=false;
             }catch(error){event.preventDefault();alert(error.message);}
+        });
+        form.addEventListener('formdata',event=>{
+            allWidgets().forEach((b,i)=>{const file=imageInputs.get(b)?.files[0];if(b.type==='image'&&file)event.formData.append('ct_image_'+i,file,file.name);});
         });
         window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
         renderEditor();
