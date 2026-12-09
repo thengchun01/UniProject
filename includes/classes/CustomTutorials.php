@@ -180,16 +180,25 @@ final class CustomTutorials
                 $item['caption']=self::text($b['caption']??'',500,'Image caption');
                 $item['width']=in_array($b['width']??null,['small','medium','full'],true)?$b['width']:'full';
             }elseif($type==='piano'){
-                $item['notation']=self::text($b['notation']??'',500,'Practice notes');
-                $item['notes']=self::notes($item['notation'],false);
+                // Preserve old tutorials, but new piano blocks are authored visually.
+                if(array_key_exists('roll',$b)){
+                    $item['bars']=$b['bars']??2;
+                    $item['roll']=self::roll($b['roll'],$item['bars']);
+                    $item['enable_sequencer']=($b['enable_sequencer']??false)===true;
+                    $hasNotes=!empty($item['roll']);
+                }else{
+                    $item['notation']=self::text($b['notation']??'',500,'Practice notes');
+                    $item['notes']=self::notes($item['notation'],false);
+                    $hasNotes=!empty($item['notes']);
+                    $item['enable_sequencer']=array_key_exists('enable_sequencer',$b)?$b['enable_sequencer']===true:$hasNotes;
+                }
                 $item['hint']=($b['hint']??false)===true;
                 $item['labels']=($b['labels']??true)===true;
                 $item['octave']=max(1,min(7,(int)($b['octave']??4)));
-                if(($b['show_sheet']??false)===true){
-                    $item['show_sheet']=true;
-                    $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
-                    if($publish&&!$item['notes'])throw new RuntimeException('Add a practice sequence to enable the piano widget’s music sheet.');
-                }
+                $item['show_sheet']=($b['show_sheet']??false)===true;
+                $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
+                if($publish&&($item['enable_sequencer']||$item['show_sheet'])&&!$hasNotes)
+                    throw new RuntimeException('Add notes using the piano sequencer before publishing, or disable the optional exercise and sheet.');
             }else throw new RuntimeException('Unknown widget type at position '.($i+1).'.');
             $clean[]=$item;
         }
