@@ -25,3 +25,14 @@ CREATE TABLE IF NOT EXISTS custom_tutorial_progress (
     CONSTRAINT fk_custom_progress_lesson FOREIGN KEY(custom_tutorial_id) REFERENCES custom_tutorials(custom_tutorial_id) ON DELETE CASCADE,
     CONSTRAINT fk_custom_progress_user FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Images are stored privately and served through a role-checked PHP endpoint.
+CREATE TABLE IF NOT EXISTS custom_tutorial_images (
+    image_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    custom_tutorial_id INT NOT NULL,
+    mime_type VARCHAR(40) NOT NULL,
+    image_data MEDIUMBLOB NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_custom_image_tutorial (custom_tutorial_id),
+    CONSTRAINT fk_custom_image_tutorial FOREIGN KEY (custom_tutorial_id) REFERENCES custom_tutorials(custom_tutorial_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
