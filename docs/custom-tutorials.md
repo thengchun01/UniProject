@@ -24,6 +24,10 @@ Draft deletion also removes its completion records.
   eighth and sixteenth notes. Independent overlapping voices, cross-bar ties,
   multiple staves, and MIDI import are not supported. Older text-based sheets
   remain readable and convert to a piano roll when edited.
+  Enable piano inside a sheet widget to practise its existing notes and chords.
+  Rests are skipped during pitch practice; chord pitches must be pressed together,
+  with fresh presses for each step. Use computer keyboard, MIDI or multi-touch.
+  This shares the score's data, not a copied practice sequence.
 - Image: JPEG, PNG or WebP, max 2 MB each, 6 images per tutorial, 6 MB of new
   uploads per save. Choose a file, add alt text and optionally a caption and
   display width. Preview works before saving. Images are stored in the database
@@ -35,7 +39,11 @@ Draft deletion also removes its completion records.
   target hints are configurable. The range expands to contain expected notes.
   Open one piano widget at a time; use mouse/touch, focused computer keyboard
   with the user's key mapping, or connected MIDI. The exercise checks pitch order
-  only, not rhythm, note length or chord simultaneity.
+  only, not rhythm or note length. Enable music sheet to display its existing
+  sequence as quarter notes in the selected clef. Add a non-empty sequence before
+  publishing with music sheet enabled. With both options off, widgets retain
+  their original standalone behavior. Linked exercises count toward custom
+  tutorial completion; no changes to core curriculum rewards or schema.
 
 Admins create lessons for all signed-in learners. Teacher-authored lessons are
 visible to students with non-cancelled classes assigned to that author from the
