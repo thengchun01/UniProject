@@ -47,8 +47,13 @@ final class TeacherEligibility
 
     public static function matching(PDO $db,$manager,int $courseId,int $studentId,array $dates,string $start,string $end): array
     {
-        $q=$db->prepare("SELECT u.user_id,u.username,ct.status AS permission FROM users u LEFT JOIN course_teachers ct ON ct.teacher_id=u.user_id AND ct.course_id=? WHERE u.role='TEACHER' ORDER BY u.username,u.user_id");
-        $q->execute([$courseId]);$teachers=$q->fetchAll(PDO::FETCH_ASSOC);
+        if (self::permissionReady($db)) {
+            $q=$db->prepare("SELECT u.user_id,u.username,ct.status AS permission FROM users u LEFT JOIN course_teachers ct ON ct.teacher_id=u.user_id AND ct.course_id=? WHERE u.role='TEACHER' ORDER BY u.username,u.user_id");
+            $q->execute([$courseId]);
+        } else {
+            $q=$db->query("SELECT user_id,username,NULL AS permission FROM users WHERE role='TEACHER' ORDER BY username,user_id");
+        }
+        $teachers=$q->fetchAll(PDO::FETCH_ASSOC);
         $teacherClash=$db->prepare("SELECT 1 FROM lessons WHERE teacher_id=? AND lesson_date=? AND status<>'CANCELLED' AND start_time<? AND end_time>? LIMIT 1");
         $studentClash=$db->prepare("SELECT 1 FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE e.student_id=? AND l.lesson_date=? AND l.status<>'CANCELLED' AND l.start_time<? AND l.end_time>? LIMIT 1");
         $studentConflicts=[];
