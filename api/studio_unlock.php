@@ -10,7 +10,7 @@ try {
  $gates=StudioProgress::milestones($db,$uid);
  if($type==='song'){
   if(!$gates['song']['allowed'])throw new RuntimeException('Complete '.StudioProgress::gateLabel($gates['song']).' and previous lessons first.');
-  $q=$db->prepare('SELECT song_name FROM song WHERE song_id=?');$q->execute([(int)$key]);$name=$q->fetchColumn();
+  $q=$db->prepare("SELECT s.song_name FROM song s WHERE s.song_id=? AND EXISTS (SELECT 1 FROM midi_file m WHERE m.song_id=s.song_id AND (COALESCE(m.file_path,'')<>'' OR COALESCE(m.notes,'')<>''))");$q->execute([(int)$key]);$name=$q->fetchColumn();
   if(!$name)throw new RuntimeException('Song not found.');
   $key=(string)(int)$key;$cost=StudioProgress::SONG_COST;
   if(StudioProgress::songAllowed($db,$uid,(int)$key))$cost=0;
