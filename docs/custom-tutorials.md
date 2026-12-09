@@ -38,7 +38,9 @@ Draft deletion also removes its completion records.
   Sheet widget when edited and saved. Their notes and effective viewing/practice
   modes are retained. No migration is needed.
   Only required guided exercises act as checkpoints. Later sections and outline
-  navigation unlock when each checkpoint is completed. Earlier sections remain
+  navigation unlock when each checkpoint is completed. A wrong pitch restarts
+  the current exercise from the first note; release all held keys to begin
+  a new attempt. Free play is unaffected. Earlier sections remain
   reviewable. A saved completed revision opens in review mode; unfinished progress
   is held in the current page and resets on refresh. This is browser-side learning
   progression, not a secure assessment mechanism.
