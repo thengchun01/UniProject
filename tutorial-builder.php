@@ -78,8 +78,7 @@ include __DIR__.'/includes/header.php';
             <aside class="ct-toolbox">
                 <h2>Add widget</h2><p>Choose a content block to insert below the last widget.</p>
                 <button class="ct-insert" type="button" data-add-widget="text"><span><?= psm_icon('book') ?></span><span><strong>Text</strong><small>Explanation or instructions</small></span><b>＋</b></button>
-                <button class="ct-insert" type="button" data-add-widget="sheet"><span><?= psm_icon('staff') ?></span><span><strong>Music sheet</strong><small>Visual piano roll and notation</small></span><b>＋</b></button>
-                <button class="ct-insert" type="button" data-add-widget="piano"><span><?= psm_icon('piano') ?></span><span><strong>Piano</strong><small>Playable keys and exercises</small></span><b>＋</b></button>
+                <button class="ct-insert" type="button" data-add-widget="sheet"><span><?= psm_icon('staff') ?></span><span><strong>Music sheet</strong><small>Sequencer, notation and piano</small></span><b>＋</b></button>
                 <button class="ct-insert" type="button" data-add-widget="image" <?= $imagesReady?'':'disabled' ?>><span><?= psm_icon('upload') ?></span><span><strong>Image</strong><small>Diagrams, photos and illustrations</small></span><b>＋</b></button>
                 <?php if(!$imagesReady): ?><p class="ct-muted">Re-import database/custom_tutorials.sql to enable image uploads.</p><?php endif; ?>
                 <div class="ct-toolbox-note"><strong>Publishing</strong><p><?= $audience==='ALL'?'This lesson is visible to signed-in learners.':'Students with non-cancelled classes this month or later with the author can access it.' ?></p><p>Custom lessons do not change built-in tutorial unlocks, XP or tokens. Changing a published lesson creates a new revision; students can complete the revised lesson again.</p></div>
@@ -87,7 +86,7 @@ include __DIR__.'/includes/header.php';
             <div class="ct-canvas">
                 <div class="ct-document"><label>Tutorial title<input name="title" maxlength="120" required value="<?= e($title) ?>" placeholder="e.g. Playing your first melody"></label><label>Description<textarea name="description" maxlength="500" rows="2" placeholder="What will students learn?"><?= e($description) ?></textarea></label></div>
                 <div id="ct-widget-list"></div>
-                <div class="ct-empty" id="ct-editor-empty"><strong>Start building your lesson</strong><p>Add text, a music sheet, a playable piano or an image from the widget library.</p></div>
+                <div class="ct-empty" id="ct-editor-empty"><strong>Start building your lesson</strong><p>Add text, a music sheet with optional piano, or an image from the widget library.</p></div>
                 <div id="ct-preview-area" hidden><h2>Student preview</h2><div id="ct-preview-content" class="ct-lesson-blocks"></div></div>
             </div>
         </div>
