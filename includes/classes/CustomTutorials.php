@@ -20,6 +20,15 @@ final class CustomTutorials
     public static function staff(array $user): bool {
         return in_array(normalize_role($user['role']??''),['ADMIN','TEACHER'],true);
     }
+    // Custom learning follows completion of every Main curriculum section.
+    // Staff retain authoring/preview access without modifying their progress.
+    public static function accessAllowed(PDO $db,array $user): bool {
+        if(self::staff($user))return true;
+        $uid=(int)($user['user_id']??0);
+        if($uid<=0||normalize_role($user['role']??'')!=='STUDENT')return false;
+        try{return StudioProgress::percent($db,$uid)===100;}
+        catch(Throwable $e){return false;}
+    }
     public static function canEdit(array $user,array $lesson): bool {
         return normalize_role($user['role']??'')==='ADMIN'||(normalize_role($user['role']??'')==='TEACHER'&&(int)$lesson['owner_id']===(int)$user['user_id']);
     }
@@ -30,6 +39,7 @@ final class CustomTutorials
     // Teacher-authored lessons are available to their current/future registered
     // students. An author or admin may preview drafts but cannot record completion.
     public static function canView(PDO $db,array $user,array $lesson): bool {
+        if(!self::accessAllowed($db,$user))return false;
         if(self::canEdit($user,$lesson))return true;
         if($lesson['status']!=='PUBLISHED')return false;
         if($lesson['audience']==='ALL')return true;
@@ -38,6 +48,7 @@ final class CustomTutorials
         $q->execute([(int)$lesson['owner_id'],(int)$user['user_id'],date('Y-m-01')]);return (bool)$q->fetchColumn();
     }
     public static function library(PDO $db,array $user): array {
+        if(!self::accessAllowed($db,$user))return [];
         $uid=(int)$user['user_id'];$role=normalize_role($user['role']??'');
         $ordered=self::orderingReady($db);
         $position=$ordered?'t.order_index':'0';
