@@ -682,3 +682,10 @@ html[data-theme="dark"] .practice-box { background: #292532; }
 .tutorial-card.studio-locked .card-number,.tutorial-card.studio-locked .progress-indicator { color:var(--text-muted); }
 .tutorial-card.studio-locked .locked-badge { color:var(--text-color); background:var(--bg-color); }
 .lesson-sidebar a.studio-locked .section-status { color:var(--text-muted); background:var(--bg-color); border-color:var(--border-color); }
+
+
+/* Match the shared outline icon scale throughout the Main curriculum. */
+.tutorial-card .progress-indicator .psm-icon,.lesson-sidebar .section-status .psm-icon{width:15px;height:15px}
+.lesson-nav .psm-icon,.lesson-sidebar a .psm-icon,.lesson-section #btn-retry-lesson .psm-icon{width:16px;height:16px}
+.lesson-section .scroll-zone .psm-icon{width:18px;height:18px;pointer-events:none}
+.lesson-section .kb-modal-close .psm-icon{width:20px;height:20px;pointer-events:none}
