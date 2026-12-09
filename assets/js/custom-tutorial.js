@@ -256,6 +256,8 @@
         deactivate();host.replaceChildren();
         blocks=blocks.map(normalizeMusic);
         const required=new Set(),done=new Set(),sections=new Map();
+        const allParts=new Set(blocks.map((_,i)=>i));let current=0;
+        const progress=host.id==='ct-viewer-content'?document.getElementById('ct-part-progress'):null;
         const outline=document.getElementById('ct-outline');
         if(outline)outline.replaceChildren();
         blocks.forEach((block,index)=>{
@@ -263,41 +265,60 @@
                 try{if(practiceGroups(block).length)required.add(index);}catch(e){required.add(index);}
             }
         });
-        if(review)required.forEach(index=>done.add(index));
+        if(review)allParts.forEach(index=>done.add(index));
         function status(){
-            const gate=firstCheckpoint(required,done);
+            const gate=firstCheckpoint(allParts,done);
             for(const [index,section] of sections){
-                const locked=index>gate,passed=required.has(index)&&done.has(index);
+                const locked=index>gate,passed=done.has(index),selected=index===current;
+                section.card.hidden=!selected;
                 section.content.hidden=locked;
                 section.content.inert=locked;
                 section.lock.hidden=!locked;
-                section.card.classList.toggle('ct-section-locked',locked);
                 section.card.classList.toggle('ct-section-passed',passed);
                 if(section.outline){
                     section.outline.disabled=locked;
-                    section.outline.textContent=String(index+1)+'. '+section.title+(locked?' · Locked':passed?' · Completed':index===gate?' · Required':'');
+                    section.outline.classList.toggle('active',selected);
+                    if(selected)section.outline.setAttribute('aria-current','step');else section.outline.removeAttribute('aria-current');
+                    section.outlineStatus.classList.toggle('completed',passed);
+                    section.outlineStatus.textContent=passed?'✓':locked?'🔒':String(index+1);
+                    section.outline.setAttribute('aria-label','Part '+(index+1)+': '+section.title+(locked?' · Locked':passed?' · Completed':''));
                 }
-                if(section.state) {
+                if(section.state){
                     section.state.textContent=passed?'Checkpoint completed':'Required checkpoint · Finish to continue';
                     section.state.dataset.state=passed?'success':'required';
                 }
-                if(section.next)section.next.hidden=!passed||index===blocks.length-1;
+                if(section.next){
+                    section.next.disabled=required.has(index)&&!passed;
+                    section.next.textContent=index===blocks.length-1?(passed?'Part completed':'Finish part'):'Next part →';
+                    section.next.hidden=index===blocks.length-1&&passed;
+                }
             }
-            onProgress?.(done.size,required.size);
+            if(progress)progress.textContent=done.size+' / '+blocks.length+' parts completed';
+            onProgress?.(done.size,blocks.length,current);
+        }
+        function go(index,focus=true){
+            if(!sections.has(index)||index>firstCheckpoint(allParts,done))return;
+            deactivate();current=index;status();
+            if(focus){
+                const heading=sections.get(index).heading;
+                heading.scrollIntoView({block:'start'});heading.tabIndex=-1;heading.focus({preventScroll:true});
+            }
         }
         blocks.forEach((block,index)=>{
             const type=types[block.type];if(!type)return;
-            const card=el('section','ct-lesson-widget');card.id='ct-lesson-block-'+index;
+            const card=el('section','ct-lesson-widget ct-active-part');card.id='ct-lesson-block-'+index;card.hidden=index!==0;
             const heading=el('div','ct-widget-heading');
-            heading.append(el('span','ct-widget-type',String(index+1).padStart(2,'0')+' · '+type),el('h2','',block.title||type));
+            heading.append(el('span','ct-widget-type','Part '+(index+1)+' of '+blocks.length+' · '+type),el('h2','',block.title||type));
             card.append(heading);
             const content=el('div','ct-section-content'),lock=el('p','ct-section-lock','Complete the earlier required piano exercise to unlock this section.');
             lock.hidden=true;
-            const section={card,content,lock,title:block.title||type,outline:null,state:null,next:null};
+            const section={card,heading,content,lock,title:block.title||type,outline:null,state:null,next:null};
             sections.set(index,section);
             if(outline){
-                const nav=button(String(index+1)+'. '+section.title,()=>{card.scrollIntoView({block:'start'});heading.tabIndex=-1;heading.focus({preventScroll:true});},'ct-outline-step');
-                section.outline=nav;outline.append(nav);
+                const nav=button('',()=>go(index),'ct-outline-step');
+                section.outlineStatus=el('span','section-status',String(index+1));section.outlineStatus.setAttribute('aria-hidden','true');
+                const name=el('span','ct-part-label');name.append(el('strong','','Part '+(index+1)),el('small','',section.title));
+                nav.append(section.outlineStatus,name);section.outline=nav;outline.append(nav);
             }
             if(required.has(index)){
                 section.state=el('p','ct-checkpoint-state');section.state.setAttribute('role','status');
@@ -337,15 +358,14 @@
             }else if(block.type==='image'){
                 const media=el('div','ct-image-view');showImage(media,block);content.append(media);
             }
-            if(required.has(index)){
-                section.next=button('Continue to next section →',()=>{
-                    const next=sections.get(index+1);
-                    if(!next||next.content.hidden)return;
-                    deactivate();next.card.scrollIntoView({block:'start'});next.card.tabIndex=-1;next.card.focus({preventScroll:true});
-                },'ct-btn ct-primary ct-next-section');
-                section.next.hidden=true;
-                content.append(section.next);
-            }
+            const navigation=el('div','lesson-nav ct-part-nav');
+            const previous=button('← Previous part',()=>go(index-1));previous.disabled=index===0;
+            section.next=button('Next part →',()=>{
+                if(required.has(index)&&!done.has(index))return;
+                done.add(index);
+                if(index+1<blocks.length)go(index+1);else status();
+            },'ct-btn ct-primary');
+            navigation.append(previous,section.next);content.append(navigation);
             host.append(card);
         });
         if(!blocks.length)host.append(el('div','ct-empty','No widgets added yet.'));
@@ -411,18 +431,32 @@
                 button('Clear image',()=>{input.value='';const prior=imagePreviews.get(block);if(prior)URL.revokeObjectURL(prior);imagePreviews.delete(block);block.image_id=0;mark();update();},'ct-btn ct-danger'));
             update();
         }
+        const editorOutline=document.getElementById('ct-editor-outline');
+        function renderPartIndex(){
+            if(!editorOutline)return;
+            editorOutline.replaceChildren();
+            blocks.forEach((block,index)=>{
+                const row=el('div','ct-editor-part-row');
+                const jump=button('Part '+(index+1)+' · '+(block.title||types[block.type]),()=>{const card=list.children[index];card?.scrollIntoView({block:'start'});card?.querySelector('input')?.focus({preventScroll:true});},'ct-editor-part-jump');
+                const move=delta=>{const to=index+delta;if(to<0||to>=blocks.length)return;[blocks[index],blocks[to]]=[blocks[to],blocks[index]];mark();renderEditor(to);};
+                const up=button('↑',()=>move(-1)),down=button('↓',()=>move(1));
+                up.disabled=index===0;down.disabled=index===blocks.length-1;up.setAttribute('aria-label','Move part '+(index+1)+' up');down.setAttribute('aria-label','Move part '+(index+1)+' down');
+                row.append(jump,up,down);editorOutline.append(row);
+            });
+            editorOutline.parentElement.hidden=!blocks.length;
+        }
         function renderEditor(focusIndex){
-            deactivate();list.replaceChildren();
+            deactivate();list.replaceChildren();renderPartIndex();
             blocks.forEach((block,index)=>{
                 const card=el('section','ct-widget-editor');card.dataset.index=index;
                 const bar=el('div','ct-widget-toolbar');
-                bar.append(el('strong','',String(index+1).padStart(2,'0')+' · '+types[block.type]));
+                bar.append(el('strong','','Part '+(index+1)+' · '+types[block.type]));
                 const actions=el('div','ct-actions');
                 const up=button('↑',()=>{[blocks[index-1],blocks[index]]=[blocks[index],blocks[index-1]];mark();renderEditor(index-1);});
                 const down=button('↓',()=>{[blocks[index+1],blocks[index]]=[blocks[index],blocks[index+1]];mark();renderEditor(index+1);});
                 up.disabled=index===0;down.disabled=index===blocks.length-1;up.setAttribute('aria-label','Move widget up');down.setAttribute('aria-label','Move widget down');
                 actions.append(up,down,button('Remove',()=>{if(!confirm('Remove this widget?'))return;releaseImage(block);blocks.splice(index,1);mark();renderEditor(Math.min(index,blocks.length-1));},'ct-btn ct-danger'));
-                bar.append(actions);card.append(bar,field(block,'title','Widget title (optional)','text')[0]);
+                bar.append(actions);const [titleField,titleInput]=field(block,'title','Part title (optional)','text');titleInput.addEventListener('input',()=>{const jump=editorOutline?.children[index]?.querySelector('.ct-editor-part-jump');if(jump)jump.textContent='Part '+(index+1)+' · '+(block.title||types[block.type]);});card.append(bar,titleField);
                 if(block.type==='text')card.append(field(block,'text','Lesson text','textarea')[0]);
                 else if(block.type==='image')renderImageEditor(card,block);
                 else if(block.type==='sheet'){
@@ -518,8 +552,11 @@
     const viewer=document.getElementById('ct-viewer-content');
     if(viewer){
         const complete=document.getElementById('ct-complete-btn'),hint=document.getElementById('ct-completion-hint');
-        renderLesson(viewer,Array.isArray(initialBlocks)?initialBlocks:[],(n,total)=>{
-            if(complete){complete.disabled=n!==total;if(hint&&total)hint.textContent=n+' of '+total+' checkpoints completed. Finish the required exercises in order to mark the tutorial complete.';}
+        const completion=document.getElementById('ct-completion');
+        renderLesson(viewer,Array.isArray(initialBlocks)?initialBlocks:[],(n,total,current)=>{
+            const finished=total>0&&n===total;
+            if(completion)completion.hidden=!finished||current!==total-1;
+            if(complete){complete.disabled=!finished;if(hint)hint.textContent='All '+total+' parts completed. Save your tutorial completion.';}
         },viewer.dataset.completed==='1');
     }
 })();
