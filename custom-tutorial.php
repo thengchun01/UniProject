@@ -36,20 +36,20 @@ include __DIR__.'/includes/header.php';
     <?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
     <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
     <div class="ct-viewer-grid">
-        <aside class="ct-toolbox ct-outline"><h2>Lesson outline</h2><nav aria-label="Lesson outline" id="ct-outline"></nav><p>Use the on-screen piano, computer keyboard or connected MIDI device.</p></aside>
+        <aside class="ct-toolbox ct-outline"><h2>Lesson outline</h2><nav aria-label="Lesson outline" id="ct-outline"></nav><p>Complete each required piano checkpoint to unlock the following sections. Use the on-screen piano, computer keyboard or connected MIDI device.</p></aside>
         <div>
-            <div class="ct-lesson-blocks" id="ct-viewer-content"></div>
+            <div class="ct-lesson-blocks" id="ct-viewer-content" data-completed="<?= $completed?'1':'0' ?>"></div>
             <?php if($canComplete): ?>
                 <form method="post" class="ct-completion" id="ct-completion">
                     <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="revision" value="<?= (int)$lesson['revision'] ?>">
-                    <div><h2><?= $completed?'Tutorial completed':'Finish this tutorial' ?></h2><p id="ct-completion-hint"><?= $completed?'You can review the lesson anytime.':'Try the piano exercises, then mark this lesson complete. Completion is separate from Studio rewards.' ?></p></div>
+                    <div><h2><?= $completed?'Tutorial completed':'Finish this tutorial' ?></h2><p id="ct-completion-hint"><?= $completed?'You can review the lesson anytime.':'Complete the required piano checkpoints in order, then mark this lesson complete. Completion is separate from Studio rewards.' ?></p></div>
                     <?php if(!$completed): ?><button class="ct-btn ct-primary" type="submit" id="ct-complete-btn" disabled>Mark complete</button><?php endif; ?>
                 </form>
             <?php endif; ?>
         </div>
     </div>
     <script type="application/json" id="ct-initial"><?= json_encode($blocks,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-    <noscript><p class="alert error">Enable JavaScript for interactive lesson content.</p><?php foreach($blocks as $b): ?><h2><?= e($b['title']??'') ?></h2><p><?= e($b['text']??$b['notation']??'') ?></p><?php endforeach; ?></noscript>
+    <noscript><p class="alert error">Enable JavaScript to view this interactive tutorial and complete its required exercises.</p></noscript>
     <script defer src="<?= e(url_path('assets/js/tutorial-score.js').'?v='.filemtime(__DIR__.'/assets/js/tutorial-score.js')) ?>"></script>
     <script defer src="<?= e(url_path('assets/js/custom-tutorial.js').'?v='.filemtime(__DIR__.'/assets/js/custom-tutorial.js')) ?>"></script>
 </section>
