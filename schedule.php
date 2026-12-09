@@ -662,6 +662,7 @@ function sched_qs(array $overrides): string
     $base = [
         'month' => $_GET['month'] ?? date('Y-m'),
         'week' => $_GET['week'] ?? '',
+        'class_search' => $_GET['class_search'] ?? '',
         'status' => $_GET['status'] ?? '',
         'teacher_id' => $_GET['teacher_id'] ?? '',
         'student_id' => $_GET['student_id'] ?? '',
@@ -935,9 +936,9 @@ include __DIR__ . '/includes/header.php';
         </div>
         <div class="sched-class-tools">
             <label class="sched-class-search">Search classes
-                <input type="search" id="schedClassSearch" placeholder="Search title, teacher, student…" autocomplete="off">
+                <input type="search" id="schedClassSearch" form="schedule-class-filters" name="class_search" value="<?= e((string)($_GET['class_search'] ?? '')) ?>" placeholder="Search title, teacher, student…" autocomplete="off">
             </label>
-            <form class="sched-filter-form sched-class-filter-form" method="get" action="<?= e(url_path('schedule.php')); ?>">
+            <form id="schedule-class-filters" class="sched-filter-form sched-class-filter-form" method="get" action="<?= e(url_path('schedule.php')); ?>">
                 <input type="hidden" name="month" value="<?= e($month) ?>">
                 <input type="hidden" name="week" value="<?= e($weekMonday) ?>">
                 <label>Status
@@ -987,13 +988,14 @@ include __DIR__ . '/includes/header.php';
                 <?php endif; ?>
                 <div class="sched-class-filter-actions">
                     <button type="submit" class="btn secondary-btn">Apply</button>
-                    <a class="text-button" href="<?= e(url_path('schedule.php?' . sched_qs(['status' => '', 'teacher_id' => '', 'student_id' => '', 'course_id' => '']))) ?>">Clear</a>
+                    <a class="text-button" href="<?= e(url_path('schedule.php?' . sched_qs(['status' => '', 'teacher_id' => '', 'student_id' => '', 'course_id' => '', 'class_search' => '']))) ?>">Clear</a>
                 </div>
             </form>
         </div>
         <?php if ($monthGroupIds === []): ?>
             <p class="sched-empty" style="text-align:left;">No classes this month.</p>
         <?php else: ?>
+            <p class="sched-empty" id="class-search-empty" hidden>No classes match your search. <button type="button" id="clear-class-search">Clear search</button></p>
             <div class="sched-table-scroll">
             <table class="sched-class-table sched-sortable">
                 <thead><tr>
@@ -2980,12 +2982,24 @@ include __DIR__ . '/includes/header.php';
     });
     var classSearch = document.getElementById('schedClassSearch');
     if (classSearch) {
-        classSearch.addEventListener('input', function () {
+        function filterClasses() {
             var q = classSearch.value.trim().toLowerCase();
-            document.querySelectorAll('.sched-class-table tbody tr').forEach(function (row) {
-                row.hidden = (row.innerText || row.textContent || '').toLowerCase().indexOf(q) === -1;
+            var rows = document.querySelectorAll('.sched-class-table tbody tr');
+            var count = 0;
+            rows.forEach(function (row) {
+                row.hidden = !row.textContent.toLowerCase().includes(q);
+                if (!row.hidden) count++;
             });
+            var empty = document.getElementById('class-search-empty');
+            if (empty) empty.hidden = count > 0;
+        }
+        classSearch.addEventListener('input', filterClasses);
+        document.getElementById('clear-class-search')?.addEventListener('click', function () {
+            classSearch.value = '';
+            filterClasses();
+            classSearch.focus();
         });
+        filterClasses();
     }
 
     // Month navigation preserves the current viewport, unlike explicit week
