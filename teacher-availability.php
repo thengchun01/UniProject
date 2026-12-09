@@ -78,8 +78,10 @@ $availability=$availabilityByTeacher[$teacherId]??[];
 $courseCounts=[];
 $permissions=[];$pending=[];
 if($ready){
-    $q=$db->prepare('SELECT c.course_id,c.course_name,c.is_active,ct.status,ct.requested_at FROM courses c LEFT JOIN course_teachers ct ON ct.course_id=c.course_id AND ct.teacher_id=? WHERE c.is_active=1 OR ct.status IS NOT NULL ORDER BY c.course_name');
+    if($teacherId){
+    $q=$db->prepare('SELECT c.course_id,c.course_name,c.is_active,ct.status,ct.requested_at FROM courses c LEFT JOIN course_teachers ct ON ct.course_id=c.course_id AND ct.teacher_id=? WHERE c.is_active=1 OR ct.status IS NOT NULL ORDER BY CASE ct.status WHEN \'APPROVED\' THEN 0 WHEN \'PENDING\' THEN 1 ELSE 2 END, c.course_name');
     $q->execute([$teacherId]);$permissions=$q->fetchAll(PDO::FETCH_ASSOC);
+    }
     $countQuery=$db->prepare("SELECT ct.teacher_id, SUM(CASE WHEN ct.status='APPROVED' AND c.is_active=1 THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN ct.status='PENDING' THEN 1 ELSE 0 END) AS pending FROM course_teachers ct JOIN courses c ON c.course_id=ct.course_id".($admin?'':' WHERE ct.teacher_id=?')." GROUP BY ct.teacher_id");
     $countQuery->execute($admin?[]:[$uid]);
     foreach($countQuery->fetchAll(PDO::FETCH_ASSOC) as $count)$courseCounts[(int)$count['teacher_id']]=$count;
@@ -93,8 +95,8 @@ $pageTitle=$admin?'Teacher Availability':'My Availability';include __DIR__.'/inc
 <link rel="stylesheet" href="<?= e(url_path('assets/css/availability.css').'?v='.filemtime(__DIR__.'/assets/css/availability.css')) ?>">
 <section class="courses-page teacher-availability-page">
     <div class="courses-heading"><div><p class="courses-eyebrow">TEACHING MANAGEMENT</p><h1><?= $admin?'Teacher availability':'My availability' ?></h1><p>Review weekly teaching hours and course permissions. Select a teacher to manage their availability and teaching courses.</p></div></div>
-    <?php if($error): ?><div class="courses-alert error"><?= e($error) ?></div><?php endif; ?>
-    <?php if($message): ?><div class="courses-alert success"><?= e($message) ?></div><?php endif; ?>
+    <?php if($error&&!$selectedTeacher): ?><div class="courses-alert error" role="alert"><?= e($error) ?></div><?php endif; ?>
+    <?php if($message&&!$selectedTeacher): ?><div class="courses-alert success" role="status"><?= e($message) ?></div><?php endif; ?>
     <?php if(!$ready): ?><div class="courses-alert error">Run <code>database/teacher_course_permissions.sql</code> in phpMyAdmin to enable teaching course approval.</div><?php endif; ?>
     <?php if($admin&&$pending): ?>
     <section class="courses-panel"><div class="courses-panel-title"><div><h2>Teaching course requests</h2><p><?= count($pending) ?> awaiting approval</p></div></div>
@@ -131,7 +133,7 @@ $pageTitle=$admin?'Teacher Availability':'My Availability';include __DIR__.'/inc
                     <span class="availability-day<?= $dow===7?' is-closed':($windows?' has-hours':'') ?>">
                         <strong><?= e(substr($name,0,3)) ?></strong>
                         <?php if($dow===7): ?><span>Closed</span>
-                        <?php elseif(!$windows): ?><span>—</span>
+                        <?php elseif(!$windows): ?><span aria-label="No hours set">—</span>
                         <?php else: foreach($windows as $window): ?><span class="availability-hours"><?= e($window['start'].'–'.$window['end']) ?></span><?php endforeach; endif; ?>
                     </span>
                     <?php endforeach; ?>
@@ -141,7 +143,7 @@ $pageTitle=$admin?'Teacher Availability':'My Availability';include __DIR__.'/inc
             <?php endforeach; ?>
         </div>
         <p class="course-request-empty" id="availability-no-matches" hidden>No teachers match your search.</p>
-        <p class="course-muted">These are declared weekly working hours, not live free slots. Course request approval checks existing class clashes separately.</p>
+        <p class="course-muted">These are declared weekly working hours, not live free slots. Course requests use hours and course permissions to recommend teachers; actual timetable clashes are checked separately.</p>
         <?php endif; ?>
     </section>
     <?php if($selectedTeacher): ?>
@@ -151,7 +153,9 @@ $pageTitle=$admin?'Teacher Availability':'My Availability';include __DIR__.'/inc
             <a class="course-secondary-btn availability-close" href="<?= e(url_path('teacher-availability.php')) ?>" id="availability-close" aria-label="Close teacher details"><?= psm_icon('close') ?></a>
         </header>
         <div class="availability-drawer-body">
-        <section class="courses-panel"><div class="courses-panel-title"><div><h2><?= $admin?'Courses this teacher can teach':'Courses I can teach' ?></h2><p><?= $admin?'Assign courses directly or review teaching requests.':'Request permission to teach a course. Only approved courses can receive new student requests.' ?></p></div></div>
+        <?php if($error): ?><div class="courses-alert error" role="alert"><?= e($error) ?></div><?php endif; ?>
+        <?php if($message): ?><div class="courses-alert success" role="status"><?= e($message) ?></div><?php endif; ?>
+        <section class="courses-panel"><div class="courses-panel-title"><div><h2><?= $admin?'Teaching courses':'My teaching courses' ?></h2><p><?= $admin?'Approved courses are listed first. Assign courses or review pending requests.':'Approved courses are listed first. Request teaching permission for other courses.' ?></p></div></div>
         <?php if($ready): ?><div class="teacher-permission-list">
             <?php foreach($permissions as $c): $state=$c['status']??'NOT ASSIGNED'; ?><form method="post" class="teacher-permission-row">
                 <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="teacher_id" value="<?= $teacherId ?>"><input type="hidden" name="course_id" value="<?= (int)$c['course_id'] ?>">
@@ -174,7 +178,7 @@ $pageTitle=$admin?'Teacher Availability':'My Availability';include __DIR__.'/inc
                 </div>
                 <template id="teacher-availability-template"><div class="teacher-availability-row"><label>Day<select name="dow[]"><?php foreach($days as $n=>$name): ?><option value="<?= $n ?>"><?= e($name) ?></option><?php endforeach; ?></select></label><label>From<input type="time" name="start[]" step="900" value="09:00" required></label><label>To<input type="time" name="end[]" step="900" value="12:00" required></label><button type="button" class="course-secondary-btn" data-remove-availability aria-label="Remove period">×</button></div></template>
                 <div class="teacher-form-actions"><button type="button" class="course-secondary-btn" id="teacher-add-period">＋ Add period</button><button class="course-primary-btn" type="submit">Save availability</button></div>
-                <p class="course-muted">An empty availability list means no confirmed availability for new course requests. Changes do not cancel existing classes.</p>
+                <p class="course-muted">An empty availability list means no confirmed teaching hours. Changes do not cancel existing classes.</p>
             </form>
             </details>
         </section>
@@ -201,6 +205,7 @@ $pageTitle=$admin?'Teacher Availability':'My Availability';include __DIR__.'/inc
     if(drawer&&typeof drawer.showModal==='function'){
         drawer.removeAttribute('open');
         drawer.showModal();
+        close?.focus({preventScroll:true});
         drawer.addEventListener('close',()=>{
             const selected=document.querySelector('.availability-row.is-selected');
             if(selected){selected.classList.remove('is-selected');selected.removeAttribute('aria-current');}
