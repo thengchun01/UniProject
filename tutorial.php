@@ -64,7 +64,7 @@ if (isset($tutorialManager)) {
     </div>
 
     <?php if($currentUser): $canAuthor=in_array(normalize_role($currentUser['role']??''),['ADMIN','TEACHER'],true); ?>
-    <section class="ct-tutorial-entry ct-page-entry"><div><h2><?= $canAuthor?'Custom tutorials':'My teacher tutorials' ?></h2><p><?= $canAuthor?'Build and publish interactive lessons using text, music sheets and piano widgets.':'Explore additional lessons shared with you.' ?></p></div><div class="ct-actions"><a class="ct-btn" href="<?= e(url_path('custom-tutorials.php')) ?>">Tutorial library</a><?php if($canAuthor): ?><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php')) ?>">＋ Create tutorial</a><?php endif; ?></div></section>
+    <section class="ct-tutorial-entry ct-page-entry"><div><h2><?= $canAuthor?'Custom tutorials':'My teacher tutorials' ?></h2><p><?= $canAuthor?'Build and publish interactive lessons using text, images and music sheets with optional piano practice.':'Explore additional lessons shared with you.' ?></p></div><div class="ct-actions"><a class="ct-btn" href="<?= e(url_path('custom-tutorials.php')) ?>">Tutorial library</a><?php if($canAuthor): ?><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php')) ?>">＋ Create tutorial</a><?php endif; ?></div></section>
     <?php endif; ?>
 
     <?php if (empty($tutorials)): ?>
