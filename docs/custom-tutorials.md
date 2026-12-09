@@ -18,8 +18,13 @@ Draft deletion also removes its completion records.
 
 ## Lesson ordering and parts
 
-The built-in and custom tutorial catalogs share numbered lesson cards and
-collection navigation. Custom lessons are grouped by author. Staff can set
+Main and Custom share numbered lesson cards and collection navigation.
+Students see the Custom tab and gain access to its lessons and image widgets
+only when every Main curriculum section is completed (100%). Guests have no
+Custom access. Teachers and administrators retain authoring and preview access
+regardless of progress. The server checks this prerequisite for the catalog,
+lesson viewer, completion submission and protected images. Existing custom
+completion records are retained if the Main curriculum later grows. Custom lessons are grouped by author. Staff can set
 an order from 1–9999 in the library or builder; lower values appear first,
 with 0 (automatic) after explicitly ordered lessons and creation ID breaking
 ties. Drafts do not consume published lesson numbers. Direct library reorder
