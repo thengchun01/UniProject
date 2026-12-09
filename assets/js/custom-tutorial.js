@@ -511,6 +511,7 @@
         previewButton.addEventListener('click',()=>{
             previewing=!previewing;previewButton.textContent=previewing?'Return to editor':'Preview';previewButton.setAttribute('aria-pressed',String(previewing));
             list.hidden=previewing;empty.hidden=previewing||blocks.length>0;preview.hidden=!previewing;
+            if(editorOutline)editorOutline.parentElement.hidden=previewing||!blocks.length;
             addButtons.forEach(b=>b.disabled=previewing||blocks.length>=40||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)));
             if(previewing)renderLesson(document.getElementById('ct-preview-content'),blocks);
             else deactivate();
