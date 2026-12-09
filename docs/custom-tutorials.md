@@ -5,7 +5,9 @@
 Import database/custom_tutorials.sql after database/psm_schema.sql and the lessons migration.
 The migration is additive and idempotent; no existing tutorial tables are modified.
 The new tables have foreign keys to users and use the existing signed integer user IDs.
-Re-import the same SQL file on an existing installation to create custom_tutorial_images.
+Re-import the same SQL file on an existing installation to create custom_tutorial_images
+and add the optional order_index column. The catalog works in stable creation
+order within each author collection before the ordering migration.
 
 ## Workflow
 
@@ -13,6 +15,25 @@ Open Studio > Tutorials > Custom tutorials > Create tutorial. Admins may edit
 all authored tutorials; teachers may create/edit their own. Save a draft, preview
 unsaved blocks, then publish. A published tutorial can be returned to draft.
 Draft deletion also removes its completion records.
+
+## Lesson ordering and parts
+
+The built-in and custom tutorial catalogs share numbered lesson cards and
+collection navigation. Custom lessons are grouped by author. Staff can set
+an order from 1–9999 in the library or builder; lower values appear first,
+with 0 (automatic) after explicitly ordered lessons and creation ID breaking
+ties. Drafts do not consume published lesson numbers. Direct library reorder
+updates only the order metadata, not the tutorial revision or completion.
+Separate authors' lessons are not prerequisites of one another, and the custom
+catalog does not introduce locks between separate tutorials.
+
+Each widget is a numbered part. Use the builder's part index or existing
+move-up/down buttons to arrange parts. The learner sees one part at a time
+in the same sidebar and content pattern as built-in lessons. Next part marks
+a reading/free-play part complete; guided parts require their exercise first.
+Use Previous or unlocked sidebar entries to review earlier parts. All parts
+must be finished before saving tutorial completion. A saved completed tutorial
+can be reviewed in any order. Unfinished part progress is still in-page only.
 
 - Text: a title and plain text paragraphs (HTML is not interpreted).
 - Music sheet: a visual piano roll with A0–C8 pitches, up to 64 bars and
@@ -67,7 +88,7 @@ are awarded. A changed lesson revision invalidates the previous completion statu
 On a disposable database, import the migration and create a teacher, assigned
 student, unrelated student and admin. Verify draft privacy, direct-link access,
 publish/unpublish, teacher ownership, all-learner admin lessons, invalid notation,
-widget ordering, preview, image validation and authorization, score chords and rests,
+author lesson ordering, one-part navigation, widget ordering, preview, image validation and authorization, score chords and rests,
 roll drag/resize, multiple music widgets with piano enabled, MIDI and touch, completion,
 revision conflict handling and both themes. Keep the built-in progression and
 shop balances unchanged. The existing VexFlow and Tone.js libraries are reused.
