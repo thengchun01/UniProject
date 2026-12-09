@@ -34,16 +34,21 @@ Draft deletion also removes its completion records.
   and served only to authorized viewers; replacement/removal is transactional.
   PHP upload_max_filesize and post_max_size must permit the chosen files.
   If a save fails, reselect new files before retrying.
-- Piano: free play if the sequence is blank; otherwise play each specified
-  note in order. Example C4 D4 E4 G4. The starting octave, key labels and
-  target hints are configurable. The range expands to contain expected notes.
-  Open one piano widget at a time; use mouse/touch, focused computer keyboard
-  with the user's key mapping, or connected MIDI. The exercise checks pitch order
-  only, not rhythm or note length. Enable music sheet to display its existing
-  sequence as quarter notes in the selected clef. Add a non-empty sequence before
-  publishing with music sheet enabled. With both options off, widgets retain
-  their original standalone behavior. Linked exercises count toward custom
-  tutorial completion; no changes to core curriculum rewards or schema.
+- Piano: new widgets default to unrestricted free play across all 88 pitches
+  (A0–C8). Starting view only sets the initially visible octave. The author can
+  try a free piano directly in the builder. Students use mouse/touch, focused
+  computer keyboard with their key mapping, or a connected MIDI device.
+  Enable sequencer to draw notes and chords visually and turn on guided pitch
+  practice. Enable music sheet independently to show notation from the same
+  piano roll; with sequencer practice disabled, it is a reference score and
+  students play freely. Both switches share one score; turning them off retains
+  notes for later editing. No typed note sequence is needed. Legacy saved
+  piano sequences are converted to quarter-note roll events when edited;
+  existing guided lessons retain their original mode. The score preserves
+  note durations and rests, but exercises assess pitch/chords rather than
+  rhythm. Only enabled guided exercises count toward custom completion.
+  A nonempty roll is required to publish with either optional feature enabled.
+  No changes to the built-in curriculum rewards or database schema.
 
 Admins create lessons for all signed-in learners. Teacher-authored lessons are
 visible to students with non-cancelled classes assigned to that author from the
