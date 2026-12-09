@@ -38,16 +38,19 @@ Draft deletion also removes its completion records.
   (A0–C8). Starting view only sets the initially visible octave. The author can
   try a free piano directly in the builder. Students use mouse/touch, focused
   computer keyboard with their key mapping, or a connected MIDI device.
-  Enable sequencer to draw notes and chords visually and turn on guided pitch
-  practice. Enable music sheet independently to show notation from the same
-  piano roll; with sequencer practice disabled, it is a reference score and
-  students play freely. Both switches share one score; turning them off retains
-  notes for later editing. No typed note sequence is needed. Legacy saved
+  Add composition opens the visual sequencer. Show music sheet independently
+  displays notation from the composition; Enable guided practice independently
+  makes the correct notes and chords required for exercise completion. With both
+  options off, the composition is author-only and students play freely.
+  Disabling the composition hides both student-facing features without deleting
+  notes or their selected options. Re-enabling restores them. The editor shows
+  the resulting student mode. No typed note sequence is needed. Legacy saved
   piano sequences are converted to quarter-note roll events when edited;
-  existing guided lessons retain their original mode. The score preserves
-  note durations and rests, but exercises assess pitch/chords rather than
-  rhythm. Only enabled guided exercises count toward custom completion.
-  A nonempty roll is required to publish with either optional feature enabled.
+  existing guided lessons and reference sheets retain their original mode.
+  The score preserves note durations and rests, but exercises assess pitch and
+  chords rather than rhythm. Only enabled guided exercises count toward custom
+  completion. A nonempty roll is required to publish with either student-facing
+  option enabled while composition is enabled.
   No changes to the built-in curriculum rewards or database schema.
 
 Admins create lessons for all signed-in learners. Teacher-authored lessons are
