@@ -1967,14 +1967,14 @@ html[data-theme="dark"] .panel h2,
 html[data-theme="dark"] .panel h3,
 html[data-theme="dark"] .panel p,
 html[data-theme="dark"] .form-panel label { color: var(--text-color); }
-html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert)),
+html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert,.ct-roll-key,.ct-roll-note)),
 html[data-theme="dark"] .btn.secondary-btn,
 html[data-theme="dark"] .text-button.secondary {
     background-color: #302a3b;
     color: #f4f1fa;
     border-color: #51465f;
 }
-html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert)):hover,
+html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert,.ct-roll-key,.ct-roll-note)):hover,
 html[data-theme="dark"] .btn.secondary-btn:hover {
     background-color: #40344f;
     color: #fff;
