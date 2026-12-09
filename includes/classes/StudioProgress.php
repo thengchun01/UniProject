@@ -1,6 +1,11 @@
 <?php
 final class StudioProgress {
-    const SLOT_COST=30, SONG_COST=6, GAME_COST=40, SECTION_REWARD=10;
+    const RHYTHM_REWARD = 5;
+    const MINI_GAME_REWARD = 2;
+    const SECTION_REWARD = self::MINI_GAME_REWARD;
+    const SONG_COST = 4 * self::RHYTHM_REWARD;
+    const SLOT_COST = 5 * self::RHYTHM_REWARD;
+    const GAME_COST = 40;
     const GAMES=['recognition','identify','car_race'];
     public static function uid(): int { return (int)($_SESSION['user_id'] ?? 0); }
     // Session-scoped preview: verify the active account and its current role.
@@ -69,10 +74,24 @@ final class StudioProgress {
     public static function unlocked(PDO $db,int $uid,string $type,string $key): bool {
         $q=$db->prepare('SELECT 1 FROM studio_unlocks WHERE user_id=? AND item_type=? AND item_key=?');$q->execute([$uid,$type,$key]);return (bool)$q->fetchColumn();
     }
+    public static function starterSong(PDO $db): ?array {
+        // Prefer the introductory piece, falling back to the oldest playable song.
+        static $starter = [];
+        $key = spl_object_id($db);
+        if (!array_key_exists($key, $starter)) {
+            $row = $db->query("SELECT s.song_id, s.song_name FROM song s
+                WHERE EXISTS (SELECT 1 FROM midi_file m WHERE m.song_id=s.song_id
+                    AND (COALESCE(m.file_path,'')<>'' OR COALESCE(m.notes,'')<>''))
+                ORDER BY (LOWER(TRIM(s.song_name))='mary had a little lamb') DESC, s.song_id
+                LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+            $starter[$key] = $row ?: null;
+        }
+        return $starter[$key];
+    }
     public static function songAllowed(PDO $db,int $uid,int $song): bool {
-        if(!$uid||!self::gateAllowed($db,$uid,'song'))return false;
-        $q=$db->prepare('SELECT song_name FROM song WHERE song_id=?');$q->execute([$song]);$name=$q->fetchColumn();
-        return $name!==false && (self::adminPreview($uid)||strcasecmp(trim($name),'Mary Had a Little Lamb')===0||self::unlocked($db,$uid,'song',(string)$song));
+        if ($song <= 0 || !$uid || !self::gateAllowed($db,$uid,'song')) return false;
+        return self::adminPreview($uid) || $song === (int)(self::starterSong($db)['song_id'] ?? 0)
+            || self::unlocked($db,$uid,'song',(string)$song);
     }
     public static function gameAllowed(PDO $db,int $uid,string $game): bool {
         global $classroomManager,$userManager;
