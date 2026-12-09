@@ -202,3 +202,14 @@ html[data-theme="dark"] .ct-checkpoint-state[data-state=success]{color:#86efac;b
 html[data-theme="dark"] .ct-page .ct-outline-step{background:transparent;color:var(--text-color);border-color:transparent}
 html[data-theme="dark"] .ct-page .ct-outline-step:is(:hover,:focus-visible):not(:disabled){background:var(--bg-color);color:var(--text-color);border-color:var(--border-color)}
 html[data-theme="dark"] .ct-page .ct-outline-step:disabled{color:var(--text-muted);background:transparent}
+
+
+/* Consolidated music widget: display and practice choices stay together. */
+.ct-music-piano-settings{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr);align-items:center}
+.ct-music-piano-settings[hidden],.ct-piano-guide-settings[hidden]{display:none!important}
+.ct-music-piano-settings>.ct-practice-host,.ct-piano-guide-settings{grid-column:1/-1;min-width:0}
+.ct-piano-guide-settings>.ct-check{min-height:32px}
+.ct-music-piano-settings>.ct-btn{justify-self:start}
+.ct-music-piano-settings>.ct-practice-host:empty{display:none}
+@media(max-width:850px){.ct-toolbox:not(.ct-outline){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:500px){.ct-toolbox:not(.ct-outline){grid-template-columns:repeat(3,minmax(0,1fr))}.ct-music-piano-settings{grid-template-columns:minmax(0,1fr)}}
