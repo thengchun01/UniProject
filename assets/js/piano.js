@@ -29,7 +29,7 @@
         return window.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     }
 
-    function syncActivityToDatabase(payload) {
+    function syncActivityToDatabase(payload, target) {
         if (!window.PSM_CONFIG?.isLoggedIn || !window.PSM_CONFIG?.apiBase || !payload) return;
         
         // Game activity is saved together with XP by the score endpoint.
@@ -53,19 +53,10 @@
                 duration: payload.duration_seconds || 0
             };
             
-            fetch(window.PSM_CONFIG.apiBase + "/save_game_score.php", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(scorePayload)
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success && !data.duplicate) {
-                    showGameXpToast(data.xp_gained, data.level_up, data.level, data.new_high_score);
-                    if(data.tokens_gained>0 && window.PSMModal) PSMModal.toast('+'+data.tokens_gained+' Music Tokens','success');
-                }
-            })
-            .catch(() => {});
+            StudioRound.saveResult(target, window.PSM_CONFIG.apiBase + "/save_game_score.php", scorePayload, data => {
+                showGameXpToast(data.xp_gained, data.level_up, data.level, data.new_high_score);
+                if (data.tokens_gained > 0 && window.PSMModal) PSMModal.toast('+'+data.tokens_gained+' Music Tokens','success');
+            });
         }
     }
 
@@ -3567,7 +3558,7 @@
                     cards_solved:solved,total_cards:total,notes_per_card:1,mistakes:misses,
                     correct:solved,total_rounds:total,mode:staffMode?"note":"key"},
                 details:{cards:cards.map(midiName),attempts}
-            });
+            }, el("report"));
         }
         // Build once: shared piano touch listeners retain their original callbacks.
         createPianoKeys(piano, {start:low,end:high,centered:true,showLabels:true,onDown:noteOn,onUp:noteOff});
