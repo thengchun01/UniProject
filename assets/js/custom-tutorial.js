@@ -310,6 +310,7 @@
                     if(b.type==='sheet'||b.type==='piano')parseNotes(b.notation,b.type==='sheet');
                 });
                 if(event.submitter?.value==='draft'&&event.submitter.textContent.includes('Unpublish')&&!confirm('Unpublish this tutorial? Students will no longer have access.')){event.preventDefault();return;}
+                if(publish&&dirty&&form.dataset.published==='1'&&!confirm('Publish these changes? Students will need to complete the revised lesson again.')){event.preventDefault();return;}
                 target.value=JSON.stringify(blocks.map(({notes,...rest})=>rest));
                 dirty=false;
             }catch(error){event.preventDefault();alert(error.message);}
