@@ -45,9 +45,9 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             FROM midi_file m JOIN song s ON s.song_id=m.song_id
             LEFT JOIN studio_unlocks u ON u.user_id=? AND u.item_type='song' AND u.item_key=CAST(s.song_id AS CHAR)
             WHERE (m.file_path IS NOT NULL AND m.file_path<>'' OR m.notes IS NOT NULL AND m.notes<>'')
-            AND (?=1 OR u.user_id IS NOT NULL OR LOWER(TRIM(s.song_name))='mary had a little lamb')
+            AND (?=1 OR u.user_id IS NOT NULL OR s.song_id=?)
             ORDER BY s.song_name,m.file_name,m.midi_id");
-        $stmt->execute([StudioProgress::uid(),StudioProgress::adminPreview(StudioProgress::uid())?1:0]);
+        $stmt->execute([StudioProgress::uid(),StudioProgress::adminPreview(StudioProgress::uid())?1:0,(int)(StudioProgress::starterSong(db())['song_id'] ?? 0)]);
         $availablePieces=$stmt->fetchAll(PDO::FETCH_ASSOC);
     }catch(Throwable $e){$availablePieces=[];}
 }
