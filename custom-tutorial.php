@@ -50,6 +50,7 @@ include __DIR__.'/includes/header.php';
     </div>
     <script type="application/json" id="ct-initial"><?= json_encode($blocks,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
     <noscript><p class="alert error">Enable JavaScript for interactive lesson content.</p><?php foreach($blocks as $b): ?><h2><?= e($b['title']??'') ?></h2><p><?= e($b['text']??$b['notation']??'') ?></p><?php endforeach; ?></noscript>
+    <script defer src="<?= e(url_path('assets/js/tutorial-score.js').'?v='.filemtime(__DIR__.'/assets/js/tutorial-score.js')) ?>"></script>
     <script defer src="<?= e(url_path('assets/js/custom-tutorial.js').'?v='.filemtime(__DIR__.'/assets/js/custom-tutorial.js')) ?>"></script>
 </section>
 <?php include __DIR__.'/includes/footer.php'; ?>
