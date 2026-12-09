@@ -811,7 +811,7 @@ include __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <div class="table-wrapper">
-        <table class="data-table modern-table">
+        <table class="data-table modern-table txn-ledger">
             <thead>
                 <tr>
                     <th>ID</th>
@@ -823,13 +823,13 @@ include __DIR__ . '/includes/header.php';
                     <th>Student</th>
                     <?php endif; ?>
                     <th>Fee (RM)</th>
-                    <th>Payment</th>
+                    <?php if ($role !== 'TEACHER'): ?><th>Payment</th><?php endif; ?>
                     <?php if ($role === 'ADMIN'): ?><th>Actions</th><?php endif; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($displayCombos)): ?>
-                    <tr><td colspan="<?= $role === 'ADMIN' ? 9 : ($role === 'STUDENT' ? 5 : 8) ?>">No transactions match this filter.</td></tr>
+                    <tr><td colspan="<?= $role === 'ADMIN' ? 9 : ($role === 'STUDENT' ? 5 : 7) ?>">No transactions match this filter.</td></tr>
                 <?php else: ?>
                     <?php foreach ($displayCombos as $ckey => $c): ?>
                         <?php
@@ -842,11 +842,11 @@ include __DIR__ . '/includes/header.php';
                         $commissionAlreadyShown=$commissionId&&isset($renderedCommissions[$commissionId]);
                         ?>
                         <tr>
-                            <td><?= $c['fee_id'] !== null ? (int) $c['fee_id'] : '—' ?></td>
-                            <td><strong><?= e($clsName) ?></strong><?php if (!empty($c['lesson_title'])): ?><br><span style="color:#64748b;font-size:12px;">Title: <?= e($c['lesson_title']) ?></span><?php endif; ?><br><span style="color:#666;font-size:12px;"><?= e($clsLabel) ?> · <?= e($c['month']) ?> · <?= count($c['lessons']) ?> lesson<?= count($c['lessons']) === 1 ? '' : 's' ?></span></td>
-                            <td><?= e($c['tname']) ?><?= $c['tid'] > 0 ? ' <span style="color:#666;font-size:12px;">#' . (int) $c['tid'] . '</span>' : '' ?></td>
+                            <td data-label="ID"><div class="txn-cell-content"><?= $c['fee_id'] !== null ? (int) $c['fee_id'] : '—' ?></div></td>
+                            <td data-label="Class"><div class="txn-cell-content"><strong><?= e($clsName) ?></strong><?php if (!empty($c['lesson_title'])): ?><br><span style="color:#64748b;font-size:12px;">Title: <?= e($c['lesson_title']) ?></span><?php endif; ?><br><span style="color:#666;font-size:12px;"><?= e($clsLabel) ?> · <?= e($c['month']) ?> · <?= count($c['lessons']) ?> lesson<?= count($c['lessons']) === 1 ? '' : 's' ?></span></div></td>
+                            <td data-label="Teacher"><div class="txn-cell-content"><?= e($c['tname']) ?><?= $c['tid'] > 0 ? ' <span style="color:#666;font-size:12px;">#' . (int) $c['tid'] . '</span>' : '' ?></div></td>
                             <?php if ($role !== 'STUDENT'): ?>
-                            <td>
+                            <td data-label="Commission amount"><div class="txn-cell-content">
                                 <?php if ($commissionAlreadyShown): ?>
                                     <span class="txn-status-label is-neutral">—</span>
                                 <?php elseif ($role === 'ADMIN' && $c['g'] !== ''): ?>
@@ -861,8 +861,8 @@ include __DIR__ . '/includes/header.php';
                                     <span class="txn-commission-value">RM <?= e(number_format((float) $c['due'], 2)) ?></span>
                                 <?php endif; ?>
                                 <?php if(!$commissionAlreadyShown): ?><span class="txn-commission-note <?= ($c['commission_type_label'] ?? 'Percentage') === 'Fixed' ? 'is-fixed' : 'is-percentage' ?>"><?= e($c['commission_type_label'] ?? 'Percentage') ?></span><?php endif; ?>
-                            </td>
-                            <td>
+                            </div></td>
+                            <td data-label="Commission proof"><div class="txn-cell-content">
                                 <?php
                                 $monthly=$monthlyCommissionCache[(int)($c['proof_lesson_id']??0)]??['id'=>0,'state'=>'UNPAID','proof'=>null,'proofs'=>[]];
                                 $commissionId=(int)$monthly['id'];
@@ -878,10 +878,10 @@ include __DIR__ . '/includes/header.php';
                                     }
                                 }
                                 ?>
-                            </td>
-                            <td><?= e($c['sname']) ?> <span style="color:#666;font-size:12px;">#<?= (int) $c['sid'] ?></span></td>
+                            </div></td>
+                            <td data-label="Student"><div class="txn-cell-content"><?= e($c['sname']) ?> <span style="color:#666;font-size:12px;">#<?= (int) $c['sid'] ?></span></div></td>
                             <?php endif; ?>
-                            <td>
+                            <td data-label="Fee"><div class="txn-cell-content">
                                 <?php if ($role === 'ADMIN'): ?>
                                     <div class="txn-fee-editor">
                                         <input type="number" class="sched-fee-input" style="width:90px;" min="0" step="0.01" value="<?= e($c['amount'] !== null ? number_format((float)$c['amount'],2,'.','') : '') ?>" placeholder="0.00" aria-label="Monthly fee in RM" data-mfee-amount data-group="<?= e($c['g']) ?>" data-sid="<?= (int) $c['sid'] ?>" data-month="<?= e($c['month']) ?>">
@@ -890,26 +890,33 @@ include __DIR__ . '/includes/header.php';
                                 <?php else: ?>
                                     <?= $c['amount'] !== null ? 'RM ' . e(number_format((float)$c['amount'],2)) : '—' ?>
                                 <?php endif; ?>
-                            </td>
-                            <td>
-                                <?php if ($role==='TEACHER'): ?>
-                                    <span class="txn-status-label is-neutral">—</span>
-                                <?php else:
-                                    txn_proof_control('MONTHLY_FEE',(int)($c['fee_id'] ?? 0),strtoupper((string)($c['mstatus'] ?? 'UNPAID')),$c['mproof'] ?? null,in_array($role,['ADMIN','STUDENT'],true),$role==='ADMIN');
-                                endif; ?>
-                            </td>
+                            </div></td>
+                            <?php if ($role!=='TEACHER'): ?><td data-label="Payment"><div class="txn-cell-content">
+                                <?php
+                                    txn_proof_control('MONTHLY_FEE',(int)($c['fee_id'] ?? 0),strtoupper((string)($c['mstatus'] ?? 'UNPAID')),$c['mproof'] ?? null,in_array($role,['ADMIN','STUDENT'],true),$role==='ADMIN'); ?>
+                            </div></td><?php endif; ?>
 
                             <?php if ($role === 'ADMIN'): ?>
-                            <td>
+                            <td data-label="Actions"><div class="txn-cell-content">
                                 <div class="txn-row-actions">
-                                    <a class="action-btn view-btn" style="text-decoration:none;" href="<?= e(url_path('schedule.php')) ?>">Details</a>
+                                    <?php
+                                    $scheduleQuery = ['month' => $c['month']];
+                                    $anchor = '';
+                                    if ($c['g'] !== '') {
+                                        $anchor = '#schedClassRow-' . substr(hash('sha256', $c['g']), 0, 16);
+                                    } elseif (!empty($c['proof_lesson_id'])) {
+                                        $scheduleQuery['lesson_id'] = (int)$c['proof_lesson_id'];
+                                        $anchor = '#schedEditForm';
+                                    }
+                                    ?>
+                                    <a class="action-btn view-btn" href="<?= e(url_path('schedule.php?' . http_build_query($scheduleQuery)) . $anchor) ?>">Details</a>
                                     <?php if ($c['fee_id'] !== null): ?>
                                         <button type="button" class="action-btn delete-btn" data-mfee-del data-feeid="<?= (int) $c['fee_id'] ?>">Delete class</button>
                                     <?php elseif (!empty($c['enrollment_id']) && !empty($c['proof_lesson_id'])): ?>
                                         <button type="button" class="action-btn delete-btn" data-txn-del="<?= (int) $c['enrollment_id'] ?>" data-lesson="<?= (int) $c['proof_lesson_id'] ?>" data-group="<?= e($c['g']) ?>">Delete class</button>
                                     <?php endif; ?>
                                 </div>
-                            </td>
+                            </div></td>
                             <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
