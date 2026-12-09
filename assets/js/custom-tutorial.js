@@ -238,9 +238,13 @@
         img.addEventListener('error',()=>{img.replaceWith(el('p','ct-muted','Image unavailable.'));});
         figure.append(img);if(block.caption)figure.append(el('figcaption','',block.caption));host.append(figure);
     }
-    function renderLesson(host,blocks,onProgress){
+    // The earliest unfinished required exercise is the only progression gate.
+    function firstCheckpoint(required,done){
+        return [...required].sort((a,b)=>a-b).find(index=>!done.has(index))??Infinity;
+    }
+    function renderLesson(host,blocks,onProgress,review=false){
         deactivate();host.replaceChildren();
-        const required=new Set(),done=new Set();
+        const required=new Set(),done=new Set(),sections=new Map();
         const outline=document.getElementById('ct-outline');
         if(outline)outline.replaceChildren();
         blocks.forEach((block,index)=>{
@@ -248,17 +252,48 @@
                 try{if(practiceGroups(block).length)required.add(index);}catch(e){required.add(index);}
             }
         });
-        function status(){onProgress?.(done.size,required.size);}
+        if(review)required.forEach(index=>done.add(index));
+        function status(){
+            const gate=firstCheckpoint(required,done);
+            for(const [index,section] of sections){
+                const locked=index>gate,passed=required.has(index)&&done.has(index);
+                section.content.hidden=locked;
+                section.content.inert=locked;
+                section.lock.hidden=!locked;
+                section.card.classList.toggle('ct-section-locked',locked);
+                section.card.classList.toggle('ct-section-passed',passed);
+                if(section.outline){
+                    section.outline.disabled=locked;
+                    section.outline.textContent=String(index+1)+'. '+section.title+(locked?' · Locked':passed?' · Completed':index===gate?' · Required':'');
+                }
+                if(section.state) {
+                    section.state.textContent=passed?'Checkpoint completed':'Required checkpoint · Finish to continue';
+                    section.state.dataset.state=passed?'success':'required';
+                }
+                if(section.next)section.next.hidden=!passed||index===blocks.length-1;
+            }
+            onProgress?.(done.size,required.size);
+        }
         blocks.forEach((block,index)=>{
             const type=types[block.type];if(!type)return;
             const card=el('section','ct-lesson-widget');card.id='ct-lesson-block-'+index;
             const heading=el('div','ct-widget-heading');
             heading.append(el('span','ct-widget-type',String(index+1).padStart(2,'0')+' · '+type),el('h2','',block.title||type));
             card.append(heading);
+            const content=el('div','ct-section-content'),lock=el('p','ct-section-lock','Complete the earlier required piano exercise to unlock this section.');
+            lock.hidden=true;
+            const section={card,content,lock,title:block.title||type,outline:null,state:null,next:null};
+            sections.set(index,section);
             if(outline){
-                const a=el('a','',String(index+1)+'. '+(block.title||type));a.href='#'+card.id;outline.append(a);
+                const nav=button(String(index+1)+'. '+section.title,()=>{card.scrollIntoView({block:'start'});heading.tabIndex=-1;heading.focus({preventScroll:true});},'ct-outline-step');
+                section.outline=nav;outline.append(nav);
             }
-            if(block.type==='text')card.append(el('p','ct-text-content',block.text||''));
+            if(required.has(index)){
+                section.state=el('p','ct-checkpoint-state');section.state.setAttribute('role','status');
+                content.append(section.state);
+            }
+            card.append(lock,content);
+            if(block.type==='text')content.append(el('p','ct-text-content',block.text||''));
             else if(block.type==='sheet'||block.type==='piano'){
                 const sheet=block.type==='sheet',linked=sheet?block.enable_piano===true:pianoSheetEnabled(block);
                 let markScore=()=>{};
@@ -269,27 +304,36 @@
                         try{if(Array.isArray(block.roll))window.TutorialScore.render(paper,block.roll,block.bars,block.clef==='bass'?'bass':'treble');else renderScore(paper,parseNotes(block.notation,true),block.clef==='bass'?'bass':'treble');}
                         catch(error){paper.replaceChildren(el('p','ct-score-error','Unable to render: '+error.message));}
                     }
-                    card.append(paper);
-                    if(sheet&&!linked&&!Array.isArray(block.roll))card.append(el('p','ct-notation',block.notation||''));
+                    content.append(paper);
+                    if(sheet&&!linked&&!Array.isArray(block.roll))content.append(el('p','ct-notation',block.notation||''));
                 }
                 if(!sheet||linked){
                     let notes=[];
                     try{notes=practiceGroups(block);}
-                    catch(error){card.append(el('p','ct-muted',error.message));host.append(card);return;}
+                    catch(error){content.append(el('p','ct-muted',error.message));host.append(card);return;}
                     let step=0;
                     const description=el('p','ct-muted',notes.length?(linked?'Follow the sheet and play the highlighted note or chord. Rests are skipped.':'Play each note in sequence.')+' '+notes.length+' step(s).':(linked?'Read the sheet and play freely. No required notes.':'Explore the virtual piano freely.'));
                     const playHost=el('div','ct-practice-host');
-                    if(!linked&&notes.length)card.append(el('p','ct-muted','Guided practice · Follow the target keys and feedback.'));
-                    const open=button('Open piano',()=>{
+                    if(!linked&&notes.length)content.append(el('p','ct-muted','Guided practice · Follow the target keys and feedback.'));
+                    const open=button(notes.length?'Start practice':'Open piano',()=>{
                         if(notes.length)markScore(step,true);
-                        mountPiano(playHost,open,block,notes,step,n=>{step=n;markScore(step,true);},()=>{done.add(index);open.textContent='Review piano';status();},()=>{step=0;markScore(0,true);done.delete(index);open.textContent='Open piano';status();});
+                        mountPiano(playHost,open,block,notes,step,n=>{step=n;markScore(step,true);},()=>{done.add(index);open.textContent='Review piano';status();},()=>{step=0;markScore(0,true);open.textContent=done.has(index)?'Review piano':'Start practice';status();});
                     },'ct-btn ct-primary');
-                    card.append(description);
-                    if(notes.some(group=>group.length>1))card.append(el('p','ct-muted','For chords, hold the keys together using your computer keyboard, a MIDI device or multi-touch. Release keys between steps.'));
-                    card.append(open,playHost);
+                    content.append(description);
+                    if(notes.some(group=>group.length>1))content.append(el('p','ct-muted','For chords, hold the keys together using your computer keyboard, a MIDI device or multi-touch. Release keys between steps.'));
+                    content.append(open,playHost);
                 }
             }else if(block.type==='image'){
-                const media=el('div','ct-image-view');showImage(media,block);card.append(media);
+                const media=el('div','ct-image-view');showImage(media,block);content.append(media);
+            }
+            if(required.has(index)){
+                section.next=button('Continue to next section →',()=>{
+                    const next=sections.get(index+1);
+                    if(!next||next.content.hidden)return;
+                    deactivate();next.card.scrollIntoView({block:'start'});next.card.tabIndex=-1;next.card.focus({preventScroll:true});
+                },'ct-btn ct-primary ct-next-section');
+                section.next.hidden=true;
+                content.append(section.next);
             }
             host.append(card);
         });
@@ -392,7 +436,7 @@
                         clefInput.addEventListener('input',refresh);
                     }catch(e){roll.append(el('p','ct-muted','Cannot load score: '+e.message));}
                     const panel=el('div','ct-linked-settings');
-                    panel.append(el('p','ct-muted','Students practise the notes and chords from this sheet. No duplicate sequence is needed.'),check(block,'hint','Highlight target keys'),check(block,'labels','Show key labels'));
+                    panel.append(el('p','ct-muted','Students practise the notes and chords from this sheet before unlocking the next section. No duplicate sequence is needed.'),check(block,'hint','Highlight target keys'),check(block,'labels','Show key labels'));
                     card.append(linkToggle(block,'enable_piano','＋ Enable piano','✓ Piano enabled · Disable',panel),panel);
                 }else if(block.type==='piano'){
                     const settings=el('div','ct-piano-settings');
@@ -409,7 +453,7 @@
                     const [clef,clefInput]=field(block,'clef','Clef','select',[['treble','Treble'],['bass','Bass']]);
                     sheetSettings.append(clef,el('p','ct-muted','Show the same composition as traditional notation.'));
                     const guideSettings=el('div','ct-composition-option-details');
-                    guideSettings.append(check(block,'hint','Highlight target keys'),el('p','ct-muted','Students must play the correct notes and chords to complete the exercise.'));
+                    guideSettings.append(check(block,'hint','Highlight target keys'),el('p','ct-muted','Students must play the correct notes and chords before the next tutorial section unlocks.'));
                     const mode=el('p','ct-composition-mode');mode.setAttribute('role','status');
                     options.append(el('strong','','Student experience'),notation,sheetSettings,guided,guideSettings,mode);
                     composition.append(head,roll,options);
@@ -490,7 +534,7 @@
     if(viewer){
         const complete=document.getElementById('ct-complete-btn'),hint=document.getElementById('ct-completion-hint');
         renderLesson(viewer,Array.isArray(initialBlocks)?initialBlocks:[],(n,total)=>{
-            if(complete){complete.disabled=n!==total;if(hint&&total)hint.textContent=n+' of '+total+' piano exercises completed. Finish all exercises to mark the tutorial complete.';}
-        });
+            if(complete){complete.disabled=n!==total;if(hint&&total)hint.textContent=n+' of '+total+' checkpoints completed. Finish the required exercises in order to mark the tutorial complete.';}
+        },viewer.dataset.completed==='1');
     }
 })();
