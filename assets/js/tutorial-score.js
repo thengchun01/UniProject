@@ -52,12 +52,16 @@
         }
         return measures;
     }
+    function practiceSteps(notes,bars){
+        return events(notes,bars).flat().filter(e=>!e.rest).map(e=>e.notes);
+    }
     function render(host,notes,bars,clef){
         host.replaceChildren();
         if(!notes.length){host.append(el('p','ct-muted','Add notes to see the sheet preview.'));return;}
         const VF=window.VexFlow||window.Vex?.Flow;
         if(!VF?.Renderer){host.append(el('p','ct-score-error','Notation engine unavailable.'));return;}
-        const measures=events(notes,bars);
+        const measures=events(notes,bars),positions=[];
+        let marker=null;
         for(let i=0;i<measures.length;i+=2){
             const line=measures.slice(i,i+2),paper=el('div','ct-score-line');host.append(paper);
             const widths=line.map((m,j)=>Math.max(230,m.length*45+(j===0?105:50)));
@@ -85,9 +89,30 @@
                 });
                 const voice=new VF.Voice({num_beats:4,beat_value:4}).setStrict(false);voice.addTickables(ticks);
                 new VF.Formatter().joinVoices([voice]).format([voice],widths[j]-(j===0?105:45));
-                voice.draw(ctx,stave);x+=widths[j];
+                voice.draw(ctx,stave);
+                const svg=paper.querySelector('svg');
+                ticks.forEach((note,k)=>{
+                    if(!measure[k].rest)positions.push({svg,x:note.getAbsoluteX()});
+                });
+                x+=widths[j];
             });
         }
+        return function setActive(index,follow=false){
+            marker?.remove();marker=null;
+            const p=positions[index];
+            if(!p?.svg||!Number.isFinite(p.x))return;
+            marker=document.createElementNS('http://www.w3.org/2000/svg','rect');
+            marker.setAttribute('x',String(Math.max(0,p.x-10)));
+            marker.setAttribute('y','2');marker.setAttribute('width','33');marker.setAttribute('height','346');
+            marker.setAttribute('rx','5');marker.setAttribute('fill','#7c3aed');marker.setAttribute('fill-opacity','.13');
+            marker.setAttribute('pointer-events','none');marker.setAttribute('aria-hidden','true');
+            p.svg.insertBefore(marker,p.svg.firstChild);
+            if(follow){
+                const r=marker.getBoundingClientRect(),h=host.getBoundingClientRect();
+                if(r.left<h.left||r.right>h.right)host.scrollLeft+=r.left-h.left-host.clientWidth/3;
+                if(r.top<h.top||r.bottom>h.bottom)host.scrollTop+=r.top-h.top;
+            }
+        };
     }
     async function audition(midi){
         try{const c=window.PianoCore,synth=await c?.initAudio();if(synth&&window.Tone)synth.triggerAttackRelease(c.midiName(midi),.23,Tone.now(),.65);}catch(e){}
@@ -191,5 +216,5 @@
         scroll.scrollTop=Math.max(0,(HIGH-mid)*ROW-90);
         return ()=>{try{render(sheet,notes,bars,block.clef==='bass'?'bass':'treble');}catch(e){sheet.replaceChildren(el('p','ct-score-error',e.message));}};
     }
-    window.TutorialScore={validate,fromLegacy,events,render,mount};
+    window.TutorialScore={validate,fromLegacy,events,practiceSteps,render,mount};
 })();
