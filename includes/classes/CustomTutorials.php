@@ -166,6 +166,13 @@ final class CustomTutorials
                     $item['notes']=self::notes($item['notation'],true);
                 }
                 $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
+                if(($b['enable_piano']??false)===true){
+                    $item['enable_piano']=true;
+                    $item['hint']=($b['hint']??true)===true;
+                    $item['labels']=($b['labels']??true)===true;
+                    $playable=isset($item['roll'])?count($item['roll']):count(array_filter($item['notes'],static fn($n)=>isset($n['midi'])));
+                    if($publish&&!$playable)throw new RuntimeException('Add playable notes before enabling the piano on a music sheet.');
+                }
             }elseif($type==='image'){
                 $item['image_id']=$b['image_id']??0;
                 if(!is_int($item['image_id'])||$item['image_id']<0)throw new RuntimeException('Invalid image reference.');
@@ -178,6 +185,11 @@ final class CustomTutorials
                 $item['hint']=($b['hint']??false)===true;
                 $item['labels']=($b['labels']??true)===true;
                 $item['octave']=max(1,min(7,(int)($b['octave']??4)));
+                if(($b['show_sheet']??false)===true){
+                    $item['show_sheet']=true;
+                    $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
+                    if($publish&&!$item['notes'])throw new RuntimeException('Add a practice sequence to enable the piano widget’s music sheet.');
+                }
             }else throw new RuntimeException('Unknown widget type at position '.($i+1).'.');
             $clean[]=$item;
         }
