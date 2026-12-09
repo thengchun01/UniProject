@@ -1,0 +1,320 @@
+(function(){
+    'use strict';
+    const initial=document.getElementById('ct-initial');
+    if(!initial)return;
+    let initialBlocks;
+    try{initialBlocks=JSON.parse(initial.textContent);}catch(e){initialBlocks=[];}
+    const types={text:'Text',sheet:'Music sheet',piano:'Piano'};
+    const durations={w:4,h:2,q:1,'8':.5,'16':.25};
+    const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+    const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
+    const button=(label,fn,cls='ct-btn')=>{const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
+    const core=()=>window.PianoCore;
+    function parseNotes(raw,sheet){
+        const parts=String(raw||'').trim().split(/[\s,]+/).filter(Boolean);
+        if(parts.length>64)throw Error('Use at most 64 notes.');
+        return parts.map(part=>{
+            let m;
+            if(sheet&&(m=/^R(?:\/(w|h|q|8|16))?$/i.exec(part)))return {rest:true,duration:(m[1]||'q').toLowerCase()};
+            m=(sheet?/^([A-G])(#|b)?([0-8])(?:\/(w|h|q|8|16))?$/i:/^([A-G])(#|b)?([0-8])$/i).exec(part);
+            if(!m)throw Error('Invalid note: '+part);
+            const name=m[1].toUpperCase()+(m[2]||'').toLowerCase()+m[3];
+            const midi=12*(Number(m[3])+1)+base[m[1].toUpperCase()]+(m[2]==='#'?1:(m[2]?.toLowerCase()==='b'?-1:0));
+            if(midi<21||midi>108)throw Error('Use notes within A0–C8.');
+            return {midi,name,duration:(m[4]||'q').toLowerCase()};
+        });
+    }
+    function renderScore(host,notes,clef){
+        host.replaceChildren();
+        if(!notes.length){host.append(el('p','ct-muted','No notes added yet.'));return;}
+        const VF=window.VexFlow||window.Vex?.Flow;
+        if(!VF?.Renderer){host.append(el('p','ct-muted','Notation renderer unavailable.'));return;}
+        // Keep pitch spelling and octave exact, unlike the simplified built-in tutorial staff.
+        const measures=[];let current=[],beats=0;
+        notes.forEach(n=>{
+            const duration=durations[n.duration]||1;
+            if(current.length&&beats+duration>4){measures.push(current);current=[];beats=0;}
+            current.push(n);beats+=duration;
+            if(beats>=4){measures.push(current);current=[];beats=0;}
+        });
+        if(current.length)measures.push(current);
+        for(let i=0;i<measures.length;i+=3){
+            const line=measures.slice(i,i+3);
+            const paper=el('div','ct-score-line');host.append(paper);
+            const widths=line.map(m=>Math.max(200,m.length*42+90));
+            const renderer=new VF.Renderer(paper,VF.Renderer.Backends.SVG);
+            renderer.resize(widths.reduce((a,b)=>a+b,0)+20,170);
+            const ctx=renderer.getContext();
+            let x=10;
+            line.forEach((measure,index)=>{
+                const width=widths[index];
+                const stave=new VF.Stave(x,42,width);
+                if(index===0)stave.addClef(clef).addTimeSignature('4/4');
+                stave.setContext(ctx).draw();
+                const tickables=measure.map(n=>{
+                    const match=/^([A-G])(#|b)?([0-8])$/.exec(n.name||'');
+                    const accidental=match?.[2]||'';
+                    const key=n.rest?(clef==='bass'?'d/3':'b/4'):(match[1].toLowerCase()+accidental+'/'+match[3]);
+                    const note=new VF.StaveNote({clef,keys:[key],duration:n.duration+(n.rest?'r':'')});
+                    if(!n.rest&&accidental)note.addModifier(new VF.Accidental(accidental),0);
+                    return note;
+                });
+                const voice=new VF.Voice({num_beats:4,beat_value:4}).setStrict(false);
+                voice.addTickables(tickables);
+                new VF.Formatter().joinVoices([voice]).format([voice],width-(index===0?100:40));
+                voice.draw(ctx,stave);x+=width;
+            });
+        }
+    }
+    let active=null;
+    function deactivate(){
+        if(!active)return;
+        active.host.replaceChildren();
+        active.open.hidden=false;
+        active=null;
+    }
+    async function sound(midi){
+        try{
+            if(!core())return;
+            const synth=await core().initAudio();
+            if(synth&&window.Tone)synth.triggerAttackRelease(core().midiName(midi),.3,Tone.now(),.72);
+        }catch(e){}
+    }
+    function updateExercise(a){
+        a.host.querySelectorAll('.train-hint').forEach(key=>key.classList.remove('train-hint'));
+        const target=a.notes[a.step];
+        if(target&&a.block.hint){
+            const key=a.host.querySelector('.key[data-midi="'+target.midi+'"]');
+            if(key){
+                key.classList.add('train-hint');
+                const kb=a.keyboard;
+                const x=key.getBoundingClientRect().left-kb.getBoundingClientRect().left+kb.scrollLeft;
+                if(x<kb.scrollLeft||x+key.offsetWidth>kb.scrollLeft+kb.clientWidth)kb.scrollLeft=Math.max(0,x-kb.clientWidth/2);
+            }
+        }
+        if(!target&&a.notes.length){
+            a.feedback.textContent='Exercise completed · '+a.notes.length+'/'+a.notes.length;
+            a.feedback.dataset.state='success';
+        }else if(a.notes.length){
+            a.feedback.textContent=a.step+' / '+a.notes.length+' · '+(a.block.hint?'Play '+target.name:'Play the next note');
+            a.feedback.dataset.state='';
+        }else a.feedback.textContent='Free play · Choose any key.';
+    }
+    function press(a,midi,source){
+        if(active!==a||!Number.isInteger(midi)||midi<a.start||midi>a.end)return;
+        const token=source+':'+midi;
+        if(a.held.has(token))return;
+        a.held.add(token);
+        a.keyboard.querySelector('.key[data-midi="'+midi+'"]')?.classList.add('active-key');
+        sound(midi);
+        if(!a.notes.length||a.step>=a.notes.length)return;
+        if(a.notes[a.step].midi===midi){
+            a.step++;
+            a.onStep(a.step);
+            updateExercise(a);
+            if(a.step===a.notes.length)a.onDone();
+        }else{
+            a.feedback.textContent='Not quite · Try the same step again.';
+            a.feedback.dataset.state='error';
+        }
+    }
+    function release(a,midi,source){
+        if(active!==a)return;
+        a.held.delete(source+':'+midi);
+        if(!Array.from(a.held).some(k=>k.endsWith(':'+midi)))a.keyboard.querySelector('.key[data-midi="'+midi+'"]')?.classList.remove('active-key');
+    }
+    function mountPiano(host,open,block,notes,progress,onStep,onDone,onReset){
+        deactivate();
+        if(!core()){host.append(el('p','ct-muted','Piano engine unavailable. Refresh and try again.'));return;}
+        open.hidden=true;
+        let octave=Math.min(7,Math.max(1,Number(block.octave)||4));
+        let start=(octave+1)*12,end=start+11;
+        if(notes.length){
+            const pitches=notes.map(n=>n.midi);
+            start=Math.max(21,Math.min(start,Math.floor(Math.min(...pitches)/12)*12));
+            end=Math.min(108,Math.max(end,Math.floor(Math.max(...pitches)/12)*12+11));
+        }
+        const feedback=el('p','ct-feedback');feedback.setAttribute('role','status');
+        const keyboard=el('div','ct-keyboard');keyboard.tabIndex=0;keyboard.setAttribute('aria-label','Interactive piano. Focus here to play with your keyboard.');
+        const controls=el('div','ct-actions');
+        const a={host,open,block,notes,step:progress,keyboard,feedback,start,end,onStep,onDone,held:new Set(),physical:new Map()};
+        controls.append(button('Restart exercise',()=>{a.step=0;onReset();updateExercise(a);}),button('Close piano',()=>{deactivate();open.focus();}));
+        host.append(feedback,keyboard,controls);
+        active=a;
+        core().syncKeySizing({root:keyboard});
+        core().createPianoKeys(keyboard,{start,end,centered:true,showLabels:block.labels!==false,enableKeyboard:false,enableMidi:false,
+            onDown:(midi,source)=>press(a,midi,source),onUp:(midi,source)=>release(a,midi,source)});
+        keyboard.addEventListener('keydown',event=>{
+            if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||event.key==='Tab')return;
+            const key=event.key.toLowerCase(),midi=core().getKeybindMap('single')[key];
+            if(!Number.isInteger(midi)||midi<start||midi>end)return;
+            event.preventDefault();a.physical.set(key,midi);press(a,midi,'keyboard');
+        });
+        keyboard.addEventListener('keyup',event=>{
+            const key=event.key.toLowerCase(),midi=a.physical.get(key);
+            if(midi!==undefined){a.physical.delete(key);release(a,midi,'keyboard');}
+        });
+        keyboard.addEventListener('blur',()=>{
+            for(const midi of a.physical.values())release(a,midi,'keyboard');
+            a.physical.clear();
+        });
+        keyboard.focus({preventScroll:true});updateExercise(a);
+    }
+    window.addEventListener('globalMidiMessage',event=>{
+        if(!active)return;
+        const {type,note,velocity}=event.detail||{};
+        if(type==='noteon'&&velocity!==0)press(active,Number(note),'midi');
+        else if(type==='noteoff'||type==='noteon')release(active,Number(note),'midi');
+    });
+    function renderLesson(host,blocks,onProgress){
+        deactivate();host.replaceChildren();
+        const required=new Set(),done=new Set();
+        const outline=document.getElementById('ct-outline');
+        if(outline)outline.replaceChildren();
+        blocks.forEach((block,index)=>{
+            if(block.type==='piano'){
+                try{if(parseNotes(block.notation,false).length)required.add(index);}catch(e){required.add(index);}
+            }
+        });
+        function status(){onProgress?.(done.size,required.size);}
+        blocks.forEach((block,index)=>{
+            const type=types[block.type];if(!type)return;
+            const card=el('section','ct-lesson-widget');card.id='ct-lesson-block-'+index;
+            const heading=el('div','ct-widget-heading');
+            heading.append(el('span','ct-widget-type',String(index+1).padStart(2,'0')+' · '+type),el('h2','',block.title||type));
+            card.append(heading);
+            if(outline){
+                const a=el('a','',String(index+1)+'. '+(block.title||type));a.href='#'+card.id;outline.append(a);
+            }
+            if(block.type==='text')card.append(el('p','ct-text-content',block.text||''));
+            else if(block.type==='sheet'){
+                const paper=el('div','ct-score-paper');
+                try{const notes=parseNotes(block.notation,true);renderScore(paper,notes,block.clef==='bass'?'bass':'treble');}
+                catch(error){paper.replaceChildren(el('p','ct-score-error','Unable to render: '+error.message));}
+                card.append(paper,el('p','ct-notation',block.notation||''));
+            }else if(block.type==='piano'){
+                let notes=[];
+                try{notes=parseNotes(block.notation,false);}
+                catch(error){card.append(el('p','ct-muted',error.message));host.append(card);return;}
+                let step=0;
+                const description=el('p','ct-muted',notes.length?'Play each note in sequence. '+notes.length+' notes.':'Explore the virtual piano freely.');
+                const playHost=el('div','ct-practice-host');
+                if(notes.length)card.append(el('div','ct-note-sequence',notes.map(n=>n.name).join(' · ')));
+                const open=button('Open piano',()=>mountPiano(playHost,open,block,notes,step,n=>{step=n;},()=>{done.add(index);open.textContent='Review piano';status();},()=>{step=0;done.delete(index);open.textContent='Open piano';status();}),'ct-btn ct-primary');
+                card.append(description,open,playHost);
+            }
+            host.append(card);
+        });
+        if(!blocks.length)host.append(el('div','ct-empty','No widgets added yet.'));
+        status();
+    }
+    const form=document.getElementById('ct-form');
+    if(form){
+        const list=document.getElementById('ct-widget-list'),empty=document.getElementById('ct-editor-empty');
+        const preview=document.getElementById('ct-preview-area'),previewButton=document.getElementById('ct-preview');
+        const target=document.getElementById('ct-blocks-input');
+        const addButtons=[...document.querySelectorAll('[data-add-widget]')];
+        const defaults={text:{title:'',text:''},sheet:{title:'',notation:'C4/q D4/q E4/q F4/q',clef:'treble'},piano:{title:'',notation:'C4 D4 E4 F4',hint:true,labels:true,octave:4}};
+        let blocks=Array.isArray(initialBlocks)?initialBlocks.filter(b=>b&&Object.hasOwn(types,b.type)).map(b=>({...defaults[b.type],...b})):[],dirty=false,previewing=false;
+        const mark=()=>{dirty=true;};
+        function field(block,key,label,kind,options){
+            const wrap=el('label','ct-field');wrap.append(el('span','',label));
+            const input=el(kind==='textarea'?'textarea':kind==='select'?'select':'input','');
+            if(kind==='select'){options.forEach(([v,t])=>{const o=el('option','',t);o.value=v;input.append(o);});}
+            else if(kind==='textarea')input.rows=key==='text'?5:3;
+            else input.type='text';
+            if(key==='title')input.maxLength=100;
+            if(key==='text')input.maxLength=5000;
+            if(key==='notation')input.maxLength=block.type==='sheet'?900:500;
+            input.value=String(block[key]??'');
+            input.addEventListener('input',()=>{block[key]=key==='octave'?Number(input.value):input.value;mark();});
+            wrap.append(input);return [wrap,input];
+        }
+        function check(block,key,label){
+            const wrap=el('label','ct-check'),input=el('input','');input.type='checkbox';input.checked=block[key]===true;
+            input.addEventListener('change',()=>{block[key]=input.checked;mark();});
+            wrap.append(input,el('span','',label));return wrap;
+        }
+        function notePicker(block,input){
+            const tools=el('div','ct-note-tools');
+            const note=el('select',''),octave=el('select',''),duration=el('select','');
+            note.setAttribute('aria-label','Note pitch');octave.setAttribute('aria-label','Octave');duration.setAttribute('aria-label','Note duration');
+            ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B',...(block.type==='sheet'?['R']:[])].forEach(x=>{const o=el('option','',x==='R'?'Rest':x);o.value=x;note.append(o);});
+            for(let x=0;x<=8;x++){const o=el('option','',String(x));o.value=x;octave.append(o);}octave.value='4';
+            Object.entries({w:'Whole',h:'Half',q:'Quarter','8':'Eighth','16':'Sixteenth'}).forEach(([v,t])=>{const o=el('option','',t);o.value=v;duration.append(o);});duration.value='q';
+            tools.append(note,octave);if(block.type==='sheet')tools.append(duration);
+            tools.append(button('＋ Add note',()=>{
+                const token=note.value==='R'?'R':note.value+octave.value;
+                const value=token+(block.type==='sheet'?'/'+duration.value:'');
+                try{parseNotes((input.value.trim()+' '+value).trim(),block.type==='sheet');}
+                catch(e){input.setCustomValidity(e.message);input.reportValidity();input.setCustomValidity('');return;}
+                input.value=(input.value.trim()+' '+value).trim();input.dispatchEvent(new Event('input'));input.focus();
+            }));
+            return tools;
+        }
+        function renderEditor(focusIndex){
+            list.replaceChildren();
+            blocks.forEach((block,index)=>{
+                const card=el('section','ct-widget-editor');card.dataset.index=index;
+                const bar=el('div','ct-widget-toolbar');
+                bar.append(el('strong','',String(index+1).padStart(2,'0')+' · '+types[block.type]));
+                const actions=el('div','ct-actions');
+                const up=button('↑',()=>{[blocks[index-1],blocks[index]]=[blocks[index],blocks[index-1]];mark();renderEditor(index-1);});
+                const down=button('↓',()=>{[blocks[index+1],blocks[index]]=[blocks[index],blocks[index+1]];mark();renderEditor(index+1);});
+                up.disabled=index===0;down.disabled=index===blocks.length-1;up.setAttribute('aria-label','Move widget up');down.setAttribute('aria-label','Move widget down');
+                actions.append(up,down,button('Remove',()=>{if(!confirm('Remove this widget?'))return;blocks.splice(index,1);mark();renderEditor(Math.min(index,blocks.length-1));},'ct-btn ct-danger'));
+                bar.append(actions);card.append(bar,field(block,'title','Widget title (optional)','text')[0]);
+                if(block.type==='text')card.append(field(block,'text','Lesson text','textarea')[0]);
+                else{
+                    const [wrap,input]=field(block,'notation',block.type==='sheet'?'Notes and durations':'Expected note sequence (blank = free play)','textarea');
+                    if(block.type==='sheet')card.append(field(block,'clef','Clef','select',[['treble','Treble'],['bass','Bass']])[0]);
+                    card.append(wrap,notePicker(block,input),el('p','ct-muted',block.type==='sheet'?'Example: C4/q D#4/8 E4/h R/q. Omitted duration means quarter note.':'Example: C4 D4 E4 G4. Students play one pitch at a time.'));
+                    if(block.type==='piano'){
+                        const settings=el('div','ct-piano-settings');
+                        settings.append(field(block,'octave','Starting octave','select',Array.from({length:7},(_,i)=>[i+1,'C'+(i+1)]))[0],check(block,'hint','Highlight target key'),check(block,'labels','Show key labels'));card.append(settings);
+                    }
+                }
+                list.append(card);
+            });
+            empty.hidden=blocks.length>0;
+            addButtons.forEach(b=>b.disabled=blocks.length>=40||previewing);
+            if(Number.isInteger(focusIndex)&&focusIndex>=0)list.children[focusIndex]?.querySelector('input,textarea')?.focus();
+        }
+        addButtons.forEach(b=>b.addEventListener('click',()=>{
+            const type=b.dataset.addWidget;
+            if(blocks.length>=40||!Object.hasOwn(types,type))return;
+            blocks.push({type,...defaults[type]});mark();renderEditor(blocks.length-1);
+        }));
+        previewButton.addEventListener('click',()=>{
+            previewing=!previewing;previewButton.textContent=previewing?'Return to editor':'Preview';previewButton.setAttribute('aria-pressed',String(previewing));
+            list.hidden=previewing;empty.hidden=previewing||blocks.length>0;preview.hidden=!previewing;
+            addButtons.forEach(b=>b.disabled=previewing||blocks.length>=40);
+            if(previewing)renderLesson(document.getElementById('ct-preview-content'),blocks);
+            else deactivate();
+        });
+        form.addEventListener('input',mark);
+        form.addEventListener('submit',event=>{
+            const publish=event.submitter?.value==='publish';
+            try{
+                if(publish&&!blocks.length)throw Error('Add at least one widget before publishing.');
+                blocks.forEach((b,i)=>{
+                    if(publish&&b.type==='text'&&!String(b.text||'').trim())throw Error('Enter text in widget '+(i+1)+'.');
+                    if(publish&&b.type==='sheet'&&!String(b.notation||'').trim())throw Error('Add music notes in widget '+(i+1)+'.');
+                    if(b.type==='sheet'||b.type==='piano')parseNotes(b.notation,b.type==='sheet');
+                });
+                if(event.submitter?.value==='draft'&&event.submitter.textContent.includes('Unpublish')&&!confirm('Unpublish this tutorial? Students will no longer have access.')){event.preventDefault();return;}
+                target.value=JSON.stringify(blocks.map(({notes,...rest})=>rest));
+                dirty=false;
+            }catch(error){event.preventDefault();alert(error.message);}
+        });
+        window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+        renderEditor();
+    }
+    const viewer=document.getElementById('ct-viewer-content');
+    if(viewer){
+        const complete=document.getElementById('ct-complete-btn'),hint=document.getElementById('ct-completion-hint');
+        renderLesson(viewer,Array.isArray(initialBlocks)?initialBlocks:[],(n,total)=>{
+            if(complete){complete.disabled=n!==total;if(hint&&total)hint.textContent=n+' of '+total+' piano exercises completed. Finish all exercises to mark the tutorial complete.';}
+        });
+    }
+})();
