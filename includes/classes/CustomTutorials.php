@@ -222,8 +222,66 @@ final class CustomTutorials
         }
         return [$title,$description,json_encode($clean,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)];
     }
+    // Existing flat widget lists remain readable: one original widget per part.
+    public static function sections(array $lesson): array {
+        $data=json_decode((string)$lesson['blocks_json'],true);
+        if(!is_array($data)||!array_is_list($data))return [];
+        $sections=[];
+        foreach($data as $entry){
+            if(!is_array($entry))continue;
+            if(($entry['type']??'')==='section'&&is_array($entry['widgets']??null)&&array_is_list($entry['widgets'])){
+                $sections[]=['type'=>'section','title'=>(string)($entry['title']??''),'widgets'=>$entry['widgets']];
+            }else{
+                $sections[]=['type'=>'section','title'=>(string)($entry['title']??''),'widgets'=>[$entry]];
+            }
+        }
+        return $sections;
+    }
+    // Flatten only for existing image ownership checks and upload validation.
     public static function blocks(array $lesson): array {
-        $blocks=json_decode((string)$lesson['blocks_json'],true);
-        return is_array($blocks)&&array_is_list($blocks)?$blocks:[];
+        $blocks=[];
+        foreach(self::sections($lesson) as $section)foreach($section['widgets'] as $widget)$blocks[]=$widget;
+        return $blocks;
+    }
+    public static function validateSections(array $input,bool $publish): array {
+        $json=$input['blocks']??'';
+        if(!is_string($json)||strlen($json)>180000)throw new RuntimeException('Tutorial content is too large.');
+        $data=json_decode($json,true,32,JSON_THROW_ON_ERROR);
+        if(!is_array($data)||!array_is_list($data)||count($data)>40||($publish&&!$data))
+            throw new RuntimeException('Use 1–40 sections in a published tutorial.');
+        $sections=[];$flat=[];
+        foreach($data as $entry){
+            if(!is_array($entry))throw new RuntimeException('Invalid tutorial section.');
+            if(($entry['type']??'')==='section'){
+                $widgets=$entry['widgets']??null;
+                if(!is_array($widgets)||!array_is_list($widgets)||count($widgets)>40||($publish&&!$widgets))
+                    throw new RuntimeException('Add at least one widget to every published section.');
+                $title=self::text($entry['title']??'',100,'Section title');
+            }else{
+                $widgets=[$entry];$title=self::text($entry['title']??'',100,'Section title');
+            }
+            $sections[]=['type'=>'section','title'=>$title,'widgets'=>$widgets];
+            foreach($widgets as $widget)$flat[]=$widget;
+            if(count($flat)>40)throw new RuntimeException('Use at most 40 widgets across all sections.');
+        }
+        $input['blocks']=json_encode($flat,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        [$title,$description,$cleanJson]=self::validate($input,$publish);
+        $clean=json_decode($cleanJson,true,32,JSON_THROW_ON_ERROR);
+        return [$title,$description,self::regroup($sections,$clean)];
+    }
+    public static function regroup(array $sections,array $flat): array {
+        $offset=0;
+        foreach($sections as &$section){
+            $count=count($section['widgets']);
+            $section['widgets']=array_slice($flat,$offset,$count);$offset+=$count;
+        }
+        unset($section);
+        if($offset!==count($flat))throw new RuntimeException('Section content mismatch.');
+        return $sections;
+    }
+    public static function saveSectionImages(PDO $db,int $id,array $sections,array $files,bool $publish): array {
+        $flat=[];
+        foreach($sections as $section)foreach($section['widgets'] as $widget)$flat[]=$widget;
+        return self::regroup($sections,self::saveImages($db,$id,$flat,$files,$publish));
     }
 }
