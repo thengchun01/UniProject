@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/account-month-summary.php';
 
 $user = current_user();
 
@@ -31,135 +32,95 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     exit;
 }
 
-// Get sort parameters (applied uniformly to every group table)
-$sortColumn = $_GET['sort'] ?? 'user_id';
-$sortOrder = $_GET['order'] ?? 'DESC';
-$allowedColumns = ['user_id', 'username', 'email', 'classroom', 'created_at'];
-$sortColumn = in_array($sortColumn, $allowedColumns, true) ? $sortColumn : 'user_id';
-$sortOrder = strtoupper($sortOrder) === 'ASC' ? 'ASC' : 'DESC';
-$nextOrder = $sortOrder === 'ASC' ? 'DESC' : 'ASC';
-
-// Partition by role: teachers and students each get their own table, while every
-// other role (admin, future staff, and any malformed value) lands in the staff
-// table so it stays visible and repairable.
-$staffUsers = $teachers = $students = [];
-foreach (db()->query("SELECT * FROM users ORDER BY `$sortColumn` $sortOrder")->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $row['role'] = normalize_role($row['role'] ?? '');
-    if ($row['role'] === 'TEACHER') {
-        $teachers[] = $row;
-    } elseif ($row['role'] === 'STUDENT') {
-        $students[] = $row;
-    } else {
-        $staffUsers[] = $row;
-    }
+$month=account_summary_month($_GET['month']??null);
+$staffUsers=$teachers=$students=[];$roles=[];
+foreach(db()->query("SELECT user_id,username,email,role,created_at,last_login FROM users ORDER BY username,user_id")->fetchAll(PDO::FETCH_ASSOC) as $row){
+    $row['role']=normalize_role($row['role']??'');
+    $roles[(int)$row['user_id']]=$row['role'];
+    if($row['role']==='TEACHER')$teachers[]=$row;
+    elseif($row['role']==='STUDENT')$students[]=$row;
+    else $staffUsers[]=$row;
 }
-
-$sortLink = function (string $col) use ($sortColumn, $nextOrder): string {
-    return $sortColumn === $col ? $nextOrder : 'ASC';
+$snapshot=[];$snapshotError=false;
+try{
+    if(!$lessonsManager)throw new RuntimeException('Scheduling module unavailable.');
+    $snapshot=account_month_snapshot(db(),$lessonsManager,$month,$roles);
+}catch(Throwable $e){$snapshotError=true;}
+$sort=is_string($_GET['sort']??null)?$_GET['sort']:'username';
+if(!in_array($sort,['username','email','created_at','classes','total','outstanding'],true))$sort='username';
+$order=($_GET['order']??'ASC')==='DESC'?'DESC':'ASC';
+$sortValue=static function($u,$key)use($snapshot){
+    $stat=$snapshot[(int)$u['user_id']]??null;
+    if($key==='classes')return count($stat['classes']??[]);
+    if($key==='total')return $stat['total']??0;
+    if($key==='outstanding')return ($stat['unpaid']??0)+($stat['pending']??0);
+    return $u[$key]??'';
 };
-$sortMark = function (string $col) use ($sortColumn, $sortOrder): string {
-    return $sortColumn === $col ? ($sortOrder === 'ASC' ? '↑' : '↓') : '';
-};
-
-// Shared row renderer so the three tables cannot drift apart. $showRole is used by
-// the mixed staff table; $showClassroom by the student table.
-$renderUsers = function (array $rows, bool $showRole, bool $showClassroom) use ($sortLink, $sortMark): void {
-    $cols = 5 + ($showRole ? 1 : 0) + ($showClassroom ? 1 : 0);
+foreach([&$teachers,&$students,&$staffUsers] as &$group){
+    usort($group,static function($a,$b)use($sort,$order,$sortValue){
+        $x=$sortValue($a,$sort);$y=$sortValue($b,$sort);
+        $cmp=is_numeric($x)&&is_numeric($y)?($x<=>$y):strnatcasecmp((string)$x,(string)$y);
+        return ($order==='DESC'?-$cmp:$cmp)?:((int)$a['user_id']<=>(int)$b['user_id']);
+    });
+}
+unset($group);
+$money=static fn($v)=>'RM '.number_format((float)$v,2);
+$renderUsers=static function(array $rows,string $groupRole)use($snapshot,$month,$sort,$order,$money){
+    $operational=$groupRole!=='STAFF';$teacher=$groupRole==='TEACHER';
+    $columns=['username'=>'Account','email'=>'Email'];
+    if($operational)$columns+=['classes'=>'Registered classes','total'=>$teacher?'Commission total':'Monthly fees','outstanding'=>$teacher?'Awaiting payment':'Outstanding fees'];
+    $columns+=['created_at'=>'Joined'];
     ?>
-    <div class="table-wrapper">
-        <table class="data-table modern-table">
-            <thead>
-                <tr>
-                    <th class="sortable" data-column="user_id" data-order="<?= e($sortLink('user_id')) ?>">ID <span class="sort-icon"><?= e($sortMark('user_id')) ?></span></th>
-                    <th class="sortable" data-column="username" data-order="<?= e($sortLink('username')) ?>">Username <span class="sort-icon"><?= e($sortMark('username')) ?></span></th>
-                    <th class="sortable" data-column="email" data-order="<?= e($sortLink('email')) ?>">Email <span class="sort-icon"><?= e($sortMark('email')) ?></span></th>
-                    <?php if ($showRole): ?>
-                    <th>Role</th>
-                    <?php endif; ?>
-                    <?php if ($showClassroom): ?>
-                    <th class="sortable" data-column="classroom" data-order="<?= e($sortLink('classroom')) ?>">Classroom ID <span class="sort-icon"><?= e($sortMark('classroom')) ?></span></th>
-                    <?php endif; ?>
-                    <th class="sortable" data-column="created_at" data-order="<?= e($sortLink('created_at')) ?>">Created <span class="sort-icon"><?= e($sortMark('created_at')) ?></span></th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if ($rows === []): ?>
-                <tr><td colspan="<?= $cols ?>" class="users-empty">No accounts in this group.</td></tr>
-                <?php else: ?>
-                <?php foreach ($rows as $u): ?>
-                <tr data-id="<?= (int) $u['user_id'] ?>" data-username="<?= e($u['username']) ?>" data-email="<?= e((string) $u['email']) ?>" data-role="<?= e($u['role']) ?>">
-                    <td><?= e($u['user_id']) ?></td>
-                    <td class="col-username user-editable-cell" data-inline-user-field="username" tabindex="0" title="Click to edit"><?= e($u['username']) ?></td>
-                    <td class="col-email user-editable-cell" data-inline-user-field="email" tabindex="0" title="Click to edit"><?= e((string) $u['email']) ?></td>
-                    <?php if ($showRole): ?>
-                    <td class="col-role user-editable-cell" data-inline-user-field="role" tabindex="0" title="Click to edit"><span class="role-badge role-<?= e(strtolower($u['role'])) ?>"><?= e($u['role'] !== '' ? $u['role'] : 'NONE') ?></span></td>
-                    <?php endif; ?>
-                    <?php if ($showClassroom): ?>
-                    <td class="col-classroom">
-                        <?php if (!empty($u['classroom'])): ?>
-                        <span class="classroom-id-badge"><?= e($u['classroom']) ?></span>
-                        <?php else: ?>
-                        <span class="no-classroom">—</span>
-                        <?php endif; ?>
-                    </td>
-                    <?php endif; ?>
-                    <td><?= e(date('Y-m-d', strtotime((string) $u['created_at']))) ?></td>
-                    <td class="actions-cell">
-                        <a class="action-btn view-btn" href="<?= e(url_path('account.php?profile_id=' . (int) $u['user_id'])) ?>">Profile</a>
-                        <?php if ($showClassroom): ?>
-                        <?php if (!empty($u['classroom'])): ?>
-                        <button class="action-btn classroom-btn" onclick="viewClassroom('<?= e($u['classroom']) ?>', '<?= e($u['username']) ?>')">Classroom</button>
-                        <?php else: ?>
-                        <button class="action-btn classroom-btn disabled" disabled title="This user does not belong to any classroom">View Classroom</button>
-                        <?php endif; ?>
-                        <?php endif; ?>
-                        <button class="action-btn reset-btn" onclick="openResetPassword(<?= (int) $u['user_id'] ?>, '<?= e($u['username']) ?>')">Password</button>
-                        <button class="action-btn delete-btn" onclick="openDelete(<?= (int) $u['user_id'] ?>)">Delete</button>
-                    </td>
-                </tr>
-                <?php endforeach; ?>
+    <div class="directory-table-scroll"><table class="directory-table">
+        <thead><tr><?php foreach($columns as $key=>$label): ?>
+            <th scope="col" <?= $sort===$key?'aria-sort="'.($order==='ASC'?'ascending':'descending').'"':'' ?>><a href="?<?= e(http_build_query(['month'=>$month,'sort'=>$key,'order'=>$sort===$key&&$order==='ASC'?'DESC':'ASC'])) ?>"><?= e($label) ?> <span aria-hidden="true"><?= $sort===$key?($order==='ASC'?'↑':'↓'):'↕' ?></span></a></th>
+        <?php endforeach; ?><th scope="col">Actions</th></tr></thead>
+        <tbody>
+        <?php foreach($rows as $u): $id=(int)$u['user_id'];$stat=$snapshot[$id]??null;$role=$u['role'];$profile='account.php?'.http_build_query(['profile_id'=>$id,'month'=>$month]); ?>
+            <tr data-id="<?= $id ?>" data-username="<?= e($u['username']) ?>" data-email="<?= e((string)$u['email']) ?>" data-role="<?= e($role) ?>" data-directory-row>
+                <td><a class="directory-person" href="<?= e(url_path($profile)) ?>"><span class="directory-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($u['username'],0,2))) ?></span><span><strong><?= e($u['username']) ?></strong><small><?= e(ucfirst(strtolower($role?:'Unknown'))) ?> · #<?= $id ?></small></span></a></td>
+                <td class="directory-email"><?= e($u['email']?:'—') ?></td>
+                <?php if($operational): ?>
+                    <td><?php if($stat!==null): ?><a class="directory-number" href="<?= e(url_path($profile.'#registered-classes')) ?>"><?= count($stat['classes']) ?></a><small class="directory-sub"><?= (int)$stat['upcoming'] ?> upcoming lessons</small><?php else: ?>—<?php endif; ?></td>
+                    <td><?php if($stat!==null): ?><a class="directory-number" href="<?= e(url_path(account_month_links('transactions.php',$month,$role,$id))) ?>"><?= e($money($stat['total'])) ?></a><small class="directory-sub"><?= e($money($stat['paid'])) ?> completed</small><?php if($teacher&&$stat['mixed']>0): ?><small class="directory-sub">Legacy proof review required</small><?php endif; ?><?php else: ?>—<?php endif; ?></td>
+                    <td><?php if($stat!==null): ?><strong class="directory-amount"><?= e($money($stat['unpaid']+$stat['pending'])) ?></strong><small class="directory-sub"><?= e($money($stat['pending'])) ?> pending review</small><?php else: ?>—<?php endif; ?></td>
                 <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
+                <td class="directory-date"><?= e(substr((string)$u['created_at'],0,10)?:'—') ?></td>
+                <td><div class="directory-actions"><a class="directory-action" href="<?= e(url_path($profile)) ?>">Profile</a><button type="button" class="directory-action" data-directory-edit>Edit</button><details class="directory-more"><summary aria-label="More actions for <?= e($u['username']) ?>">•••</summary><div><button type="button" data-directory-reset>Reset password</button><?php if($id!==(int)$_SESSION['user_id']): ?><button type="button" class="directory-danger" data-directory-delete>Delete account</button><?php endif; ?></div></details></div></td>
+            </tr>
+        <?php endforeach; ?>
+        <?php if(!$rows): ?><tr><td colspan="<?= count($columns)+1 ?>" class="directory-empty">No accounts in this group.</td></tr><?php endif; ?>
+        </tbody>
+    </table></div>
     <?php
 };
-
-include __DIR__ . '/../includes/header.php';
+$pageTitle='Users';
+include __DIR__.'/../includes/header.php';
 ?>
-
-<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= filemtime(__DIR__ . '/../assets/css/admin.css'); ?>">
-
-<!-- Notification Toast Container -->
-<div id="notificationToast" class="toast"></div>
-
-<h1>User Management</h1>
-
-<div class="page-actions" style="display: flex; justify-content: space-between; align-items: center;">
-    <div>
-        <button id="openCreateModal" class="primary-btn">+ Create User</button>
+<link rel="stylesheet" href="<?= e(url_path('assets/css/admin.css').'?v='.filemtime(__DIR__.'/../assets/css/admin.css')) ?>">
+<link rel="stylesheet" href="<?= e(url_path('assets/css/user-directory.css').'?v='.filemtime(__DIR__.'/../assets/css/user-directory.css')) ?>">
+<div id="notificationToast" class="toast" role="status"></div>
+<section class="directory-page">
+    <div class="directory-heading"><div><p class="eyebrow">MANAGE WORKSPACE</p><h1>Users</h1><p>Manage accounts, class registrations and monthly financial summaries.</p></div><button type="button" id="openCreateModal" class="directory-primary">＋ Create user</button></div>
+    <div class="directory-metrics">
+        <?php foreach([['Teachers',count($teachers),'users'],['Students',count($students),'user'],['Staff',count($staffUsers),'lock']] as [$label,$n,$icon]): ?>
+        <div><span><?= e($label) ?> <?= psm_icon($icon) ?></span><strong><?= $n ?></strong></div>
+        <?php endforeach; ?>
     </div>
-    <div>
-        <a href="dashboard.php" class="return-btn">← Return to Dashboard</a>
+    <div class="directory-toolbar">
+        <label class="directory-search"><?= psm_icon('search') ?><input type="search" id="directory-search" placeholder="Search name or email" aria-label="Search accounts"></label>
+        <form method="get" class="directory-month"><label for="directory-month">Summary month</label><input type="month" id="directory-month" name="month" value="<?= e($month) ?>" required><input type="hidden" name="sort" value="<?= e($sort) ?>"><input type="hidden" name="order" value="<?= e($order) ?>"><button type="submit" class="directory-action">Apply</button></form>
     </div>
-</div>
-<div class="users-grid">
-    <details class="users-panel users-staff" open>
-        <summary class="users-panel-title">Staff <span class="users-count"><?= count($staffUsers) ?></span><span class="users-expand-hint">Expand or collapse</span></summary>
-        <?php $renderUsers($staffUsers, true, false); ?>
-    </details>
-    <details class="users-panel users-teachers" open>
-        <summary class="users-panel-title">Teachers <span class="users-count"><?= count($teachers) ?></span><span class="users-expand-hint">Expand or collapse</span></summary>
-        <?php $renderUsers($teachers, true, false); ?>
-    </details>
-    <details class="users-panel users-students" open>
-        <summary class="users-panel-title">Students <span class="users-count"><?= count($students) ?></span><span class="users-expand-hint">Expand or collapse</span></summary>
-        <?php $renderUsers($students, true, true); ?>
-    </details>
-</div>
-
-<?php include __DIR__ . '/../includes/footer.php'; ?>
+    <?php if($snapshotError): ?><p class="alert error">Class or financial summaries are unavailable. Account management is still available.</p><?php endif; ?>
+    <p class="directory-note">Counts include non-cancelled classes in the selected month. Fees and commissions are monthly calculated amounts, not all-time earnings. Pending proofs remain outstanding.</p>
+    <?php foreach([['Teachers',$teachers,'TEACHER'],['Students',$students,'STUDENT'],['Staff',$staffUsers,'STAFF']] as [$label,$rows,$groupRole]): ?>
+        <details class="directory-panel" open><summary><span><?= e($label) ?> <small data-directory-count><?= count($rows) ?></small></span><span class="directory-chevron" aria-hidden="true">⌄</span></summary>
+            <?php $renderUsers($rows,$groupRole); ?>
+            <p class="directory-empty" data-directory-no-match hidden>No matching accounts.</p>
+        </details>
+    <?php endforeach; ?>
+    <a class="directory-action" href="<?= e(url_path('manage.php')) ?>">← Manage overview</a>
+</section>
 
 <!-- ALL MODALS MOVED AFTER FOOTER -->
 <!-- CREATE MODAL -->
@@ -173,15 +134,15 @@ include __DIR__ . '/../includes/header.php';
         <form id="createUserForm" autocomplete="off">
             <div class="form-group">
                 <label>Username</label>
-                <input type="text" name="username" required>
+                <input type="text" name="username" required maxlength="100">
             </div>
             <div class="form-group">
                 <label>Email (optional)</label>
-                <input type="email" name="email">
+                <input type="email" name="email" maxlength="150">
             </div>
             <div class="form-group">
                 <label>Password</label>
-                <input type="password" name="password" required>
+                <input type="password" name="password" required minlength="6" autocomplete="new-password">
             </div>
             <div class="form-group">
                 <label>Role</label>
@@ -212,7 +173,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <div class="form-group">
                 <label>Email</label>
-                <input type="email" name="email" id="edit_email" required>
+                <input type="email" name="email" id="edit_email">
             </div>
             <div class="form-group">
                 <label>Role</label>
@@ -239,7 +200,7 @@ include __DIR__ . '/../includes/header.php';
             <input type="hidden" name="user_id" id="reset_user_id">
             <div class="form-group">
                 <label>Username</label>
-                <input type="text" id="reset_username" disabled style="background: #f5f5f5;">
+                <input type="text" id="reset_username" readonly>
             </div>
             <div class="form-group">
                 <label>New Password (min 6 characters)</label>
@@ -275,195 +236,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<!-- USER INFO OVERLAY -->
-<div id="userInfoOverlay" class="overlay-full">
-    <div class="overlay-container">
-        <div class="overlay-header">
-            <h2>User Information</h2>
-            <button class="close-overlay" onclick="closeUserInfo()">×</button>
-        </div>
-        <div id="userInfoContent" class="user-info-content">
-            <div class="loading">Loading...</div>
-        </div>
-    </div>
-</div>
-
-<!-- Classroom View Modal -->
-<div id="classroomViewModal" class="modal-overlay-full">
-    <div class="modal-container" style="width: min(600px, 90vw);">
-        <div class="modal-header">
-            <h2 id="classroomModalTitle">Classroom Details</h2>
-            <button type="button" class="close-btn" onclick="closeClassroomModal()">×</button>
-        </div>
-        <div id="classroomModalContent" class="classroom-info-content">
-            <div class="loading">Loading classroom information...</div>
-        </div>
-    </div>
-</div>
-
-
 <script>
-
-/* Inline-edit compact user table cells. Every change is confirmed before saving. */
-(function () {
-    const endpoint = 'user_edit.php';
-    document.querySelectorAll('[data-inline-user-field]').forEach(function (cell) {
-        function editCell() {
-            const row = cell.closest('tr[data-id]');
-            if (!row || cell.dataset.editing === '1') return;
-            const field = cell.dataset.inlineUserField;
-            const labels = { username: 'username', email: 'email address', role: 'role' };
-            const current = field === 'role' ? (row.dataset.role || '') : (row.dataset[field] || '');
-            let next = window.prompt('Enter the new ' + labels[field] + ':', current);
-            if (next === null) return;
-            next = next.trim();
-            if (field === 'role') next = next.toUpperCase();
-            if (next === current) return;
-            if (field === 'username' && !next) { window.alert('Username cannot be empty.'); return; }
-            if (field === 'email' && next && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next)) { window.alert('Enter a valid email address, or leave it blank.'); return; }
-            if (field === 'role' && !['ADMIN', 'TEACHER', 'STUDENT'].includes(next)) { window.alert('Role must be ADMIN, TEACHER, or STUDENT.'); return; }
-            if (!window.confirm('Save the new ' + labels[field] + ' "' + (next || '(blank)') + '" for user #' + row.dataset.id + '?')) return;
-
-            const username = field === 'username' ? next : (row.dataset.username || '');
-            const email = field === 'email' ? next : (row.dataset.email || '');
-            const role = field === 'role' ? next : (row.dataset.role || 'STUDENT');
-            const body = new FormData();
-            body.append('user_id', row.dataset.id);
-            body.append('username', username);
-            body.append('email', email);
-            body.append('role', role);
-            cell.classList.add('is-saving');
-            fetch(endpoint, { method: 'POST', body: body })
-                .then(function (response) { return response.json(); })
-                .then(function (data) {
-                    if (!data.success) throw new Error(data.message || 'Could not save changes.');
-                    // Reload so role changes move the user into the correct vertical section.
-                    window.location.reload();
-                })
-                .catch(function (error) {
-                    cell.classList.remove('is-saving');
-                    window.alert(error.message || 'Could not save changes.');
-                });
-        }
-        cell.addEventListener('click', editCell);
-        cell.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                editCell();
-            }
-        });
-    });
-})();
-
-// ============================================
-// CLASSROOM VIEW FUNCTION
-// ============================================
-
-window.viewClassroom = async function(classroomCode, userName) {
-    if (!classroomCode) return;
-    
-    const modal = document.getElementById('classroomViewModal');
-    const title = document.getElementById('classroomModalTitle');
-    const content = document.getElementById('classroomModalContent');
-    
-    title.textContent = `Classroom: ${classroomCode}`;
-    content.innerHTML = '<div class="loading">Loading classroom information...</div>';
-    modal.classList.add('show');
-    document.body.classList.add('modal-open');
-    
-    try {
-        const response = await fetch(`get_classroom_info.php?code=${encodeURIComponent(classroomCode)}`);
-        const data = await response.json();
-        
-        if (data.success) {
-            let studentsHtml = '';
-            if (data.students && data.students.length > 0) {
-                studentsHtml = `
-                    <div class="students-list">
-                        <h4>Enrolled Students (${data.students.length})</h4>
-                        ${data.students.map(student => `
-                            <div class="student-item">
-                                <div>
-                                    <div class="student-name">${escapeHtml(student.username)}</div>
-                                    <div class="student-email">${escapeHtml(student.email)}</div>
-                                </div>
-                                <div class="student-status approved">✓ Enrolled</div>
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
-            } else {
-                studentsHtml = '<div class="empty-students">No students enrolled in this classroom yet.</div>';
-            }
-            
-            let pendingHtml = '';
-            if (data.pending_requests && data.pending_requests.length > 0) {
-                pendingHtml = `
-                    <div class="students-list">
-                        <h4>Pending Requests (${data.pending_requests.length})</h4>
-                        ${data.pending_requests.map(request => `
-                            <div class="student-item">
-                                <div>
-                                    <div class="student-name">${escapeHtml(request.username)}</div>
-                                    <div class="student-email">${escapeHtml(request.email)}</div>
-                                </div>
-                                <div class="student-status pending">⏳ Pending</div>
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
-            }
-            
-            content.innerHTML = `
-                <div class="classroom-stats">
-                    <div class="classroom-stat-card">
-                        <div class="classroom-stat-value">${data.stats.enrolled || 0}</div>
-                        <div class="classroom-stat-label">Enrolled Students</div>
-                    </div>
-                    <div class="classroom-stat-card">
-                        <div class="classroom-stat-value">${data.stats.pending || 0}</div>
-                        <div class="classroom-stat-label">Pending Requests</div>
-                    </div>
-                    <div class="classroom-stat-card">
-                        <div class="classroom-stat-value">${data.stats.total || 0}</div>
-                        <div class="classroom-stat-label">Total Students</div>
-                    </div>
-                </div>
-                <div class="info-card">
-                    <div class="info-card-title">Classroom Information</div>
-                    <div class="info-row">
-                        <span class="info-label">Classroom Code:</span>
-                        <span class="info-value">${escapeHtml(classroomCode)}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Teacher:</span>
-                        <span class="info-value">${escapeHtml(data.teacher_name || userName)}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Created:</span>
-                        <span class="info-value">${escapeHtml(data.created_at || 'N/A')}</span>
-                    </div>
-                </div>
-                ${studentsHtml}
-                ${pendingHtml}
-            `;
-        } else {
-            content.innerHTML = `<div class="error-message">${data.message}</div>`;
-        }
-    } catch (error) {
-        content.innerHTML = `<div class="error-message">Error loading classroom information: ${error.message}</div>`;
-    }
-};
-
-function closeClassroomModal() {
-    const modal = document.getElementById('classroomViewModal');
-    modal.classList.remove('show');
-    document.body.classList.remove('modal-open');
-}
-
-// ============================================
-// MODAL FUNCTIONS
-// ============================================
 
 function openModal(modal) {
     modal.classList.add('show');
@@ -555,15 +328,6 @@ function setButtonLoading(button, isLoading) {
         button.disabled = false;
     }
 }
-
-// Sort functionality
-document.querySelectorAll('.sortable').forEach(header => {
-    header.addEventListener('click', () => {
-        const column = header.dataset.column;
-        const order = header.dataset.order;
-        window.location.href = `?sort=${column}&order=${order}`;
-    });
-});
 
 // Create user
 document.getElementById('createUserForm')?.addEventListener('submit', async (e) => {
@@ -693,153 +457,6 @@ document.getElementById('confirmDeleteBtn')?.addEventListener('click', async () 
 });
 
 // View user info overlay
-window.viewUser = async function(userId) {
-    const overlay = document.getElementById('userInfoOverlay');
-    const content = document.getElementById('userInfoContent');
-    content.innerHTML = '<div class="loading">Loading user information...</div>';
-    overlay.classList.add('show');
-    document.body.classList.add('modal-open');
-    
-    try {
-        const response = await fetch(`get_user_info.php?id=${userId}`);
-        const data = await response.json();
-        
-        if (data.success) {
-            const user = data.user;
-            const stats = data.stats;
-            const activities = data.activities || [];
-            const sessions = data.sessions || [];
-            
-            let activitiesHtml = '';
-            if (activities.length > 0) {
-                activitiesHtml = `
-                    <div class="activity-section">
-                        <div class="section-header">Recent Activities</div>
-                        <div class="activity-list">
-                            ${activities.map(act => `
-                                <div class="activity-item">
-                                    <div class="activity-title">${escapeHtml(act.title || 'Untitled Activity')}</div>
-                                    <div class="activity-details">
-                                        <div class="activity-detail"><strong>Type:</strong> ${escapeHtml(act.activity_type || 'Unknown')}</div>
-                                        ${act.score ? `<div class="activity-detail"><strong>Score:</strong> ${act.score}</div>` : ''}
-                                        ${act.accuracy ? `<div class="activity-detail"><strong>Accuracy:</strong> ${act.accuracy}%</div>` : ''}
-                                        ${act.duration_seconds ? `<div class="activity-detail"><strong>Duration:</strong> ${act.duration_seconds}s</div>` : ''}
-                                        <div class="activity-detail"><strong>Date:</strong> ${escapeHtml(act.created_at)}</div>
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            } else {
-                activitiesHtml = '<div class="empty-state">No recent activities found</div>';
-            }
-            
-            let sessionsHtml = '';
-            if (sessions.length > 0) {
-                sessionsHtml = `
-                    <div class="activity-section">
-                        <div class="section-header">Recent Performance Sessions</div>
-                        <div class="activity-list">
-                            ${sessions.map(session => `
-                                <div class="activity-item">
-                                    <div class="activity-title">${escapeHtml(session.song_title || 'Untitled Session')}</div>
-                                    <div class="activity-details">
-                                        <div class="activity-detail"><strong>Mode:</strong> ${escapeHtml(session.input_mode || 'Unknown')}</div>
-                                        ${session.score ? `<div class="activity-detail"><strong>Score:</strong> ${session.score}</div>` : ''}
-                                        ${session.accuracy ? `<div class="activity-detail"><strong>Accuracy:</strong> ${session.accuracy}%</div>` : ''}
-                                        ${session.duration_seconds ? `<div class="activity-detail"><strong>Duration:</strong> ${session.duration_seconds}s</div>` : ''}
-                                        <div class="activity-detail"><strong>Date:</strong> ${escapeHtml(session.session_date)}</div>
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            } else {
-                sessionsHtml = '<div class="empty-state">No performance sessions found</div>';
-            }
-            
-            content.innerHTML = `
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-value">${stats.completed_sections}/${stats.total_sections}</div>
-                        <div class="stat-label">Sections Completed</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${stats.session_count}</div>
-                        <div class="stat-label">Play Sessions</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${stats.avg_score}</div>
-                        <div class="stat-label">Avg Score</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${stats.avg_accuracy}%</div>
-                        <div class="stat-label">Avg Accuracy</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${stats.best_score}</div>
-                        <div class="stat-label">Best Score</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${stats.midi_count}</div>
-                        <div class="stat-label">MIDI Files</div>
-                    </div>
-                </div>
-                
-                <div class="info-card">
-                    <div class="info-card-title">User Information</div>
-                    <div class="info-row">
-                        <span class="info-label">User ID:</span>
-                        <span class="info-value">${user.user_id}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Username:</span>
-                        <span class="info-value">${escapeHtml(user.username)}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Email:</span>
-                        <span class="info-value">${escapeHtml(user.email)}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Role:</span>
-                        <span class="info-value"><span class="role-badge role-${user.role.toLowerCase()}">${user.role}</span></span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Classroom:</span>
-                        <span class="info-value">${user.classroom ? escapeHtml(user.classroom) : '—'}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Classroom Status:</span>
-                        <span class="info-value">${escapeHtml(user.classroom_status || 'NONE')}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Created At:</span>
-                        <span class="info-value">${escapeHtml(user.created_at)}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">Last Login:</span>
-                        <span class="info-value">${escapeHtml(user.last_login)}</span>
-                    </div>
-                </div>
-                
-                ${activitiesHtml}
-                ${sessionsHtml}
-            `;
-        } else {
-            content.innerHTML = `<div class="error-message">${data.message}</div>`;
-        }
-    } catch (error) {
-        content.innerHTML = `<div class="error-message">Error loading user information: ${error.message}</div>`;
-    }
-};
-
-window.closeUserInfo = function() {
-    document.getElementById('userInfoOverlay').classList.remove('show');
-    document.body.classList.remove('modal-open');
-};
-
 window.openEdit = function(id, username, email, role) {
     document.getElementById('edit_user_id').value = id;
     document.getElementById('edit_username').value = username;
@@ -852,6 +469,7 @@ window.openEdit = function(id, username, email, role) {
 window.openResetPassword = function(id, username) {
     document.getElementById('reset_user_id').value = id;
     document.getElementById('reset_username').value = username;
+    setButtonLoading(document.querySelector('#resetPasswordForm button[type=submit]'),false);
     document.getElementById('reset_password').value = '';
     document.getElementById('confirm_password').value = '';
     clearModalError('reset');
@@ -869,7 +487,23 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
-</script>
 
-</body>
-</html>
+document.querySelectorAll('[data-directory-row]').forEach(row=>{
+    row.querySelector('[data-directory-edit]')?.addEventListener('click',()=>openEdit(row.dataset.id,row.dataset.username,row.dataset.email,row.dataset.role));
+    row.querySelector('[data-directory-reset]')?.addEventListener('click',()=>{row.querySelector('details').open=false;openResetPassword(row.dataset.id,row.dataset.username);});
+    row.querySelector('[data-directory-delete]')?.addEventListener('click',()=>{row.querySelector('details').open=false;openDelete(row.dataset.id);});
+});
+const directorySearch=document.getElementById('directory-search');
+directorySearch?.addEventListener('input',()=>{
+    const query=directorySearch.value.trim().toLowerCase();
+    document.querySelectorAll('.directory-panel').forEach(panel=>{
+        let visible=0;
+        const rows=panel.querySelectorAll('[data-directory-row]');
+        rows.forEach(row=>{row.hidden=!(row.dataset.username+' '+row.dataset.email+' '+row.dataset.id).toLowerCase().includes(query);if(!row.hidden)visible++;});
+        panel.querySelector('[data-directory-count]').textContent=visible;
+        panel.querySelector('[data-directory-no-match]').hidden=visible>0||rows.length===0;
+        if(query&&visible)panel.open=true;
+    });
+});
+</script>
+<?php include __DIR__.'/../includes/footer.php'; ?>
