@@ -323,6 +323,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 
                 if(data.tokens_gained>0) PSMModal.toast('+'+data.tokens_gained+' Music Tokens · Balance '+data.tokens,'success');
+                if (data.starter_song) {
+                    await PSMModal.alert({title:'Song library unlocked', message:'Your first song, '+data.starter_song+', is ready in Studio → Songs.'});
+                }
                 // If there's a next button, highlight it
                 const nextBtn = document.querySelector('.btn-next-part');
                 if (nextBtn) {
