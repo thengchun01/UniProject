@@ -5,6 +5,7 @@
 Import database/custom_tutorials.sql after database/psm_schema.sql and the lessons migration.
 The migration is additive and idempotent; no existing tutorial tables are modified.
 The new tables have foreign keys to users and use the existing signed integer user IDs.
+Re-import the same SQL file on an existing installation to create custom_tutorial_images.
 
 ## Workflow
 
@@ -14,11 +15,21 @@ unsaved blocks, then publish. A published tutorial can be returned to draft.
 Draft deletion also removes its completion records.
 
 - Text: a title and plain text paragraphs (HTML is not interpreted).
-- Music sheet: treble or bass clef, up to 64 notes or rests, simple sequential
-  notation. Use the pitch, octave and duration selectors or type C4/q D#4/8 E4/h R/q.
-  Supported durations are w (whole), h (half), q (quarter), 8 (eighth), 16 (sixteenth).
-  Notation is grouped into bars of up to four beats. No chord, tie, beam,
-  multi-staff or imported score editing in this version.
+- Music sheet: a visual piano roll with A0–C8 pitches, up to 64 bars and
+  256 notes. Click to draw, drag to move, resize the right edge, or use the
+  precise pitch/position/length controls. Right-click or select and Delete note.
+  Undo is available while editing the widget. Chords share a start and duration;
+  empty spaces become rests. Treble/bass notation updates automatically.
+  The editor uses a sixteenth-note grid in 4/4 and supports whole, half, quarter,
+  eighth and sixteenth notes. Independent overlapping voices, cross-bar ties,
+  multiple staves, and MIDI import are not supported. Older text-based sheets
+  remain readable and convert to a piano roll when edited.
+- Image: JPEG, PNG or WebP, max 2 MB each, 6 images per tutorial, 6 MB of new
+  uploads per save. Choose a file, add alt text and optionally a caption and
+  display width. Preview works before saving. Images are stored in the database
+  and served only to authorized viewers; replacement/removal is transactional.
+  PHP upload_max_filesize and post_max_size must permit the chosen files.
+  If a save fails, reselect new files before retrying.
 - Piano: free play if the sequence is blank; otherwise play each specified
   note in order. Example C4 D4 E4 G4. The starting octave, key labels and
   target hints are configurable. The range expands to contain expected notes.
@@ -41,7 +52,8 @@ are awarded. A changed lesson revision invalidates the previous completion statu
 On a disposable database, import the migration and create a teacher, assigned
 student, unrelated student and admin. Verify draft privacy, direct-link access,
 publish/unpublish, teacher ownership, all-learner admin lessons, invalid notation,
-widget ordering, preview, multiple piano widgets, MIDI and touch, completion,
+widget ordering, preview, image validation and authorization, score chords and rests,
+roll drag/resize, multiple piano widgets, MIDI and touch, completion,
 revision conflict handling and both themes. Keep the built-in progression and
 shop balances unchanged. The existing VexFlow and Tone.js libraries are reused.
 No new frontend dependencies are required.
