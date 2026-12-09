@@ -5,7 +5,7 @@
 require_once __DIR__.'/monthly-commission.php';
 
 function account_summary_month($value): string {
-    return is_string($value)&&preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D',$value)&&substr($value,0,4)>='1900'&&substr($value,0,4)<='2100'?$value:date('Y-m');
+    return is_string($value)&&preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D',$value)&&substr($value,0,4)>='2000'&&substr($value,0,4)<='2100'?$value:date('Y-m');
 }
 function account_month_links(string $page,string $month,string $role,int $uid): string {
     $query=$page==='transactions.php'?['year'=>substr($month,0,4),'months'=>[$month]]:['month'=>$month];
