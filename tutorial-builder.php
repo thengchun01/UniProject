@@ -3,7 +3,7 @@ require_once __DIR__.'/includes/config.php';
 require_once __DIR__.'/includes/classes/CustomTutorials.php';
 $user=current_user();
 if(!$user||!CustomTutorials::staff($user))redirect_to('custom-tutorials.php');
-$db=db();$ready=CustomTutorials::ready($db);
+$db=db();$ready=CustomTutorials::ready($db);$imagesReady=$ready&&CustomTutorials::imagesReady($db);
 $id=max(0,(int)($_GET['id']??0));$uid=(int)$user['user_id'];
 $csrf='custom_tutorial_csrf';
 if(empty($_SESSION[$csrf]))$_SESSION[$csrf]=bin2hex(random_bytes(32));
@@ -32,6 +32,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&$ready){
         }
         $status=$action==='publish'?'PUBLISHED':'DRAFT';
         [$title,$description,$json]=CustomTutorials::validate($_POST,$status==='PUBLISHED');
+        if(!$locked){
+            $q=$db->prepare('INSERT INTO custom_tutorials(owner_id,title,description,audience,status,blocks_json) VALUES(?,?,?,?,?,?)');
+            $q->execute([$uid,$title,$description,$audience,$status,'[]']);$newId=(int)$db->lastInsertId();
+        }else $newId=$id;
+        $clean=CustomTutorials::saveImages($db,$newId,json_decode($json,true,32,JSON_THROW_ON_ERROR),$_FILES,$status==='PUBLISHED');
+        $json=json_encode($clean,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if($locked){
             $changed=$title!==$locked['title']||$description!==$locked['description']||$json!==$locked['blocks_json']||$status!==$locked['status'];
             if($changed){
@@ -39,11 +45,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&$ready){
                 $q->execute([$title,$description,$json,$status,$id]);
             }
         }else{
-            $q=$db->prepare('INSERT INTO custom_tutorials(owner_id,title,description,audience,status,blocks_json) VALUES(?,?,?,?,?,?)');
-            $q->execute([$uid,$title,$description,$audience,$status,$json]);$id=(int)$db->lastInsertId();
+            $q=$db->prepare('UPDATE custom_tutorials SET blocks_json=? WHERE custom_tutorial_id=?');$q->execute([$json,$newId]);
         }
         $db->commit();flash_set('custom_tutorial_success',$status==='PUBLISHED'?'Tutorial published.':'Draft saved.');
-        redirect_to('tutorial-builder.php?id='.$id);
+        redirect_to('tutorial-builder.php?id='.$newId);
     }catch(Throwable $e){
         if($db->inTransaction())$db->rollBack();
         $error=$e instanceof PDOException?'Could not save the tutorial.':($e instanceof JsonException?'Invalid widget content.':$e->getMessage());
@@ -61,9 +66,9 @@ include __DIR__.'/includes/header.php';
 <section class="ct-page ct-builder" id="ct-builder">
     <div class="ct-heading"><div><p class="eyebrow">STUDIO · TUTORIAL BUILDER</p><h1><?= $lesson?'Edit tutorial':'Create tutorial' ?></h1><p>Arrange content widgets into an interactive lesson.</p></div><a class="ct-btn" href="<?= e(url_path('custom-tutorials.php')) ?>">← Tutorial library</a></div>
     <?php if(!$ready): ?><p class="alert error">Run database/custom_tutorials.sql before creating tutorials.</p><?php else: ?>
-    <?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
+    <?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?><?php if(!empty($_FILES)): ?> Please reselect any newly uploaded images before retrying.<?php endif; ?></p><?php endif; ?>
     <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
-    <form method="post" id="ct-form" data-published="<?= ($lesson['status']??'')==='PUBLISHED'?'1':'0' ?>">
+    <form method="post" enctype="multipart/form-data" id="ct-form" data-images-ready="<?= $imagesReady?'1':'0' ?>" data-published="<?= ($lesson['status']??'')==='PUBLISHED'?'1':'0' ?>">
         <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="revision" value="<?= $revision ?>"><input type="hidden" id="ct-blocks-input" name="blocks">
         <div class="ct-editor-toolbar">
             <div><strong><?= $lesson?e(ucfirst(strtolower($lesson['status']))):'Unsaved draft' ?></strong><small><?= $audience==='ALL'?'All signed-in learners':'Students registered with the author' ?></small></div>
@@ -73,14 +78,16 @@ include __DIR__.'/includes/header.php';
             <aside class="ct-toolbox">
                 <h2>Add widget</h2><p>Choose a content block to insert below the last widget.</p>
                 <button class="ct-insert" type="button" data-add-widget="text"><span><?= psm_icon('book') ?></span><span><strong>Text</strong><small>Explanation or instructions</small></span><b>＋</b></button>
-                <button class="ct-insert" type="button" data-add-widget="sheet"><span><?= psm_icon('staff') ?></span><span><strong>Music sheet</strong><small>Notes, rests and durations</small></span><b>＋</b></button>
+                <button class="ct-insert" type="button" data-add-widget="sheet"><span><?= psm_icon('staff') ?></span><span><strong>Music sheet</strong><small>Visual piano roll and notation</small></span><b>＋</b></button>
                 <button class="ct-insert" type="button" data-add-widget="piano"><span><?= psm_icon('piano') ?></span><span><strong>Piano</strong><small>Playable keys and exercises</small></span><b>＋</b></button>
+                <button class="ct-insert" type="button" data-add-widget="image" <?= $imagesReady?'':'disabled' ?>><span><?= psm_icon('upload') ?></span><span><strong>Image</strong><small>Diagrams, photos and illustrations</small></span><b>＋</b></button>
+                <?php if(!$imagesReady): ?><p class="ct-muted">Re-import database/custom_tutorials.sql to enable image uploads.</p><?php endif; ?>
                 <div class="ct-toolbox-note"><strong>Publishing</strong><p><?= $audience==='ALL'?'This lesson is visible to signed-in learners.':'Students with non-cancelled classes this month or later with the author can access it.' ?></p><p>Custom lessons do not change built-in tutorial unlocks, XP or tokens. Changing a published lesson creates a new revision; students can complete the revised lesson again.</p></div>
             </aside>
             <div class="ct-canvas">
                 <div class="ct-document"><label>Tutorial title<input name="title" maxlength="120" required value="<?= e($title) ?>" placeholder="e.g. Playing your first melody"></label><label>Description<textarea name="description" maxlength="500" rows="2" placeholder="What will students learn?"><?= e($description) ?></textarea></label></div>
                 <div id="ct-widget-list"></div>
-                <div class="ct-empty" id="ct-editor-empty"><strong>Start building your lesson</strong><p>Add text, a music sheet or a playable piano from the widget library.</p></div>
+                <div class="ct-empty" id="ct-editor-empty"><strong>Start building your lesson</strong><p>Add text, a music sheet, a playable piano or an image from the widget library.</p></div>
                 <div id="ct-preview-area" hidden><h2>Student preview</h2><div id="ct-preview-content" class="ct-lesson-blocks"></div></div>
             </div>
         </div>
@@ -88,6 +95,7 @@ include __DIR__.'/includes/header.php';
     <?php if($lesson&&$lesson['status']==='DRAFT'): ?><form method="post" class="ct-delete-form" onsubmit="return confirm('Delete this draft and its completion records permanently?')"><input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="revision" value="<?= $revision ?>"><button class="ct-btn ct-danger" type="submit" name="action" value="delete">Delete draft</button></form><?php endif; ?>
     <script type="application/json" id="ct-initial"><?= json_encode($blocks,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
     <noscript><p class="alert error">Enable JavaScript to build tutorial widgets.</p></noscript>
+    <script defer src="<?= e(url_path('assets/js/tutorial-score.js').'?v='.filemtime(__DIR__.'/assets/js/tutorial-score.js')) ?>"></script>
     <script defer src="<?= e(url_path('assets/js/custom-tutorial.js').'?v='.filemtime(__DIR__.'/assets/js/custom-tutorial.js')) ?>"></script>
     <?php endif; ?>
 </section>
