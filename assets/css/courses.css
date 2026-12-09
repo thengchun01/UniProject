@@ -146,7 +146,12 @@ html[data-theme="dark"] .request-status-badge.closed{background:rgba(148,163,184
 .course-duration-inputs input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border-color,#dbe1ea);border-radius:9px;padding:10px 11px;background:var(--bg-color,#fff);color:var(--text-color,#172033);font:inherit;font-size:14px}
 .course-duration-inputs input:focus{outline:2px solid #ddd6fe;border-color:#8b5cf6}
 .course-add-duration{align-self:flex-start;border:0;background:transparent;color:var(--primary-color,#7c3aed);font:inherit;font-size:11px;font-weight:850;cursor:pointer;padding:2px 0}
-.course-add-duration:hover{text-decoration:underline}
+.course-add-duration:is(:hover,:focus-visible) {
+    background:transparent;
+    text-decoration:underline;
+    box-shadow:none;
+    transform:none;
+}
 .course-card-meta{line-height:1.5}
 @media(max-width:600px){.course-duration-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -239,9 +244,14 @@ html[data-theme="dark"] :is(.courses-page,.course-request-page) {
     min-height:40px;
     text-decoration:none;
 }
-.course-secondary-btn:hover:not(:disabled) {
+.course-secondary-btn:is(:hover,:focus-visible):not(:disabled) {
+    background:var(--surface-color);
     border-color:var(--course-accent-text,var(--primary-color));
     color:var(--course-accent-text,var(--primary-color));
+}
+.course-secondary-btn:focus-visible,.course-add-duration:focus-visible {
+    outline:2px solid var(--course-accent-text,var(--primary-color));
+    outline-offset:3px;
 }
 .courses-page :is(.course-info-label,.course-more-teachers,.course-muted,.course-teacher-list small) {
     color:var(--text-muted);
