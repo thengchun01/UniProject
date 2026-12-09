@@ -1,6 +1,7 @@
 <?php include 'includes/header.php'; ?>
 <?php
 require_once __DIR__.'/includes/studio-lock.php';
+require_once __DIR__.'/includes/classes/CustomTutorials.php';
 $currentUserObj = null;
 $userProgressMap = [];
 $studio=StudioProgress::snapshot();
@@ -63,8 +64,12 @@ if (isset($tutorialManager)) {
         <?php endif; ?>
     </div>
 
-    <?php if($currentUser): $canAuthor=in_array(normalize_role($currentUser['role']??''),['ADMIN','TEACHER'],true); ?>
-    <div class="ct-catalog-tabs" aria-label="Tutorial collection"><a class="ct-btn ct-primary" aria-current="page" href="<?= e(url_path('tutorial.php')) ?>">Built-in tutorials</a><a class="ct-btn" href="<?= e(url_path('custom-tutorials.php')) ?>">Custom tutorials</a><?php if($canAuthor): ?><a class="ct-btn" href="<?= e(url_path('tutorial-builder.php')) ?>">＋ Create tutorial</a><?php endif; ?></div>
+    <?php if($currentUser): $canAuthor=CustomTutorials::staff($currentUser);$showCustom=$canAuthor||(is_database_connected()&&CustomTutorials::accessAllowed(db(),$currentUser)); ?>
+    <div class="ct-catalog-tabs" aria-label="Tutorial collection">
+        <a class="ct-btn ct-primary" aria-current="page" href="<?= e(url_path('tutorial.php')) ?>"><?= psm_icon('book') ?> Main</a>
+        <?php if($showCustom): ?><a class="ct-btn" href="<?= e(url_path('custom-tutorials.php')) ?>"><?= psm_icon('staff') ?> Custom</a><?php endif; ?>
+        <?php if($canAuthor): ?><a class="ct-btn" href="<?= e(url_path('tutorial-builder.php')) ?>"><?= psm_icon('plus') ?> Create tutorial</a><?php endif; ?>
+    </div>
     <?php endif; ?>
 
     <?php if (empty($tutorials)): ?>
@@ -106,7 +111,7 @@ if (isset($tutorialManager)) {
                         
                         <?php if ($currentUserObj && !$isDisabled): ?>
                             <?php if ($allDone): ?>
-                                <span class="progress-indicator completed">✓ Completed</span>
+                                <span class="progress-indicator completed"><?= psm_icon('check') ?> Completed</span>
                             <?php elseif ($tut['completed_count'] > 0): ?>
                                 <span class="progress-indicator"><?= $tut['completed_count'] ?>/<?= $tut['section_count'] ?> done</span>
                             <?php else: ?>
