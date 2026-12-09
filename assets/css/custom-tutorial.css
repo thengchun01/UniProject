@@ -267,3 +267,34 @@ html[data-theme="dark"] .ct-page .ct-outline-step:disabled{color:var(--text-mute
 .ct-widget-editor{scroll-margin-top:145px}
 @media(max-width:1000px){.ct-part-sidebar{min-width:0;width:100%;height:auto;position:static;border-right:0;border-bottom:1px solid var(--border-color);padding:20px}.ct-part-sidebar nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}.ct-part-content{width:100%;box-sizing:border-box;padding:28px 20px}}
 @media(max-width:600px){.ct-catalog{padding:30px 16px}.ct-catalog .tutorial-list{grid-template-columns:minmax(0,1fr)}.ct-part-content{padding:22px 16px}.ct-part-content .ct-practice-host .ct-keyboard{height:160px}}
+
+
+/* Section tabs and widgets within one lesson part. */
+.ct-section-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ct-section-toolbar h2{margin:0}
+#ct-editor-outline{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 9px;scrollbar-width:thin}
+.ct-page .ct-section-tab{display:grid;gap:4px;text-align:left;flex:0 0 145px;min-width:0;padding:12px;border-radius:9px;border:1px solid var(--border-color);background:var(--bg-color);color:var(--text-color);box-shadow:none;transform:none;font:inherit;cursor:pointer}
+.ct-section-tab strong{font-size:13px}
+.ct-section-tab small{font-size:12px;overflow-wrap:anywhere;line-height:1.4}
+.ct-tab-count{font-size:10px;color:var(--text-muted)}
+.ct-page .ct-section-tab[aria-selected="true"],html[data-theme="dark"] .ct-page .ct-section-tab[aria-selected="true"]{background:var(--primary-hover);border-color:var(--primary-hover);color:#fff}
+.ct-section-tab[aria-selected="true"] .ct-tab-count{color:#fff}
+.ct-page .ct-section-tab:is(:hover,:focus-visible){border-color:var(--primary-color);transform:none;box-shadow:none;outline-offset:2px}
+html[data-theme="dark"] .ct-page .ct-section-tab:not([aria-selected="true"]){background:var(--bg-color);color:var(--text-color);border-color:var(--border-color)}
+#ct-section-settings{border-top:1px solid var(--border-color);padding-top:14px;margin-top:5px}
+#ct-section-settings .ct-field{margin-bottom:10px}
+.ct-widget-move{display:flex;align-items:center;gap:8px;margin:0 0 14px}
+.ct-widget-move>.ct-widget-destination{flex:1;min-width:0}
+.ct-widget-move>.ct-btn{flex:none}
+.ct-section-widget{min-width:0;padding:0 0 22px;margin:0 0 24px;border-bottom:1px solid var(--border-color)}
+.ct-section-widget:last-of-type{margin-bottom:0}
+.ct-section-widget-title{font-size:19px;margin:0 0 12px;overflow-wrap:anywhere}
+.ct-section-widget>.ct-btn{margin-top:12px}
+.ct-section-exercise-summary{font-size:13px;color:var(--text-muted);font-weight:600;margin:14px 0}
+.ct-preview-outline{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 20px}
+.ct-page .ct-preview-outline .ct-outline-step{width:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--border-color)}
+.ct-page .ct-preview-outline .ct-outline-step.active,html[data-theme="dark"] .ct-page .ct-preview-outline .ct-outline-step.active{background:var(--primary-hover);color:#fff;border-color:var(--primary-hover)}
+.ct-preview-outline .ct-outline-step.active small{color:#fff}
+.ct-preview-outline .section-status{font-size:11px;flex:none}
+#ct-widget-list[hidden],#ct-section-editor[hidden]{display:none!important}
+@media(max-width:500px){.ct-section-toolbar .ct-btn{min-height:38px}.ct-page .ct-section-tab{flex-basis:125px}#ct-section-settings .ct-actions>.ct-btn{flex:1;white-space:normal}.ct-section-widget{padding-bottom:18px;margin-bottom:18px}}
