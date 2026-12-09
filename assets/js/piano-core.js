@@ -165,7 +165,7 @@
             }, { passive: false });
         }
 
-        if (!container.dataset.coreKeyBound) {
+        if (options.enableKeyboard !== false && !container.dataset.coreKeyBound) {
             container.dataset.coreKeyBound = "1";
             // Shared preset map (tutorial default "double") so the chosen
             // preset plays the same on every page.
@@ -199,7 +199,7 @@
             });
         }
 
-        if (!container.dataset.coreMidiBound) {
+        if (options.enableMidi !== false && !container.dataset.coreMidiBound) {
             container.dataset.coreMidiBound = "1";
             window.addEventListener('globalMidiMessage', async event => {
                 if (!document.body.contains(container)) return;
