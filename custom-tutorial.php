@@ -3,6 +3,7 @@ require_once __DIR__.'/includes/config.php';
 require_once __DIR__.'/includes/classes/CustomTutorials.php';
 $user=current_user();
 if(!$user)redirect_to('account.php?mode=login');
+if(!CustomTutorials::accessAllowed(db(),$user))redirect_to('tutorial.php');
 $db=db();$id=(int)($_GET['id']??0);
 if(!CustomTutorials::ready($db))redirect_to('custom-tutorials.php');
 $lesson=CustomTutorials::find($db,$id);
@@ -38,7 +39,7 @@ include __DIR__.'/includes/header.php';
             <div class="sidebar-desc"><?= e($lesson['description']) ?><br><small>By <?= e($lesson['author']) ?></small></div>
             <div class="ct-part-progress" id="ct-part-progress" role="status"></div>
             <nav aria-label="Lesson parts" id="ct-outline"></nav>
-            <a class="ct-back-link" href="<?= e(url_path('custom-tutorials.php')) ?>">← Back to all lessons</a>
+            <a class="ct-back-link" href="<?= e(url_path('custom-tutorials.php')) ?>"><?= psm_icon('arrow-left') ?> Back to all lessons</a>
             <?php if($editor): ?><a class="ct-back-link" href="<?= e(url_path('tutorial-builder.php?id='.$id)) ?>">Edit tutorial</a><?php endif; ?>
         </aside>
         <div class="lesson-content ct-part-content">
