@@ -12,5 +12,5 @@ CREATE TABLE IF NOT EXISTS studio_unlocks (
  FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO studio_token_ledger(user_id,event_key,amount)
- SELECT DISTINCT p.user_id,CONCAT('tutorial:',p.section_id),10 FROM user_progress p
+ SELECT DISTINCT p.user_id,CONCAT('tutorial:',p.section_id),2 FROM user_progress p
  JOIN tutorial_section s ON s.section_id=p.section_id WHERE p.is_completed=1;
