@@ -66,6 +66,11 @@ include __DIR__.'/includes/header.php';
         <?php endforeach; ?>
     </nav>
     <?php if($error): ?><p class="empty-state-block">History is currently unavailable. Check that the Studio progression database is installed.</p>
+    <?php elseif(!$rows && ($filter!=='' || $page>1)): ?>
+        <div class="empty-state-block"><h2><?= $page>1?'No more results':e('No '.$games[$filter].' results yet') ?></h2>
+        <?php if($filter!==''): $playRoutes=['song_rhythm'=>'pre-play.php?from=game','recognition'=>'note-recognition.php','identify'=>'key-and-note.php','car_race'=>'car_race.php']; ?>
+        <a class="btn primary" href="<?= e(url_path($playRoutes[$filter])) ?>">Play <?= e($games[$filter]) ?></a><?php endif; ?>
+        <a class="btn secondary" href="<?= e(url_path('game-history.php')) ?>">Show all history</a></div>
     <?php elseif(!$rows): ?><div class="empty-state-block"><h2>No completed games yet</h2><p>Finish a game to see your results here.</p><a class="btn primary" href="<?= e(url_path('game.php')) ?>">Play a game</a></div>
     <?php else: ?>
     <div class="history-results">
