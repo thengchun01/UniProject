@@ -109,7 +109,7 @@ $navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
                 $navGate=$navStudio&&$navGateKey?$navStudio['gates'][$navGateKey]:null;
                 $navLocked=$navGate!==null&&(!$navStudio['ready']||!$navGate['allowed']);
                 ?>
-                <a href="<?= e(url_path($navItem['path'])) ?>" class="<?= in_array($navPage,$navItem['pages'],true)?'active ':'' ?><?= $navLocked?'studio-nav-locked':'' ?>" <?= $navLocked?studio_gate_attrs($navGate,$navItem['label'].' locked'):'' ?>><?= e($navItem['label']) ?><?php if($navLocked): ?> <?= psm_icon('lock') ?><?php endif; ?></a>
+                <a href="<?= e(url_path($navItem['path'])) ?>" <?= in_array($navPage,$navItem['pages'],true)?'aria-current="page"':'' ?> class="<?= in_array($navPage,$navItem['pages'],true)?'active ':'' ?><?= $navLocked?'studio-nav-locked':'' ?>" <?= $navLocked?studio_gate_attrs($navGate,$navItem['label'].' locked'):'' ?>><?= e($navItem['label']) ?><?php if($navLocked): ?> <?= psm_icon('lock') ?><?php endif; ?></a>
             <?php endforeach; ?>
          </div>
     </div>
