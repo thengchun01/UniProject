@@ -49,7 +49,14 @@ Draft deletion also removes its completion records.
   existing guided lessons and reference sheets retain their original mode.
   The score preserves note durations and rests, but exercises assess pitch and
   chords rather than rhythm. Only enabled guided exercises count toward custom
-  completion. A nonempty roll is required to publish with either student-facing
+  completion. Every guided piano exercise (including a sheet with piano enabled)
+  is a checkpoint: later widgets and outline navigation remain locked until its
+  notes and chords are completed. Continue advances to the following widget.
+  Earlier sections remain reviewable and replaying a passed checkpoint does not
+  relock later content. A completed saved tutorial revision opens in review mode.
+  Incomplete checkpoint progress is held in the current page only; refreshing
+  restarts the checkpoints. This is a browser-side learning flow, not secure
+  assessment or access control over the lesson payload. A nonempty roll is required to publish with either student-facing
   option enabled while composition is enabled.
   No changes to the built-in curriculum rewards or database schema.
 
