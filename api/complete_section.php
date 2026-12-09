@@ -43,6 +43,7 @@ try {
     $q=$db->prepare('SELECT tutorial_id FROM tutorial_section WHERE section_id=?');$q->execute([$sectionId]);
     if(isset($classroomManager)&&$classroomManager->isTutorialDisabledForStudent($userManager->getUser($userId),(int)$q->fetchColumn()))throw new RuntimeException('Tutorial disabled by teacher.');
     // Mark completed via Tutorial class
+    $songWasOpen = StudioProgress::gateAllowed($db,$userId,'song');
     $isNewCompletion = $tutorialManager->markCompleted($userId, $sectionId);
 
     $xpGained = 0;
@@ -74,12 +75,15 @@ try {
         ]);
     }
 
-    $tokensGained=StudioProgress::reward($db,$userId,'tutorial:'.$sectionId,StudioProgress::SECTION_REWARD);
+    $tokensGained = $isNewCompletion ? StudioProgress::reward($db,$userId,'tutorial:'.$sectionId,StudioProgress::SECTION_REWARD) : 0;
+    $starter = $isNewCompletion && !$songWasOpen && StudioProgress::gateAllowed($db,$userId,'song')
+        ? StudioProgress::starterSong($db) : null;
     $balance=StudioProgress::balance($db,$userId);
     $db->commit();
     echo json_encode([
         'success' => true,
         'new_completion' => $isNewCompletion,
+        'starter_song' => $starter['song_name'] ?? null,
         'tokens_gained'=>$tokensGained,'tokens'=>$balance,
         'xp_gained' => $xpGained,
         'level_up' => $levelUp,
