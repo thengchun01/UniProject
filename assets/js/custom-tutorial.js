@@ -4,7 +4,8 @@
     if(!initial)return;
     let initialBlocks;
     try{initialBlocks=JSON.parse(initial.textContent);}catch(e){initialBlocks=[];}
-    const types={text:'Text',sheet:'Music sheet',piano:'Piano'};
+    const types={text:'Text',sheet:'Music sheet',piano:'Piano',image:'Image'};
+    const imageInputs=new WeakMap(),imagePreviews=new WeakMap();
     const durations={w:4,h:2,q:1,'8':.5,'16':.25};
     const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
     const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
@@ -173,6 +174,20 @@
         if(type==='noteon'&&velocity!==0)press(active,Number(note),'midi');
         else if(type==='noteoff'||type==='noteon')release(active,Number(note),'midi');
     });
+    function imageSource(block){
+        const local=imagePreviews.get(block);if(local)return local;
+        const id=Number(block.image_id);
+        const api=window.PSM_CONFIG?.apiBase;
+        return Number.isInteger(id)&&id>0&&api?api+'/custom_tutorial_image.php?id='+encodeURIComponent(id):'';
+    }
+    function showImage(host,block){
+        host.replaceChildren();const src=imageSource(block);
+        if(!src){host.append(el('p','ct-muted','No image selected.'));return;}
+        const figure=el('figure','ct-image-figure ct-image-'+(['small','medium','full'].includes(block.width)?block.width:'full'));
+        const img=el('img','ct-lesson-image');img.src=src;img.alt=String(block.alt||'');img.loading='lazy';img.decoding='async';
+        img.addEventListener('error',()=>{img.replaceWith(el('p','ct-muted','Image unavailable.'));});
+        figure.append(img);if(block.caption)figure.append(el('figcaption','',block.caption));host.append(figure);
+    }
     function renderLesson(host,blocks,onProgress){
         deactivate();host.replaceChildren();
         const required=new Set(),done=new Set();
@@ -196,9 +211,11 @@
             if(block.type==='text')card.append(el('p','ct-text-content',block.text||''));
             else if(block.type==='sheet'){
                 const paper=el('div','ct-score-paper');
-                try{const notes=parseNotes(block.notation,true);renderScore(paper,notes,block.clef==='bass'?'bass':'treble');}
+                try{if(Array.isArray(block.roll))window.TutorialScore.render(paper,block.roll,block.bars,block.clef==='bass'?'bass':'treble');else renderScore(paper,parseNotes(block.notation,true),block.clef==='bass'?'bass':'treble');}
                 catch(error){paper.replaceChildren(el('p','ct-score-error','Unable to render: '+error.message));}
-                card.append(paper,el('p','ct-notation',block.notation||''));
+                card.append(paper);if(!Array.isArray(block.roll))card.append(el('p','ct-notation',block.notation||''));
+            }else if(block.type==='image'){
+                const media=el('div','ct-image-view');showImage(media,block);card.append(media);
             }else if(block.type==='piano'){
                 let notes=[];
                 try{notes=parseNotes(block.notation,false);}
@@ -221,7 +238,7 @@
         const preview=document.getElementById('ct-preview-area'),previewButton=document.getElementById('ct-preview');
         const target=document.getElementById('ct-blocks-input');
         const addButtons=[...document.querySelectorAll('[data-add-widget]')];
-        const defaults={text:{title:'',text:''},sheet:{title:'',notation:'C4/q D4/q E4/q F4/q',clef:'treble'},piano:{title:'',notation:'C4 D4 E4 F4',hint:true,labels:true,octave:4}};
+        const defaults={text:{title:'',text:''},sheet:{title:'',notation:'',clef:'treble'},image:{title:'',image_id:0,alt:'',caption:'',width:'full'},piano:{title:'',notation:'C4 D4 E4 F4',hint:true,labels:true,octave:4}};
         let blocks=Array.isArray(initialBlocks)?initialBlocks.filter(b=>b&&Object.hasOwn(types,b.type)).map(b=>({...defaults[b.type],...b})):[],dirty=false,previewing=false;
         const mark=()=>{dirty=true;};
         function field(block,key,label,kind,options){
@@ -231,6 +248,8 @@
             else if(kind==='textarea')input.rows=key==='text'?5:3;
             else input.type='text';
             if(key==='title')input.maxLength=100;
+            if(key==='alt')input.maxLength=200;
+            if(key==='caption')input.maxLength=500;
             if(key==='text')input.maxLength=5000;
             if(key==='notation')input.maxLength=block.type==='sheet'?900:500;
             input.value=String(block[key]??'');
@@ -259,6 +278,37 @@
             }));
             return tools;
         }
+        function releaseImage(block){
+            const src=imagePreviews.get(block);if(src)URL.revokeObjectURL(src);
+            imagePreviews.delete(block);imageInputs.delete(block);
+        }
+        function renderImageEditor(card,block){
+            const media=el('div','ct-image-preview');
+            let input=imageInputs.get(block);
+            if(!input){
+                input=el('input','ct-image-file');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.setAttribute('aria-label','Upload image');
+                imageInputs.set(block,input);
+            }
+            const update=()=>showImage(media,block);
+            input.onchange=()=>{
+                const file=input.files[0];
+                if(file&&(file.size>2*1024*1024||!['image/jpeg','image/png','image/webp',''].includes(file.type))){
+                    alert('Choose a JPEG, PNG or WebP image of at most 2 MB.');input.value='';
+                }
+                const prior=imagePreviews.get(block);if(prior)URL.revokeObjectURL(prior);
+                imagePreviews.delete(block);
+                if(input.files[0])imagePreviews.set(block,URL.createObjectURL(input.files[0]));
+                mark();update();
+            };
+            const fileField=el('label','ct-field');fileField.append(el('span','','Upload or replace image'),input);
+            const [alt,altInput]=field(block,'alt','Image description (alt text)','text');
+            const [caption,captionInput]=field(block,'caption','Caption (optional)','textarea');
+            const [width,widthInput]=field(block,'width','Image size','select',[['small','Small'],['medium','Medium'],['full','Full width']]);
+            [altInput,captionInput,widthInput].forEach(x=>x.addEventListener('input',update));
+            card.append(media,fileField,el('p','ct-muted','JPEG, PNG or WebP · 2 MB per image · Saved when you save or publish the tutorial.'),alt,caption,width,
+                button('Clear image',()=>{input.value='';const prior=imagePreviews.get(block);if(prior)URL.revokeObjectURL(prior);imagePreviews.delete(block);block.image_id=0;mark();update();},'ct-btn ct-danger'));
+            update();
+        }
         function renderEditor(focusIndex){
             list.replaceChildren();
             blocks.forEach((block,index)=>{
@@ -269,33 +319,39 @@
                 const up=button('↑',()=>{[blocks[index-1],blocks[index]]=[blocks[index],blocks[index-1]];mark();renderEditor(index-1);});
                 const down=button('↓',()=>{[blocks[index+1],blocks[index]]=[blocks[index],blocks[index+1]];mark();renderEditor(index+1);});
                 up.disabled=index===0;down.disabled=index===blocks.length-1;up.setAttribute('aria-label','Move widget up');down.setAttribute('aria-label','Move widget down');
-                actions.append(up,down,button('Remove',()=>{if(!confirm('Remove this widget?'))return;blocks.splice(index,1);mark();renderEditor(Math.min(index,blocks.length-1));},'ct-btn ct-danger'));
+                actions.append(up,down,button('Remove',()=>{if(!confirm('Remove this widget?'))return;releaseImage(block);blocks.splice(index,1);mark();renderEditor(Math.min(index,blocks.length-1));},'ct-btn ct-danger'));
                 bar.append(actions);card.append(bar,field(block,'title','Widget title (optional)','text')[0]);
                 if(block.type==='text')card.append(field(block,'text','Lesson text','textarea')[0]);
-                else{
-                    const [wrap,input]=field(block,'notation',block.type==='sheet'?'Notes and durations':'Expected note sequence (blank = free play)','textarea');
-                    if(block.type==='sheet')card.append(field(block,'clef','Clef','select',[['treble','Treble'],['bass','Bass']])[0]);
-                    card.append(wrap,notePicker(block,input),el('p','ct-muted',block.type==='sheet'?'Example: C4/q D#4/8 E4/h R/q. Omitted duration means quarter note.':'Example: C4 D4 E4 G4. Students play one pitch at a time.'));
-                    if(block.type==='piano'){
-                        const settings=el('div','ct-piano-settings');
-                        settings.append(field(block,'octave','Starting octave','select',Array.from({length:7},(_,i)=>[i+1,'C'+(i+1)]))[0],check(block,'hint','Highlight target key'),check(block,'labels','Show key labels'));card.append(settings);
-                    }
+                else if(block.type==='image')renderImageEditor(card,block);
+                else if(block.type==='sheet'){
+                    const [clef,clefInput]=field(block,'clef','Clef','select',[['treble','Treble'],['bass','Bass']]);
+                    const roll=el('div','ct-roll-editor');card.append(clef,roll);
+                    try{
+                        const legacy=Array.isArray(block.roll)?[]:parseNotes(block.notation,true);
+                        const refresh=window.TutorialScore.mount(roll,block,legacy,mark);
+                        clefInput.addEventListener('input',refresh);
+                    }catch(e){roll.append(el('p','ct-muted','Cannot load score: '+e.message));}
+                }else if(block.type==='piano'){
+                    const [wrap,input]=field(block,'notation','Expected note sequence (blank = free play)','textarea');
+                    card.append(wrap,notePicker(block,input),el('p','ct-muted','Example: C4 D4 E4 G4. Students play one pitch at a time.'));
+                    const settings=el('div','ct-piano-settings');
+                    settings.append(field(block,'octave','Starting octave','select',Array.from({length:7},(_,i)=>[i+1,'C'+(i+1)]))[0],check(block,'hint','Highlight target key'),check(block,'labels','Show key labels'));card.append(settings);
                 }
                 list.append(card);
             });
             empty.hidden=blocks.length>0;
-            addButtons.forEach(b=>b.disabled=blocks.length>=40||previewing);
+            addButtons.forEach(b=>b.disabled=blocks.length>=40||previewing||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)));
             if(Number.isInteger(focusIndex)&&focusIndex>=0)list.children[focusIndex]?.querySelector('input,textarea')?.focus();
         }
         addButtons.forEach(b=>b.addEventListener('click',()=>{
             const type=b.dataset.addWidget;
-            if(blocks.length>=40||!Object.hasOwn(types,type))return;
-            blocks.push({type,...defaults[type]});mark();renderEditor(blocks.length-1);
+            if(blocks.length>=40||!Object.hasOwn(types,type)||(type==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)))return;
+            blocks.push(type==='sheet'?{type,...defaults[type],roll:[],bars:2}:{type,...defaults[type]});mark();renderEditor(blocks.length-1);
         }));
         previewButton.addEventListener('click',()=>{
             previewing=!previewing;previewButton.textContent=previewing?'Return to editor':'Preview';previewButton.setAttribute('aria-pressed',String(previewing));
             list.hidden=previewing;empty.hidden=previewing||blocks.length>0;preview.hidden=!previewing;
-            addButtons.forEach(b=>b.disabled=previewing||blocks.length>=40);
+            addButtons.forEach(b=>b.disabled=previewing||blocks.length>=40||(b.dataset.addWidget==='image'&&(form.dataset.imagesReady!=='1'||blocks.filter(x=>x.type==='image').length>=6)));
             if(previewing)renderLesson(document.getElementById('ct-preview-content'),blocks);
             else deactivate();
         });
@@ -304,11 +360,23 @@
             const publish=event.submitter?.value==='publish';
             try{
                 if(publish&&!blocks.length)throw Error('Add at least one widget before publishing.');
+                let uploadBytes=0;
                 blocks.forEach((b,i)=>{
                     if(publish&&b.type==='text'&&!String(b.text||'').trim())throw Error('Enter text in widget '+(i+1)+'.');
-                    if(publish&&b.type==='sheet'&&!String(b.notation||'').trim())throw Error('Add music notes in widget '+(i+1)+'.');
-                    if(b.type==='sheet'||b.type==='piano')parseNotes(b.notation,b.type==='sheet');
+                    if(b.type==='sheet'){
+                        if(Array.isArray(b.roll)){window.TutorialScore.validate(b.roll,b.bars);if(publish&&!b.roll.length)throw Error('Add music notes in widget '+(i+1)+'.');}
+                        else{if(publish&&!String(b.notation||'').trim())throw Error('Add music notes in widget '+(i+1)+'.');parseNotes(b.notation,true);}
+                    }
+                    if(b.type==='piano')parseNotes(b.notation,false);
+                    if(b.type==='image'){
+                        const input=imageInputs.get(b),file=input?.files[0];
+                        if(input)input.name='ct_image_'+i;
+                        if(file)uploadBytes+=file.size;
+                        if(publish&&!file&&!b.image_id)throw Error('Upload an image for widget '+(i+1)+'.');
+                        if(publish&&!String(b.alt||'').trim())throw Error('Enter an image description for widget '+(i+1)+'.');
+                    }
                 });
+                if(uploadBytes>6*1024*1024)throw Error('Upload at most 6 MB of new images per save. Save a draft first, then add the remaining images.');
                 if(event.submitter?.value==='draft'&&event.submitter.textContent.includes('Unpublish')&&!confirm('Unpublish this tutorial? Students will no longer have access.')){event.preventDefault();return;}
                 if(publish&&dirty&&form.dataset.published==='1'&&!confirm('Publish these changes? Students will need to complete the revised lesson again.')){event.preventDefault();return;}
                 target.value=JSON.stringify(blocks.map(({notes,...rest})=>rest));
