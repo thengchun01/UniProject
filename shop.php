@@ -5,15 +5,16 @@ $studio = StudioProgress::snapshot();
 $open = $studio['gates']['song']['allowed'];
 include __DIR__.'/includes/header.php';
 ?>
-<section class="data-section">
+<link rel="stylesheet" href="<?= e(url_path('assets/css/shop.css') . '?v=' . filemtime(__DIR__.'/assets/css/shop.css')) ?>">
+<section class="data-section studio-shop">
 <header class="studio-page-hero"><div class="studio-hero-main"><div class="studio-hero-copy"><p class="eyebrow">Music Tokens</p><h1 class="section-title"><?= psm_icon('shop') ?> Studio Shop</h1><p class="studio-hero-meta"><?= (int)$studio['tokens'] ?> Music Tokens available</p></div><div class="studio-hero-actions"><a class="btn secondary" href="<?= e(url_path('game-history.php')) ?>"><?= psm_icon('history') ?> Game History</a></div></div></header>
 <?php if (!$open): ?>
 <p>Complete <?= e(StudioProgress::gateLabel($studio['gates']['song'])) ?> and the preceding lessons to open the shop. <a href="<?= e(url_path('tutorial.php')) ?>">Open tutorials</a></p>
 <?php else: ?>
-<div class="card-grid">
+<div class="shop-upgrades">
 <?php foreach (['midi_slot'=>'My Songs','project_slot'=>'Sequencer projects'] as $type=>$label):
     $limit = StudioProgress::slots(db(),StudioProgress::uid(),$type); ?>
-<article class="card"><h2><?= e($label) ?></h2>
+<article class="shop-upgrade"><h2><?= psm_icon($type==='midi_slot'?'music':'piano') ?> <?= e($label) ?></h2>
 <?php if ($type==='midi_slot'):
     $usage=db()->prepare('SELECT COUNT(*) FROM midi_file WHERE user_id=? AND song_id IS NULL AND JSON_EXISTS(notes,"$.personal_midi")');
     $usage->execute([StudioProgress::uid()]); ?>
@@ -22,11 +23,35 @@ include __DIR__.'/includes/header.php';
 <p>Expand to <?= $limit+1 ?> slots.</p>
 <button class="btn primary" data-type="<?= e($type) ?>" data-key="<?= $limit+1 ?>" <?= $studio['tokens'] < StudioProgress::SLOT_COST ? 'disabled' : '' ?>>Add a slot · <?= StudioProgress::SLOT_COST ?> tokens</button></article>
 <?php endforeach; ?></div>
-<h2>Song library</h2>
-<ul><?php foreach (db()->query('SELECT song_id,song_name FROM song ORDER BY song_name') as $song): ?>
-<li><?= e($song['song_name']) ?> · <?php if (StudioProgress::songAllowed(db(),StudioProgress::uid(),(int)$song['song_id'])): ?>Unlocked<?php else: ?>
-<button data-type="song" data-key="<?= (int)$song['song_id'] ?>" <?= $studio['tokens'] < StudioProgress::SONG_COST ? 'disabled' : '' ?>>Unlock · <?= StudioProgress::SONG_COST ?> tokens</button><?php endif; ?></li>
-<?php endforeach; ?></ul>
+<?php $songs = db()->query('SELECT song_id,song_name FROM song ORDER BY song_name')->fetchAll(PDO::FETCH_ASSOC); ?>
+<section class="shop-catalog" aria-labelledby="shop-library-title">
+    <header class="shop-catalog-head">
+        <h2 id="shop-library-title">Song library</h2>
+        <span><?= count($songs) ?> <?= count($songs) === 1 ? 'song' : 'songs' ?></span>
+    </header>
+    <?php if ($songs): ?>
+    <ul class="shop-tracks">
+        <?php foreach ($songs as $song):
+            $owned = StudioProgress::songAllowed(db(), StudioProgress::uid(), (int)$song['song_id']);
+            $shortfall = max(0, StudioProgress::SONG_COST - $studio['tokens']); ?>
+        <li class="shop-track">
+            <span class="shop-track-icon"><?= psm_icon('music') ?></span>
+            <div class="shop-track-info">
+                <strong><?= e($song['song_name']) ?></strong>
+                <?php if (!$owned): ?><small><?= StudioProgress::SONG_COST ?> Music Tokens<?= $shortfall ? ' · Need '.$shortfall.' more' : '' ?></small><?php endif; ?>
+            </div>
+            <?php if ($owned): ?>
+                <span class="shop-owned"><?= psm_icon('check') ?> Unlocked</span>
+            <?php else: ?>
+                <button type="button" class="shop-unlock" data-type="song" data-key="<?= (int)$song['song_id'] ?>"
+                    aria-label="Unlock <?= e($song['song_name']) ?> for <?= StudioProgress::SONG_COST ?> Music Tokens"
+                    <?= $shortfall ? 'disabled' : '' ?>>Unlock</button>
+            <?php endif; ?>
+        </li>
+        <?php endforeach; ?>
+    </ul>
+    <?php else: ?><p class="shop-empty">There are no songs in the shop yet.</p><?php endif; ?>
+</section>
 <p role="status" id="purchase-status"></p>
 <script>
 try {
