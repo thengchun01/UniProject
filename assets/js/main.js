@@ -25,7 +25,7 @@ function getRevealElements() {
 
     document.querySelectorAll(selector).forEach((element) => {
         // Exclude UI controls inside complex apps to prevent layout jumping
-        if (element.hidden || element.closest('.modal-overlay, .modal-overlay-full, .modal, .availability-drawer, .piano-workspace, .game-menu, .piano-actions')) {
+        if (element.hidden || element.closest('.modal-overlay, .modal-overlay-full, .modal, .availability-drawer, .ct-builder, .ct-viewer, .piano-workspace, .game-menu, .piano-actions')) {
             return;
         }
 
