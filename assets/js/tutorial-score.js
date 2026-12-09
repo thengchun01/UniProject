@@ -5,7 +5,15 @@
     const lengths=[1,2,4,8,16],dur={1:'16',2:'8',4:'q',8:'h',16:'w'};
     const label=m=>names[m%12]+(Math.floor(m/12)-1);
     const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
-    const button=(text,fn)=>{const b=el('button','ct-btn',text);b.type='button';b.addEventListener('click',fn);return b;};
+    const button=(text,fn)=>{
+        const b=el('button','ct-btn');b.type='button';b.addEventListener('click',fn);
+        const actions={'＋ Add note':['Add note','plus'],'Undo':['Undo','restart'],'Delete note':['Delete note','trash']};
+        if(actions[text]){
+            const [label,name]=actions[text],ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+            svg.setAttribute('class','psm-icon');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');use.setAttribute('href','#psm-icon-'+name);svg.append(use);b.append(svg,document.createTextNode(label));
+        }else b.textContent=text;
+        return b;
+    };
     const order=(a,b)=>a.start-b.start||a.midi-b.midi;
     function validate(notes,bars){
         if(!Number.isInteger(bars)||bars<1||bars>64||!Array.isArray(notes)||notes.length>MAX)throw Error('Use 1–64 bars and at most 256 notes.');
