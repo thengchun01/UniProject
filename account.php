@@ -3,6 +3,9 @@ require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/verification_mail.php';
 
 $user = current_user();
+if (!$user && isset($_GET['request_course'])) {
+    $_SESSION['pending_course_request'] = max(0, (int) $_GET['request_course']);
+}
 $authError = null;
 $authMode = ($_GET['mode'] ?? '') === 'register' ? 'register' : 'login';
 $loginUsername = trim($_POST['login_username'] ?? '');
@@ -94,6 +97,11 @@ if (!$user && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     db()->prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE user_id = :user_id')
                         ->execute(['user_id' => $loginUser['user_id']]);
 
+                    $requestedCourse = $_SESSION['pending_course_request'] ?? null;
+                    unset($_SESSION['pending_course_request']);
+                    if ($requestedCourse !== null && $_SESSION['role'] === 'STUDENT') {
+                        redirect_to('course-request.php' . ($requestedCourse ? '?course_id=' . (int)$requestedCourse : ''));
+                    }
                     redirect_to('account.php');
                 }
 
