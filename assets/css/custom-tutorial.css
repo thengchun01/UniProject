@@ -149,3 +149,15 @@ html[data-theme="dark"] .ct-roll-feedback[data-state=error]{color:#fca5a5}
 .ct-image-file::file-selector-button{font:inherit;padding:6px 10px;border:1px solid var(--border-color);border-radius:6px;background:var(--surface-color);color:var(--text-color);margin-right:8px;cursor:pointer}
 @media(max-width:850px){.ct-toolbox:not(.ct-outline){grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:500px){.ct-toolbox:not(.ct-outline){grid-template-columns:repeat(2,minmax(0,1fr))}.ct-roll-scroll{height:270px}.ct-roll-tools .ct-roll-field{max-width:none}.ct-roll-tools .ct-btn{flex:1;white-space:normal}}
+
+
+/* Optional linked learning controls share the widget's own content. */
+.ct-link-toggle{margin-top:16px}
+.ct-page .ct-link-toggle[aria-pressed="true"],html[data-theme="dark"] .ct-page .ct-link-toggle[aria-pressed="true"]{background:var(--primary-hover);color:var(--color-on-primary);border-color:var(--primary-hover)}
+.ct-linked-settings{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px;margin-top:10px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-color)}
+.ct-linked-settings[hidden]{display:none!important}
+.ct-linked-settings>p,.ct-linked-settings>.ct-score-paper{flex-basis:100%;min-width:0}
+.ct-linked-settings>.ct-field{margin:0;min-width:120px}
+.ct-linked-settings>.ct-score-paper,.ct-linked-score{max-height:380px;overflow:auto}
+.ct-linked-score{margin-bottom:12px;overscroll-behavior:contain}
+.ct-linked-score .ct-score-line svg{display:block}
