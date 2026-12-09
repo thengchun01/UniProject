@@ -265,7 +265,9 @@
                         markScore(step,true);
                         mountPiano(playHost,open,block,notes,step,n=>{step=n;markScore(step,true);},()=>{done.add(index);open.textContent='Review piano';status();},()=>{step=0;markScore(0,true);done.delete(index);open.textContent='Open piano';status();});
                     },'ct-btn ct-primary');
-                    card.append(description,open,playHost);
+                    card.append(description);
+                    if(notes.some(group=>group.length>1))card.append(el('p','ct-muted','For chords, hold the keys together using your computer keyboard, a MIDI device or multi-touch. Release keys between steps.'));
+                    card.append(open,playHost);
                 }
             }else if(block.type==='image'){
                 const media=el('div','ct-image-view');showImage(media,block);card.append(media);
