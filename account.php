@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/verification_mail.php';
+require_once __DIR__ . '/includes/account-month-summary.php';
 
 $user = current_user();
 if (!$user && isset($_GET['request_course'])) {
@@ -24,13 +25,10 @@ $summary = [
 ];
 $rankGroups = array_fill_keys(['A', 'B', 'C', 'D', 'F'], []);
 $recentActivities = [];
-$scheduleSummary = [
-    'upcoming' => 0,
-    'unpaid_total' => 0.0,
-    'unpaid_rows' => 0,
-    'commission_total' => 0.0,
-    'commission_rows' => 0,
-];
+$profileMonth=account_summary_month($_GET['month']??null);
+$profileSnapshot=null;
+$profileSummaryError=false;
+$adminFeeSummary=null;
 $accountError = null;
 
 // Admins may open another user's read-only profile from User Management.
@@ -197,6 +195,19 @@ if ($user && is_database_connected()) {
             $userInfo['role'] = normalize_role($userInfo['role']);
         }
 
+        // Fetch operational information for the authorized profile independently
+        // of Studio history, so a missing learning module does not hide classes.
+        try {
+            if(!$lessonsManager)throw new RuntimeException('Scheduling module unavailable.');
+            $profileRole=normalize_role($userInfo['role']??'');
+            if(in_array($profileRole,['TEACHER','STUDENT'],true)){
+                $profileSnapshot=account_month_snapshot($db,$lessonsManager,$profileMonth,[$profileUserId=>$profileRole])[$profileUserId];
+            }elseif($profileRole==='ADMIN'){
+                $q=$db->prepare("SELECT COALESCE(SUM(amount),0) AS total,COALESCE(SUM(CASE WHEN status='PAID' THEN amount ELSE 0 END),0) AS paid,COALESCE(SUM(CASE WHEN status='PENDING' THEN amount ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN status='UNPAID' THEN amount ELSE 0 END),0) AS unpaid FROM monthly_fees WHERE month=?");
+                $q->execute([$profileMonth]);$adminFeeSummary=$q->fetch(PDO::FETCH_ASSOC);
+            }
+        }catch(Throwable $e){$profileSummaryError=true;}
+
         // Only refresh session fields when viewing the signed-in user's own account.
         if (!$viewingOtherProfile) {
             $_SESSION['classroom'] = $userInfo['classroom'] ?? null;
@@ -292,64 +303,8 @@ if ($user && is_database_connected()) {
         }
         unset($act);
 
-        // Primary account elements: upcoming schedule + role-specific transaction summary.
-        if ($lessonsManager !== null) {
-            try {
-                $profileRole = normalize_role($userInfo['role'] ?? $user['role']);
-                $schedFilters = ['from' => date('Y-m-d'), 'status' => 'SCHEDULED'];
-                if ($profileRole === 'TEACHER') {
-                    $schedFilters['teacher_id'] = $profileUserId;
-                } elseif ($profileRole === 'STUDENT') {
-                    $schedFilters['student_id'] = $profileUserId;
-                }
-                $scheduleSummary['upcoming'] = count($lessonsManager->listLessons($schedFilters, 'lesson_date', 'ASC', 200, 0));
-
-                if ($profileRole === 'ADMIN') {
-                    $unpaidStmt = $db->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(fee_amount), 0) AS t FROM lesson_enrollments WHERE payment_status <> 'PAID'");
-                    $unpaidStmt->execute();
-                    $unpaidRow = $unpaidStmt->fetch(PDO::FETCH_ASSOC) ?: [];
-                    $scheduleSummary['unpaid_rows'] = (int) ($unpaidRow['n'] ?? 0);
-                    $scheduleSummary['unpaid_total'] = (float) ($unpaidRow['t'] ?? 0);
-                } elseif ($profileRole === 'TEACHER') {
-                    // Calculate this teacher's commission from their lessons, not students' fees.
-                    $commissionStmt = $db->prepare(
-                        "SELECT l.lesson_id, l.teacher_id, l.commission_type, l.commission_value,
-                                l.commission_status, COALESCE(SUM(e.fee_amount), 0) AS lesson_fees
-                         FROM lessons l
-                         LEFT JOIN lesson_enrollments e ON e.lesson_id = l.lesson_id
-                         WHERE l.teacher_id = :me
-                         GROUP BY l.lesson_id, l.teacher_id, l.commission_type, l.commission_value, l.commission_status"
-                    );
-                    $commissionStmt->execute(['me' => $profileUserId]);
-                    foreach ($commissionStmt->fetchAll(PDO::FETCH_ASSOC) as $commissionRow) {
-                        [$commissionType, $commissionValue] = $lessonsManager->resolveCommission(
-                            $profileUserId,
-                            $commissionRow['commission_type'] ?? null,
-                            $commissionRow['commission_value'] ?? null
-                        );
-                        $scheduleSummary['commission_total'] += $lessonsManager->commissionPayout(
-                            $commissionType,
-                            (float) $commissionValue,
-                            (float) $commissionRow['lesson_fees']
-                        );
-                        $scheduleSummary['commission_rows']++;
-                    }
-                } else {
-                    // Match the student transaction page: only monthly fee records still outstanding.
-                    $unpaidStmt = $db->prepare(
-                        "SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t
-                         FROM monthly_fees WHERE student_id = :me AND UPPER(status) <> 'PAID'"
-                    );
-                    $unpaidStmt->execute(['me' => $profileUserId]);
-                    $unpaidRow = $unpaidStmt->fetch(PDO::FETCH_ASSOC) ?: [];
-                    $scheduleSummary['unpaid_rows'] = (int) ($unpaidRow['n'] ?? 0);
-                    $scheduleSummary['unpaid_total'] = (float) ($unpaidRow['t'] ?? 0);
-                }
-            } catch (Throwable $ignored) {
-            }
-        }
     } catch (Throwable $exception) {
-        $accountError = 'Account data could not be loaded. Please confirm database/psm_schema.sql has been imported. <br>' . $exception->getMessage();
+        $accountError = 'Some account data could not be loaded. Please check the database migrations.';
     }
 }
 
@@ -362,50 +317,14 @@ include __DIR__ . '/includes/header.php';
 <?php if ($user): ?>
     <link rel="stylesheet" href="<?= e(url_path('assets/css/account_log.css')); ?>">
     <link rel="stylesheet" href="<?= e(url_path('assets/css/profile-library.css')); ?>">
+    <link rel="stylesheet" href="<?= e(url_path('assets/css/user-directory.css').'?v='.filemtime(__DIR__.'/assets/css/user-directory.css')) ?>">
 <?php endif; ?>
 
 <div class="account-page-content">
     <div style="display: flex; flex-direction: row; width: 100%; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
         <?php if ($user): ?>
             <h1 class="section-title"><?= $viewingOtherProfile ? 'Account Profile' : 'Account' ?></h1>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <?php if (!$viewingOtherProfile): ?>
-
-                
-                <?php if ($user['role'] === 'TEACHER'): ?>
-                    <?php if (empty($userInfo['classroom'])): ?>
-                        <button type="button" class="primary-btn" id="createClassroomBtn" style="align-self: center;">+ Create Classroom</button>
-                    <?php else: ?>
-                        <div style="display: flex; gap: 10px;">
-                            <span class="classroom-badge">Classroom: <?= e($userInfo['classroom']) ?></span>
-                            <a href="<?= BASE_URL . "teacher/teacher_classroom.php" ?>">
-                                <button type="button" class="secondary-btn">Manage Classroom</button>
-                            </a>
-                        </div>
-                    <?php endif; ?>
-
-                <?php endif; ?>
-                
-                <?php if ($user['role'] === 'STUDENT'): ?>
-                    <?php if (empty($userInfo['classroom']) || $userInfo['classroom_status'] === 'NONE'): ?>
-                        <button type="button" class="primary-btn" id="joinClassroomBtn">Join Classroom</button>
-                    <?php elseif ($userInfo['classroom_status'] === 'PENDING'): ?>
-                        <span class="classroom-badge pending">Request Pending Approval</span>
-                    <?php elseif ($userInfo['classroom_status'] === 'APPROVED'): ?>
-                        <div style="display: flex; gap: 10px;">
-                            <span class="classroom-badge approved">Classroom: <?= e($userInfo['classroom']) ?></span>
-                            <a href="<?= e(url_path('student/student_classroom.php')) ?>">
-                                <button type="button" class="secondary-btn">View Classroom</button>
-                            </a>
-                        </div>
-                    <?php elseif ($userInfo['classroom_status'] === 'REJECTED'): ?>
-                        <span class="classroom-badge rejected">Request Rejected</span>
-                        <button type="button" class="primary-btn" id="joinClassroomBtn">Join Different Classroom</button>
-                    <?php endif; ?>
-
-                <?php endif; ?>
-                <?php endif; // hide self-service actions when an admin views another profile ?>
-            </div>
+            <?php if(!$viewingOtherProfile&&normalize_role($user['role'])==='TEACHER'): ?><a class="directory-action" href="<?= e(url_path('teacher-availability.php')) ?>"><?= psm_icon('calendar') ?> My availability</a><?php endif; ?>
         <?php endif; ?>
     </div>
 
@@ -489,7 +408,7 @@ include __DIR__ . '/includes/header.php';
     </div>
 <?php else: ?>
     <?php if ($accountError): ?>
-        <div class="alert error"><?php echo ($accountError); ?></div>
+        <div class="alert error"><?= e($accountError) ?></div>
     <?php endif; ?>
 
     <?php if ($viewingOtherProfile): ?>
@@ -508,29 +427,34 @@ include __DIR__ . '/includes/header.php';
         <div class="role-pill"><?php echo e($userInfo['role'] ?? $user['role']); ?></div>
     </div>
 
-    <div class="card-grid account-primary">
-        <div class="card">
-            <h3>Schedule</h3>
-            <strong><?php echo e($scheduleSummary['upcoming']); ?> upcoming</strong>
-            <p>Scheduled lessons</p>
-            <a class="btn secondary" href="<?= e(url_path('schedule.php')); ?>">Open Schedule</a>
-        </div>
-
-        <div class="card">
-            <h3>Transactions</h3>
-            <?php if (normalize_role($userInfo['role'] ?? $user['role']) === 'TEACHER'): ?>
-                <strong>RM <?php echo e(number_format($scheduleSummary['commission_total'], 2)); ?></strong>
-                <p>Commission amount · <?php echo e($scheduleSummary['commission_rows']); ?> lessons</p>
-            <?php elseif (normalize_role($userInfo['role'] ?? $user['role']) === 'STUDENT'): ?>
-                <strong>RM <?php echo e(number_format($scheduleSummary['unpaid_total'], 2)); ?></strong>
-                <p>Outstanding fee · <?php echo e($scheduleSummary['unpaid_rows']); ?> records</p>
-            <?php else: ?>
-                <strong>RM <?php echo e(number_format($scheduleSummary['unpaid_total'], 2)); ?></strong>
-                <p><?php echo e($scheduleSummary['unpaid_rows']); ?> unpaid rows</p>
-            <?php endif; ?>
-            <a class="btn secondary" href="<?= e(url_path('transactions.php')); ?>">Open Transactions</a>
-        </div>
+    <?php $profileRole=normalize_role($userInfo['role']??'');$money=static fn($v)=>'RM '.number_format((float)$v,2); ?>
+    <div class="profile-operations-heading">
+        <div><p class="eyebrow">CLASSES &amp; BILLING</p><h2>Monthly overview</h2><p><?= e(date('F Y',strtotime($profileMonth.'-01'))) ?></p></div>
+        <form method="get" class="directory-month"><?php if($viewingOtherProfile): ?><input type="hidden" name="profile_id" value="<?= $profileUserId ?>"><?php endif; ?><label for="profile-month">Summary month</label><input id="profile-month" type="month" name="month" value="<?= e($profileMonth) ?>" required><button class="directory-action" type="submit">Apply</button></form>
     </div>
+    <?php if($profileSummaryError): ?><div class="alert error">Class and financial information could not be loaded.</div><?php endif; ?>
+    <?php if($profileSnapshot!==null): $teacher=$profileRole==='TEACHER';$scheduleLink=account_month_links('schedule.php',$profileMonth,$profileRole,$profileUserId);$transactionLink=account_month_links('transactions.php',$profileMonth,$profileRole,$profileUserId); ?>
+        <div class="profile-operations-grid">
+            <a class="profile-operation" href="#registered-classes"><span><?= $teacher?'Assigned classes':'Registered classes' ?> <?= psm_icon('book') ?></span><strong><?= count($profileSnapshot['classes']) ?></strong><small><?= (int)$profileSnapshot['upcoming'] ?> upcoming lessons</small></a>
+            <a class="profile-operation" href="<?= e(url_path($transactionLink)) ?>"><span><?= $teacher?'Commission total':'Monthly fees' ?> <?= psm_icon('wallet') ?></span><strong><?= e($money($profileSnapshot['total'])) ?></strong><small><?= e($money($profileSnapshot['paid'])) ?> completed</small></a>
+            <a class="profile-operation" href="<?= e(url_path($transactionLink)) ?>"><span><?= $teacher?'Awaiting payment':'Outstanding fees' ?> <?= psm_icon('clock') ?></span><strong><?= e($money($profileSnapshot['unpaid']+$profileSnapshot['pending'])) ?></strong><small><?= e($money($profileSnapshot['pending'])) ?> pending review</small></a>
+        </div>
+        <?php if($teacher&&$profileSnapshot['mixed']>0): ?><p class="directory-note">Some historical commission records require proof review; their amount is included in total but not in awaiting payment.</p><?php endif; ?>
+        <section class="profile-class-section" id="registered-classes">
+            <div class="profile-class-heading"><div><h2><?= $teacher?'Assigned classes':'Registered classes' ?> <small><?= count($profileSnapshot['classes']) ?></small></h2><p>Non-cancelled classes in <?= e(date('F Y',strtotime($profileMonth.'-01'))) ?>. Weekly occurrences are grouped by class.</p></div><a class="directory-action" href="<?= e(url_path($scheduleLink)) ?>">Open schedule <?= psm_icon('external') ?></a></div>
+            <?php if(!$profileSnapshot['classes']): ?><div class="directory-empty">No classes registered in this month.</div><?php else: ?>
+            <div class="profile-class-list"><?php foreach($profileSnapshot['classes'] as $class):
+                $link=$scheduleLink.'&'.http_build_query(['week'=>$class['date'],'lesson_id'=>$class['lesson_id']]); ?>
+                <a class="profile-class-row" href="<?= e(url_path($link)) ?>"><span class="directory-avatar"><?= psm_icon('book') ?></span><span class="profile-class-name"><strong><?= e($class['name']) ?></strong><small><?= $teacher?(int)$class['students'].' student(s)':e($class['teacher']) ?></small></span><span class="profile-class-times"><?php foreach(array_keys($class['slots']) as $slot): ?><span><?= e($slot) ?></span><?php endforeach; ?></span><span class="profile-class-occurrences"><?= (int)$class['occurrences'] ?> lesson(s)</span><?= psm_icon('external') ?></a>
+            <?php endforeach; ?></div><?php endif; ?>
+        </section>
+    <?php elseif($adminFeeSummary!==null): ?>
+        <div class="profile-operations-grid">
+            <a class="profile-operation" href="<?= e(url_path(account_month_links('schedule.php',$profileMonth,'ADMIN',$profileUserId))) ?>"><span>Schedule <?= psm_icon('calendar') ?></span><strong>Manage classes</strong><small>Open the selected month</small></a>
+            <a class="profile-operation" href="<?= e(url_path(account_month_links('transactions.php',$profileMonth,'ADMIN',$profileUserId))) ?>"><span>Student fees billed <?= psm_icon('wallet') ?></span><strong><?= e($money($adminFeeSummary['total'])) ?></strong><small><?= e($money($adminFeeSummary['paid'])) ?> completed</small></a>
+            <a class="profile-operation" href="<?= e(url_path(account_month_links('transactions.php',$profileMonth,'ADMIN',$profileUserId))) ?>"><span>Outstanding student fees <?= psm_icon('clock') ?></span><strong><?= e($money($adminFeeSummary['unpaid']+$adminFeeSummary['pending'])) ?></strong><small><?= e($money($adminFeeSummary['pending'])) ?> pending review</small></a>
+        </div>
+    <?php endif; ?>
 
     <section class="account-secondary" aria-label="Learning activity">
     <h2>Learning activity</h2>
@@ -653,6 +577,48 @@ include __DIR__ . '/includes/header.php';
     </section>
 
     </section>
+    <?php if(!$viewingOtherProfile&&in_array(normalize_role($user['role']),['TEACHER','STUDENT'],true)): ?>
+    <details class="profile-legacy"><summary>Legacy classroom tools</summary><p>Older classroom controls are retained for compatibility with existing learning restrictions.</p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <?php if (!$viewingOtherProfile): ?>
+
+                
+                <?php if ($user['role'] === 'TEACHER'): ?>
+                    <?php if (empty($userInfo['classroom'])): ?>
+                        <button type="button" class="primary-btn" id="createClassroomBtn" style="align-self: center;">+ Create Classroom</button>
+                    <?php else: ?>
+                        <div style="display: flex; gap: 10px;">
+                            <span class="classroom-badge">Classroom: <?= e($userInfo['classroom']) ?></span>
+                            <a href="<?= BASE_URL . "teacher/teacher_classroom.php" ?>">
+                                <button type="button" class="secondary-btn">Manage Classroom</button>
+                            </a>
+                        </div>
+                    <?php endif; ?>
+
+                <?php endif; ?>
+                
+                <?php if ($user['role'] === 'STUDENT'): ?>
+                    <?php if (empty($userInfo['classroom']) || $userInfo['classroom_status'] === 'NONE'): ?>
+                        <button type="button" class="primary-btn" id="joinClassroomBtn">Join Classroom</button>
+                    <?php elseif ($userInfo['classroom_status'] === 'PENDING'): ?>
+                        <span class="classroom-badge pending">Request Pending Approval</span>
+                    <?php elseif ($userInfo['classroom_status'] === 'APPROVED'): ?>
+                        <div style="display: flex; gap: 10px;">
+                            <span class="classroom-badge approved">Classroom: <?= e($userInfo['classroom']) ?></span>
+                            <a href="<?= e(url_path('student/student_classroom.php')) ?>">
+                                <button type="button" class="secondary-btn">View Classroom</button>
+                            </a>
+                        </div>
+                    <?php elseif ($userInfo['classroom_status'] === 'REJECTED'): ?>
+                        <span class="classroom-badge rejected">Request Rejected</span>
+                        <button type="button" class="primary-btn" id="joinClassroomBtn">Join Different Classroom</button>
+                    <?php endif; ?>
+
+                <?php endif; ?>
+                <?php endif; // hide self-service actions when an admin views another profile ?>
+            </div>
+    </details>
+    <?php endif; ?>
 <?php endif; ?>
 
 <!-- Create Classroom Modal - Full Page Coverage -->
