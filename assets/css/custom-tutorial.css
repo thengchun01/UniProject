@@ -191,7 +191,6 @@ html[data-theme="dark"] .ct-roll-feedback[data-state=error]{color:#fca5a5}
 .ct-section-locked{background:var(--bg-color);border-style:dashed}
 .ct-section-locked .ct-widget-heading h2{color:var(--text-muted)}
 .ct-section-lock{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;line-height:1.55;margin:0}
-.ct-section-lock::before{content:'🔒';font-size:13px;flex:none}
 .ct-checkpoint-state{font-size:12px;font-weight:650;line-height:1.5;padding:9px 12px;margin:0 0 14px;border-radius:8px;background:rgba(124,58,237,.10);color:var(--text-color);border:1px solid var(--border-color)}
 .ct-checkpoint-state[data-state=success]{color:var(--color-success);background:var(--color-success-bg)}
 html[data-theme="dark"] .ct-checkpoint-state[data-state=success]{color:#86efac;background:rgba(34,197,94,.14)}
@@ -298,3 +297,12 @@ html[data-theme="dark"] .ct-page .ct-section-tab:not([aria-selected="true"]){bac
 .ct-preview-outline .section-status{font-size:11px;flex:none}
 #ct-widget-list[hidden],#ct-section-editor[hidden]{display:none!important}
 @media(max-width:500px){.ct-section-toolbar .ct-btn{min-height:38px}.ct-page .ct-section-tab{flex-basis:125px}#ct-section-settings .ct-actions>.ct-btn{flex:1;white-space:normal}.ct-section-widget{padding-bottom:18px;margin-bottom:18px}}
+
+
+/* Tutorial icons inherit text color in both themes. */
+.ct-catalog-tabs .ct-btn .psm-icon,.ct-page .ct-btn .psm-icon,.ct-back-link .psm-icon{width:16px;height:16px}
+.ct-insert>b .psm-icon{width:16px;height:16px}
+.ct-page .ct-outline-step .section-status .psm-icon{width:15px;height:15px}
+.ct-catalog-tabs .ct-btn{background:var(--surface-color);color:var(--text-color)}
+.ct-catalog-tabs .ct-primary,.ct-catalog-tabs .ct-btn:is(:hover,:focus-visible){background:var(--primary-hover);color:var(--color-on-primary);border-color:var(--primary-hover)}
+.ct-page .ct-preview-outline .section-status .psm-icon{width:14px;height:14px}
