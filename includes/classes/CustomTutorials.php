@@ -9,6 +9,10 @@ final class CustomTutorials
             return true;
         } catch(Throwable $e){return false;}
     }
+    public static function orderingReady(PDO $db): bool {
+        try {$db->query('SELECT order_index FROM custom_tutorials LIMIT 0');return true;}
+        catch(Throwable $e){return false;}
+    }
     public static function imagesReady(PDO $db): bool {
         try {$db->query('SELECT image_id FROM custom_tutorial_images LIMIT 0');return true;}
         catch(Throwable $e){return false;}
@@ -35,7 +39,10 @@ final class CustomTutorials
     }
     public static function library(PDO $db,array $user): array {
         $uid=(int)$user['user_id'];$role=normalize_role($user['role']??'');
+        $ordered=self::orderingReady($db);
+        $position=$ordered?'t.order_index':'0';
         $sql="SELECT t.custom_tutorial_id,t.owner_id,t.title,t.description,t.audience,t.status,t.revision,t.updated_at,u.username AS author,
+              $position AS order_index, CASE WHEN JSON_VALID(t.blocks_json) THEN JSON_LENGTH(t.blocks_json) ELSE 0 END AS part_count,
               CASE WHEN p.revision=t.revision THEN 1 ELSE 0 END AS completed
               FROM custom_tutorials t JOIN users u ON u.user_id=t.owner_id
               LEFT JOIN custom_tutorial_progress p ON p.custom_tutorial_id=t.custom_tutorial_id AND p.user_id=?
@@ -47,7 +54,7 @@ final class CustomTutorials
             $sql.="t.status='PUBLISHED' AND (t.audience='ALL' OR EXISTS(SELECT 1 FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.teacher_id=t.owner_id AND e.student_id=? AND l.lesson_date>=? AND l.status<>'CANCELLED'))";
             $args[]=$uid;$args[]=date('Y-m-01');
         }else $sql.='1=0';
-        $q=$db->prepare($sql.' ORDER BY t.updated_at DESC,t.custom_tutorial_id DESC');$q->execute($args);
+        $q=$db->prepare($sql.' ORDER BY u.username,t.owner_id,'.($ordered?'CASE WHEN t.order_index=0 THEN 1 ELSE 0 END,t.order_index,':'').'t.custom_tutorial_id');$q->execute($args);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
     private static function text($value,int $max,string $label,bool $required=false): string {
