@@ -161,7 +161,7 @@
         }
         function select(i){selected=i;if(i>=0){const n=notes[i];pitch.value=n.midi;position.value=n.start+1;length.value=n.length;}draw();}
         function refreshScore(){
-            const visible=block.type!=='piano'||block.show_sheet===true;
+            const visible=block.show_sheet!==false;
             heading.hidden=!visible;sheet.hidden=!visible;
             if(!visible){sheet.replaceChildren();return;}
             try{render(sheet,notes,bars,block.clef==='bass'?'bass':'treble');}
