@@ -9,7 +9,24 @@
     const durations={w:4,h:2,q:1,'8':.5,'16':.25};
     const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
     const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
-    const button=(label,fn,cls='ct-btn')=>{const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
+    const icon=name=>{
+        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+        svg.setAttribute('class','psm-icon');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');use.setAttribute('href','#psm-icon-'+name);svg.append(use);return svg;
+    };
+    function actionLabel(b,label,name,end=false){
+        b.replaceChildren();
+        if(name&&!end)b.append(icon(name));
+        if(label)b.append(document.createTextNode(label));
+        if(name&&end)b.append(icon(name));
+    }
+    const button=(label,fn,cls='ct-btn')=>{
+        const b=el('button',cls);b.type='button';b.addEventListener('click',fn);
+        const actions={'← Keys':['Keys','chevron-left'],'Keys →':['Keys','chevron-right',true],'Restart exercise':['Restart exercise','restart'],'Close piano':['Close piano','close'],'← Previous part':['Previous part','arrow-left'],'Next part →':['Next part','arrow-right',true],'← Move section':['Move section','arrow-left'],'Move section →':['Move section','arrow-right',true],'↑':['','arrow-up'],'↓':['','arrow-down'],'Remove':['Remove','trash'],'Delete section':['Delete section','trash'],'Clear image':['Clear image','close']};
+        const spec=actions[label];
+        if(spec)actionLabel(b,...spec);else b.textContent=label;
+        if(label==='← Keys'||label==='Keys →')b.setAttribute('aria-label',label==='← Keys'?'Scroll keys left':'Scroll keys right');
+        return b;
+    };
     const core=()=>window.PianoCore;
     function parseNotes(raw,sheet){
         const parts=String(raw||'').trim().split(/[\s,]+/).filter(Boolean);
@@ -292,7 +309,7 @@
                     section.outline.classList.toggle('active',selected);
                     if(selected)section.outline.setAttribute('aria-current','step');else section.outline.removeAttribute('aria-current');
                     section.outlineStatus.classList.toggle('completed',passed);
-                    section.outlineStatus.textContent=passed?'✓':locked?'🔒':String(index+1);
+                    section.outlineStatus.replaceChildren(passed?icon('check'):locked?icon('lock'):document.createTextNode(String(index+1)));
                     section.outline.setAttribute('aria-label','Part '+(index+1)+': '+section.title+(locked?' · Locked':passed?' · Completed':''));
                 }
                 for(const [key,state] of section.states){
@@ -305,7 +322,7 @@
                     section.summary.textContent=[...keys].filter(k=>passedExercises.has(k)).length+' / '+keys.size+' required exercises completed';
                 }
                 section.next.disabled=!canFinish(index);
-                section.next.textContent=index===parts.length-1?(passed?'Part completed':'Finish part'):'Next part →';
+                actionLabel(section.next,index===parts.length-1?(passed?'Part completed':'Finish part'):'Next part',index===parts.length-1?(passed?'check':null):'arrow-right',true);
                 section.next.hidden=index===parts.length-1&&passed;
             }
             if(progress)progress.textContent=done.size+' / '+parts.length+' parts completed';
