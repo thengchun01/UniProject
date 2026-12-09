@@ -30,7 +30,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         flash_set('course_requests_success','Request updated.');redirect_to('course-requests.php?status='.$filter);
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();$error=$e instanceof PDOException?'Unable to update request.':$e->getMessage();}
 }
-$requests=[];$counts=array_fill_keys(array_keys($filters),0);$tableReady=true;$permissionsReady=TeacherEligibility::permissionReady($db);
+$requests=[];$counts=array_fill_keys(array_keys($filters),0);$tableReady=true;
 try{
     $rows=$db->query("SELECT r.*,u.username AS teacher_username,l.lesson_date AS scheduled_date,c.is_active AS course_active FROM course_requests r LEFT JOIN users u ON u.user_id=r.assigned_teacher_id LEFT JOIN lessons l ON l.lesson_id=r.scheduled_lesson_id LEFT JOIN courses c ON c.course_id=r.course_id ORDER BY r.created_at DESC,r.request_id DESC")->fetchAll(PDO::FETCH_ASSOC);
     foreach($rows as $r){
@@ -46,7 +46,6 @@ $pageTitle='Course Requests';include __DIR__.'/includes/header.php';
     <div class="courses-heading"><div><p class="courses-eyebrow">STUDENT ENROLMENT</p><h1>Course requests</h1><p>Review student preferences, find qualified and available teachers, and approve requests into the timetable.</p></div><a class="course-secondary-btn" href="<?= e(url_path('teacher-availability.php')) ?>">Teacher availability</a></div>
     <?php if($message): ?><div class="courses-alert success"><?= e($message) ?></div><?php endif; ?>
     <?php if($error): ?><div class="courses-alert error"><?= e($error) ?></div><?php endif; ?>
-    <?php if(!$permissionsReady): ?><div class="courses-alert error">Run <code>database/teacher_course_permissions.sql</code> before approving course requests.</div><?php endif; ?>
     <nav class="courses-tabs" aria-label="Request status"><?php foreach($filters as $key=>$label): ?><a class="<?= $filter===$key?'active':'' ?>" href="<?= e(url_path('course-requests.php?status='.$key)) ?>"><?= e($label) ?> <span><?= $counts[$key] ?></span></a><?php endforeach; ?></nav>
     <?php if(!$tableReady): ?><div class="courses-alert error">Course requests are unavailable. Verify database/course_requests.sql is installed.</div>
     <?php elseif(!$requests): ?><div class="course-request-empty"><strong>No requests in this view</strong><p>Requests from the Discover course catalogue appear here.</p></div>
@@ -64,8 +63,8 @@ $pageTitle='Course Requests';include __DIR__.'/includes/header.php';
             </div>
             <?php if($r['notes']): ?><div class="course-request-admin-note"><small>Student message</small><p><?= nl2br(e($r['notes'])) ?></p></div><?php endif; ?>
             <?php if($scheduled): ?><div class="teacher-form-actions"><span class="course-request-scheduled">Teacher: <?= e($r['teacher_username']??'Unassigned') ?></span><?php if($r['scheduled_lesson_id']): ?><a class="course-secondary-btn" href="<?= e(url_path('schedule.php?'.http_build_query(['lesson_id'=>(int)$r['scheduled_lesson_id'],'month'=>substr((string)$r['scheduled_date'],0,7),'week'=>$r['scheduled_date']]))) ?>">Open scheduled class</a><?php endif; ?></div>
-            <?php elseif($open&&$r['student_id']&&(int)$r['course_active']===1&&$permissionsReady): ?><div class="teacher-form-actions"><a class="course-primary-btn" href="<?= e(url_path('course-request-schedule.php?request_id='.(int)$r['request_id'])) ?>">Review and find teacher</a></div>
-            <?php elseif($open): ?><p class="course-muted">Cannot schedule until this request has a linked student, active course and installed permission migration.</p><?php endif; ?>
+            <?php elseif($open&&$r['student_id']&&(int)$r['course_active']===1): ?><div class="teacher-form-actions"><a class="course-primary-btn" href="<?= e(url_path('course-request-schedule.php?request_id='.(int)$r['request_id'])) ?>">Review and find teacher</a></div>
+            <?php elseif($open): ?><p class="course-muted">Cannot schedule until this request has a linked student and active course.</p><?php endif; ?>
             <details class="request-followup"><summary>Admin notes and follow-up</summary>
             <form method="post"><input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="request_id" value="<?= (int)$r['request_id'] ?>">
                 <label class="request-field">Admin note<textarea name="admin_note" rows="2" maxlength="3000"><?= e($r['admin_note']??'') ?></textarea></label>
