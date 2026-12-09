@@ -160,6 +160,13 @@
             sync();draw();return true;
         }
         function select(i){selected=i;if(i>=0){const n=notes[i];pitch.value=n.midi;position.value=n.start+1;length.value=n.length;}draw();}
+        function refreshScore(){
+            const visible=block.type!=='piano'||block.show_sheet===true;
+            heading.hidden=!visible;sheet.hidden=!visible;
+            if(!visible){sheet.replaceChildren();return;}
+            try{render(sheet,notes,bars,block.clef==='bass'?'bass':'treble');}
+            catch(e){sheet.replaceChildren(el('p','ct-score-error','Unable to render notation: '+e.message));}
+        }
         function draw(updateScore=true){
             barsInput.value=bars;position.max=bars*16;if(Number(position.value)>bars*16)position.value=bars*16;
             layout.style.setProperty('--roll-width',bars*16*TICK+'px');
@@ -177,7 +184,7 @@
             del.disabled=selected<0;apply.disabled=selected<0;undoBtn.disabled=!undo.length;
             if(updateScore){
                 feedback.textContent=notes.length+' notes · '+bars+' bar(s)';feedback.dataset.state='';
-                try{render(sheet,notes,bars,block.clef==='bass'?'bass':'treble');}catch(e){sheet.replaceChildren(el('p','ct-score-error','Unable to render notation: '+e.message));}
+                refreshScore();
             }
         }
         lanes.addEventListener('pointerdown',e=>{
@@ -214,7 +221,7 @@
         draw();
         const mid=notes.length?notes[0].midi:60;
         scroll.scrollTop=Math.max(0,(HIGH-mid)*ROW-90);
-        return ()=>{try{render(sheet,notes,bars,block.clef==='bass'?'bass':'treble');}catch(e){sheet.replaceChildren(el('p','ct-score-error',e.message));}};
+        return refreshScore;
     }
     window.TutorialScore={validate,fromLegacy,events,practiceSteps,render,mount};
 })();
