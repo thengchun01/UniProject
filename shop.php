@@ -11,6 +11,9 @@ include __DIR__.'/includes/header.php';
 <?php if (!$open): ?>
 <p>Complete <?= e(StudioProgress::gateLabel($studio['gates']['song'])) ?> and the preceding lessons to open the shop. <a href="<?= e(url_path('tutorial.php')) ?>">Open tutorials</a></p>
 <?php else: ?>
+<p>Earn <?= StudioProgress::RHYTHM_REWARD ?> tokens for a saved Song Rhythm run with at least 60% accuracy,
+or <?= StudioProgress::MINI_GAME_REWARD ?> for a scoring mini-game lasting at least 10 seconds.
+Each newly completed tutorial part earns <?= StudioProgress::SECTION_REWARD ?> tokens.</p>
 <div class="shop-upgrades">
 <?php foreach (['midi_slot'=>'My Songs','project_slot'=>'Sequencer projects'] as $type=>$label):
     $limit = StudioProgress::slots(db(),StudioProgress::uid(),$type); ?>
@@ -23,7 +26,13 @@ include __DIR__.'/includes/header.php';
 <p>Expand to <?= $limit+1 ?> slots.</p>
 <button class="btn primary" data-type="<?= e($type) ?>" data-key="<?= $limit+1 ?>" <?= $studio['tokens'] < StudioProgress::SLOT_COST ? 'disabled' : '' ?>>Add a slot · <?= StudioProgress::SLOT_COST ?> tokens</button></article>
 <?php endforeach; ?></div>
-<?php $songs = db()->query('SELECT song_id,song_name FROM song ORDER BY song_name')->fetchAll(PDO::FETCH_ASSOC); ?>
+<?php $starterId = (int)(StudioProgress::starterSong(db())['song_id'] ?? 0);
+$songQuery = db()->prepare("SELECT s.song_id,s.song_name FROM song s
+    WHERE EXISTS (SELECT 1 FROM midi_file m WHERE m.song_id=s.song_id
+        AND (COALESCE(m.file_path,'')<>'' OR COALESCE(m.notes,'')<>''))
+    ORDER BY (s.song_id=?) DESC,s.song_name,s.song_id");
+$songQuery->execute([$starterId]);
+$songs = $songQuery->fetchAll(PDO::FETCH_ASSOC); ?>
 <section class="shop-catalog" aria-labelledby="shop-library-title">
     <header class="shop-catalog-head">
         <h2 id="shop-library-title">Song library</h2>
@@ -41,7 +50,7 @@ include __DIR__.'/includes/header.php';
                 <?php if (!$owned): ?><small><?= StudioProgress::SONG_COST ?> Music Tokens<?= $shortfall ? ' · Need '.$shortfall.' more' : '' ?></small><?php endif; ?>
             </div>
             <?php if ($owned): ?>
-                <span class="shop-owned"><?= psm_icon('check') ?> Unlocked</span>
+                <span class="shop-owned"><?= psm_icon('check') ?> <?= (int)$song['song_id'] === $starterId ? 'Chapter reward' : 'Unlocked' ?></span>
             <?php else: ?>
                 <button type="button" class="shop-unlock" data-type="song" data-key="<?= (int)$song['song_id'] ?>"
                     aria-label="Unlock <?= e($song['song_name']) ?> for <?= StudioProgress::SONG_COST ?> Music Tokens"
