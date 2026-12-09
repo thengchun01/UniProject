@@ -24,41 +24,31 @@ Draft deletion also removes its completion records.
   eighth and sixteenth notes. Independent overlapping voices, cross-bar ties,
   multiple staves, and MIDI import are not supported. Older text-based sheets
   remain readable and convert to a piano roll when edited.
-  Enable piano inside a sheet widget to practise its existing notes and chords.
-  Rests are skipped during pitch practice; chord pitches must be pressed together,
-  with fresh presses for each step. Use computer keyboard, MIDI or multi-touch.
-  This shares the score's data, not a copied practice sequence.
+  This is the only music widget in the toolbox. Choose Show music sheet and
+  Enable piano independently, then Require guided practice inside the piano
+  settings. The default is read-only notation. Enable piano and uncheck guided
+  practice for free play, or require correct pitches and simultaneous chords
+  to unlock the following tutorial section. With notation disabled, the widget
+  can be used as a standalone 88-key piano; a free-play-only piano can have an
+  empty composition. Starting view, key labels and target hints remain available.
+  Students use mouse/touch, computer keyboard or MIDI. Notation and practice
+  share one score, including durations and rests. Rests are skipped during
+  pitch practice, and the exercise does not grade rhythmic timing.
+  Legacy Piano blocks remain readable and are converted to the unified Music
+  Sheet widget when edited and saved. Their notes and effective viewing/practice
+  modes are retained. No migration is needed.
+  Only required guided exercises act as checkpoints. Later sections and outline
+  navigation unlock when each checkpoint is completed. Earlier sections remain
+  reviewable. A saved completed revision opens in review mode; unfinished progress
+  is held in the current page and resets on refresh. This is browser-side learning
+  progression, not a secure assessment mechanism.
 - Image: JPEG, PNG or WebP, max 2 MB each, 6 images per tutorial, 6 MB of new
   uploads per save. Choose a file, add alt text and optionally a caption and
   display width. Preview works before saving. Images are stored in the database
   and served only to authorized viewers; replacement/removal is transactional.
   PHP upload_max_filesize and post_max_size must permit the chosen files.
   If a save fails, reselect new files before retrying.
-- Piano: new widgets default to unrestricted free play across all 88 pitches
-  (A0–C8). Starting view only sets the initially visible octave. The author can
-  try a free piano directly in the builder. Students use mouse/touch, focused
-  computer keyboard with their key mapping, or a connected MIDI device.
-  Add composition opens the visual sequencer. Show music sheet independently
-  displays notation from the composition; Enable guided practice independently
-  makes the correct notes and chords required for exercise completion. With both
-  options off, the composition is author-only and students play freely.
-  Disabling the composition hides both student-facing features without deleting
-  notes or their selected options. Re-enabling restores them. The editor shows
-  the resulting student mode. No typed note sequence is needed. Legacy saved
-  piano sequences are converted to quarter-note roll events when edited;
-  existing guided lessons and reference sheets retain their original mode.
-  The score preserves note durations and rests, but exercises assess pitch and
-  chords rather than rhythm. Only enabled guided exercises count toward custom
-  completion. Every guided piano exercise (including a sheet with piano enabled)
-  is a checkpoint: later widgets and outline navigation remain locked until its
-  notes and chords are completed. Continue advances to the following widget.
-  Earlier sections remain reviewable and replaying a passed checkpoint does not
-  relock later content. A completed saved tutorial revision opens in review mode.
-  Incomplete checkpoint progress is held in the current page only; refreshing
-  restarts the checkpoints. This is a browser-side learning flow, not secure
-  assessment or access control over the lesson payload. A nonempty roll is required to publish with either student-facing
-  option enabled while composition is enabled.
-  No changes to the built-in curriculum rewards or database schema.
+
 
 Admins create lessons for all signed-in learners. Teacher-authored lessons are
 visible to students with non-cancelled classes assigned to that author from the
@@ -76,7 +66,7 @@ On a disposable database, import the migration and create a teacher, assigned
 student, unrelated student and admin. Verify draft privacy, direct-link access,
 publish/unpublish, teacher ownership, all-learner admin lessons, invalid notation,
 widget ordering, preview, image validation and authorization, score chords and rests,
-roll drag/resize, multiple piano widgets, MIDI and touch, completion,
+roll drag/resize, multiple music widgets with piano enabled, MIDI and touch, completion,
 revision conflict handling and both themes. Keep the built-in progression and
 shop balances unchanged. The existing VexFlow and Tone.js libraries are reused.
 No new frontend dependencies are required.
