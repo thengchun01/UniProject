@@ -36,5 +36,16 @@ function psm_icon_sprite(): void { ?>
 <symbol id="psm-icon-shop" viewBox="0 0 24 24"><path d="M4 9h16l-2-5H6L4 9zm0 0v2a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0V9M5 13v7h14v-7M9 20v-5h6v5"/></symbol>
 <symbol id="psm-icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 7M3 4v8h8m1-5v5l3 2"/></symbol>
 <symbol id="psm-icon-staff" viewBox="0 0 24 24"><path d="M2 5h20M2 9h20M2 13h20M2 17h20M2 21h20M16 15V3"/><ellipse cx="13" cy="16" rx="3" ry="2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="psm-icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="psm-icon-arrow-left" viewBox="0 0 24 24"><path d="m12 5-7 7 7 7M5 12h14"/></symbol>
+<symbol id="psm-icon-arrow-right" viewBox="0 0 24 24"><path d="m12 5 7 7-7 7M5 12h14"/></symbol>
+<symbol id="psm-icon-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 5v14"/></symbol>
+<symbol id="psm-icon-arrow-down" viewBox="0 0 24 24"><path d="m5 12 7 7 7-7M12 5v14"/></symbol>
+<symbol id="psm-icon-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="psm-icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="psm-icon-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 9m0-6v6h6"/></symbol>
+<symbol id="psm-icon-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+<symbol id="psm-icon-text" viewBox="0 0 24 24"><path d="M4 5h16M4 10h11M4 15h16M4 20h11"/></symbol>
+<symbol id="psm-icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
 </svg>
 <?php }
