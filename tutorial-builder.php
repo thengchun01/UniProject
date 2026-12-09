@@ -63,7 +63,7 @@ include __DIR__.'/includes/header.php';
     <?php if(!$ready): ?><p class="alert error">Run database/custom_tutorials.sql before creating tutorials.</p><?php else: ?>
     <?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
     <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
-    <form method="post" id="ct-form">
+    <form method="post" id="ct-form" data-published="<?= ($lesson['status']??'')==='PUBLISHED'?'1':'0' ?>">
         <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="revision" value="<?= $revision ?>"><input type="hidden" id="ct-blocks-input" name="blocks">
         <div class="ct-editor-toolbar">
             <div><strong><?= $lesson?e(ucfirst(strtolower($lesson['status']))):'Unsaved draft' ?></strong><small><?= $audience==='ALL'?'All signed-in learners':'Students registered with the author' ?></small></div>
@@ -75,7 +75,7 @@ include __DIR__.'/includes/header.php';
                 <button class="ct-insert" type="button" data-add-widget="text"><span><?= psm_icon('book') ?></span><span><strong>Text</strong><small>Explanation or instructions</small></span><b>＋</b></button>
                 <button class="ct-insert" type="button" data-add-widget="sheet"><span><?= psm_icon('staff') ?></span><span><strong>Music sheet</strong><small>Notes, rests and durations</small></span><b>＋</b></button>
                 <button class="ct-insert" type="button" data-add-widget="piano"><span><?= psm_icon('piano') ?></span><span><strong>Piano</strong><small>Playable keys and exercises</small></span><b>＋</b></button>
-                <div class="ct-toolbox-note"><strong>Publishing</strong><p><?= $audience==='ALL'?'This lesson is visible to signed-in learners.':'Students with non-cancelled classes this month or later with the author can access it.' ?></p><p>Custom lessons do not change built-in tutorial unlocks, XP or tokens.</p></div>
+                <div class="ct-toolbox-note"><strong>Publishing</strong><p><?= $audience==='ALL'?'This lesson is visible to signed-in learners.':'Students with non-cancelled classes this month or later with the author can access it.' ?></p><p>Custom lessons do not change built-in tutorial unlocks, XP or tokens. Changing a published lesson creates a new revision; students can complete the revised lesson again.</p></div>
             </aside>
             <div class="ct-canvas">
                 <div class="ct-document"><label>Tutorial title<input name="title" maxlength="120" required value="<?= e($title) ?>" placeholder="e.g. Playing your first melody"></label><label>Description<textarea name="description" maxlength="500" rows="2" placeholder="What will students learn?"><?= e($description) ?></textarea></label></div>
