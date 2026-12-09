@@ -29,20 +29,27 @@ $completed=(int)$q->fetchColumn()===(int)$lesson['revision'];
 $blocks=CustomTutorials::blocks($lesson);
 include __DIR__.'/includes/header.php';
 ?>
+<link rel="stylesheet" href="<?= e(url_path('assets/css/tutorial.css')) ?>">
 <link rel="stylesheet" href="<?= e(url_path('assets/css/custom-tutorial.css').'?v='.filemtime(__DIR__.'/assets/css/custom-tutorial.css')) ?>">
-<section class="ct-page ct-viewer" id="ct-viewer">
-    <div class="ct-heading"><div><p class="eyebrow">STUDIO · CUSTOM TUTORIAL</p><h1><?= e($lesson['title']) ?></h1><p><?= e($lesson['description']) ?></p><small>By <?= e($lesson['author']) ?> · <?= count($blocks) ?> widget(s)</small></div><div class="ct-actions"><a class="ct-btn" href="<?= e(url_path('custom-tutorials.php')) ?>">← Tutorial library</a><?php if($editor): ?><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php?id='.$id)) ?>">Edit tutorial</a><?php endif; ?></div></div>
-    <?php if($editor): ?><p class="ct-notice"><?= $lesson['status']==='DRAFT'?'Draft preview · Not visible to students.':'Author preview · Student completion is not recorded here.' ?></p><?php endif; ?>
-    <?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
-    <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
-    <div class="ct-viewer-grid">
-        <aside class="ct-toolbox ct-outline"><h2>Lesson outline</h2><nav aria-label="Lesson outline" id="ct-outline"></nav><p>Complete each required piano checkpoint to unlock the following sections. Use the on-screen piano, computer keyboard or connected MIDI device.</p></aside>
-        <div>
+<section class="ct-page ct-viewer ct-part-viewer" id="ct-viewer">
+    <div class="lesson-container">
+        <aside class="lesson-sidebar ct-part-sidebar">
+            <h2><?= e($lesson['title']) ?></h2>
+            <div class="sidebar-desc"><?= e($lesson['description']) ?><br><small>By <?= e($lesson['author']) ?></small></div>
+            <div class="ct-part-progress" id="ct-part-progress" role="status"></div>
+            <nav aria-label="Lesson parts" id="ct-outline"></nav>
+            <a class="ct-back-link" href="<?= e(url_path('custom-tutorials.php')) ?>">← Back to all lessons</a>
+            <?php if($editor): ?><a class="ct-back-link" href="<?= e(url_path('tutorial-builder.php?id='.$id)) ?>">Edit tutorial</a><?php endif; ?>
+        </aside>
+        <div class="lesson-content ct-part-content">
+            <?php if($editor): ?><p class="ct-notice"><?= $lesson['status']==='DRAFT'?'Draft preview · Not visible to students.':'Author preview · Student completion is not recorded here.' ?></p><?php endif; ?>
+            <?php if($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
+            <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
             <div class="ct-lesson-blocks" id="ct-viewer-content" data-completed="<?= $completed?'1':'0' ?>"></div>
             <?php if($canComplete): ?>
-                <form method="post" class="ct-completion" id="ct-completion">
+                <form method="post" class="ct-completion" id="ct-completion" hidden>
                     <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="revision" value="<?= (int)$lesson['revision'] ?>">
-                    <div><h2><?= $completed?'Tutorial completed':'Finish this tutorial' ?></h2><p id="ct-completion-hint"><?= $completed?'You can review the lesson anytime.':'Complete the required piano checkpoints in order, then mark this lesson complete. Completion is separate from Studio rewards.' ?></p></div>
+                    <div><h2><?= $completed?'Tutorial completed':'Finish this tutorial' ?></h2><p id="ct-completion-hint"><?= $completed?'You can review the lesson anytime.':'Finish every part, including required piano exercises, then mark this lesson complete. Completion is separate from Studio rewards.' ?></p></div>
                     <?php if(!$completed): ?><button class="ct-btn ct-primary" type="submit" id="ct-complete-btn" disabled>Mark complete</button><?php endif; ?>
                 </form>
             <?php endif; ?>
