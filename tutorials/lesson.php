@@ -85,7 +85,7 @@ include __DIR__ . '/../includes/header.php';
                 <li>
                     <a href="?id=<?= $topicId ?>&amp;section=<?= (int)$sec['section_id'] ?>" class="<?= $isActive ? 'active' : '' ?><?= $secLocked?' studio-locked':'' ?>" <?= $secLocked?studio_lock_attrs('Part '.($index+1).' locked','Complete the preceding tutorial parts before opening this part.'):'' ?>>
                         <div class="section-status <?= $secCompleted ? 'completed' : '' ?>">
-                            <?= $secCompleted ? '✓' : ($secLocked ? psm_icon('lock') : ($index + 1)) ?>
+                            <?= $secCompleted ? psm_icon('check') : ($secLocked ? psm_icon('lock') : ($index + 1)) ?>
                         </div>
                         Part <?= $index + 1 ?>
                     </a>
@@ -94,7 +94,7 @@ include __DIR__ . '/../includes/header.php';
         </ul>
         
         <div style="margin-top: 30px;">
-            <a href="../tutorial.php" style="color: #666; font-size: 13px; text-decoration: underline;">&larr; Back to all lessons</a>
+            <a href="../tutorial.php" style="color: #666; font-size: 13px; text-decoration: underline;"><?= psm_icon('arrow-left') ?> Back to all lessons</a>
         </div>
     </div>
 
@@ -139,7 +139,7 @@ include __DIR__ . '/../includes/header.php';
                 <div style="width:100px;"></div> <!-- spacer -->
                 <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                     <div id="piano-feedback" style="font-weight: bold; font-size: 15px; text-align:center;"></div>
-                    <button id="btn-retry-lesson" style="display:none; background:var(--studio-panel); border:1px solid var(--studio-border); border-radius:12px; padding:4px 12px; font-size:12px; cursor:pointer; color:var(--studio-accent);">↻ Retry Exercise</button>
+                    <button id="btn-retry-lesson" style="display:none; background:var(--studio-panel); border:1px solid var(--studio-border); border-radius:12px; padding:4px 12px; font-size:12px; cursor:pointer; color:var(--studio-accent);"><?= psm_icon('restart') ?> Retry Exercise</button>
                 </div>
                 <div style="width:100px; text-align:right;">
                     <button onclick="document.getElementById('keyboardModal').style.display='flex'" style="background:none; border:none; cursor:pointer; color:var(--studio-muted); font-size:13px; text-decoration:underline;">
@@ -151,7 +151,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Keyboard Controls Modal -->
             <div id="keyboardModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
                 <div style="background:var(--studio-panel); padding:24px; border-radius:12px; max-width:500px; width:90%; position:relative; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
-                    <button type="button" class="kb-modal-close" onclick="document.getElementById('keyboardModal').style.display='none'" aria-label="Close controls" title="Close" style="position:absolute; top:8px; right:8px; z-index:1; min-width:44px; min-height:44px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border:none; border-radius:8px; font-size:24px; line-height:1; cursor:pointer; color:var(--studio-muted);"><span aria-hidden="true" style="pointer-events:none;">&times;</span></button>
+                    <button type="button" class="kb-modal-close" onclick="document.getElementById('keyboardModal').style.display='none'" aria-label="Close controls" title="Close" style="position:absolute; top:8px; right:8px; z-index:1; min-width:44px; min-height:44px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border:none; border-radius:8px; font-size:24px; line-height:1; cursor:pointer; color:var(--studio-muted);"><?= psm_icon('close') ?></button>
                     <h2 style="margin-top:0; font-size:20px; display:flex; align-items:center; gap:8px;"><?= psm_icon('keyboard') ?> Keyboard Controls</h2>
                     <p style="color:var(--studio-muted); font-size:14px; margin-bottom:20px;">Use your computer keyboard to play the piano.</p>
                     
@@ -170,9 +170,9 @@ include __DIR__ . '/../includes/header.php';
             <!-- Embedded Visual Piano using correct CSS class structure -->
             <div class="piano-wrapper" style="position:relative; height: 200px; border: 1px solid var(--studio-border); border-top: none; border-radius: 0 0 8px 8px; margin-top: 0; overflow:hidden;">
                 <div class="piano-keys-area">
-                    <button class="scroll-zone scroll-zone-left" id="scroll-zone-left" type="button">&lt;</button>
+                    <button class="scroll-zone scroll-zone-left" id="scroll-zone-left" type="button" aria-label="Scroll piano left"><?= psm_icon('chevron-left') ?></button>
                     <div id="piano-container" class="piano-container"></div>
-                    <button class="scroll-zone scroll-zone-right" id="scroll-zone-right" type="button">&gt;</button>
+                    <button class="scroll-zone scroll-zone-right" id="scroll-zone-right" type="button" aria-label="Scroll piano right"><?= psm_icon('chevron-right') ?></button>
                 </div>
                 <!-- Login overlay shown only to guests when the section has interactive keys -->
                 <div id="piano-login-overlay" style="display:none; position:absolute; inset:0; background:rgba(255,255,255,0.88); backdrop-filter:blur(4px); z-index:10; flex-direction:column; justify-content:center; align-items:center; gap:10px; text-align:center; padding:20px;">
@@ -188,16 +188,16 @@ include __DIR__ . '/../includes/header.php';
         <div class="lesson-nav">
             <?php if ($activeSectionIndex > 0): ?>
                 <?php $prevSec = $sections[$activeSectionIndex - 1]; ?>
-                <a href="?id=<?= $topicId ?>&section=<?= $prevSec['section_id'] ?>">&larr; Previous Part</a>
+                <a href="?id=<?= $topicId ?>&section=<?= $prevSec['section_id'] ?>"><?= psm_icon('arrow-left') ?> Previous Part</a>
             <?php else: ?>
-                <span class="disabled">&larr; Previous Part</span>
+                <span class="disabled"><?= psm_icon('arrow-left') ?> Previous Part</span>
             <?php endif; ?>
 
             <?php if ($activeSectionIndex < count($sections) - 1): ?>
                 <?php $nextSec = $sections[$activeSectionIndex + 1]; ?>
-                <a href="?id=<?= $topicId ?>&section=<?= $nextSec['section_id'] ?>" class="btn-next-part secondary">Next Part &rarr;</a>
+                <a href="?id=<?= $topicId ?>&section=<?= $nextSec['section_id'] ?>" class="btn-next-part secondary">Next Part <?= psm_icon('arrow-right') ?></a>
             <?php else: ?>
-                <a href="../tutorial.php" class="btn-next-part secondary">Finish Lesson &rarr;</a>
+                <a href="../tutorial.php" class="btn-next-part secondary">Finish Lesson <?= psm_icon('arrow-right') ?></a>
             <?php endif; ?>
         </div>
     </div>
@@ -315,7 +315,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const sidebarLink = document.querySelector('.lesson-sidebar a.active .section-status');
                 if (sidebarLink) {
                     sidebarLink.classList.add('completed');
-                    sidebarLink.innerHTML = '✓';
+                    sidebarLink.innerHTML = <?= json_encode(psm_icon('check'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
                 }
                 
                 if (data.xp_gained > 0) {
@@ -383,7 +383,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             currentStep++;
                             if (feedbackEl) {
                                 feedbackEl.style.color = '#16a34a';
-                                feedbackEl.innerText = currentStep + ' / ' + expectedSequence.length + ' ✓';
+                                feedbackEl.innerText = currentStep + ' / ' + expectedSequence.length + ' correct';
                             }
                             if (typeof updateStaff === 'function') updateStaff();
                             updateKeyHints();
@@ -396,7 +396,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         currentStep++;
                         if (feedbackEl) {
                             feedbackEl.style.color = '#16a34a';
-                            feedbackEl.innerText = currentStep + ' / ' + expectedSequence.length + ' ✓';
+                            feedbackEl.innerText = currentStep + ' / ' + expectedSequence.length + ' correct';
                         }
                         if (typeof updateStaff === 'function') updateStaff();
                         updateKeyHints();
@@ -412,7 +412,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     if (feedbackEl) {
                         feedbackEl.style.color = 'var(--studio-danger)';
-                        feedbackEl.innerText = '✗ Try again! Play: ' + expectedSequence.map(n=>n.name).join(' → ');
+                        feedbackEl.innerText = 'Try again! Play: ' + expectedSequence.map(n=>n.name).join(' → ');
                         setTimeout(() => { if (!isCompleted) feedbackEl.innerText = 'Play: ' + expectedSequence.map(n=>n.name).join(' → '); }, 2500);
                     }
                     if (typeof updateStaff === 'function') updateStaff();
@@ -433,7 +433,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     if (feedbackEl) {
                         feedbackEl.style.color = 'var(--studio-danger)';
-                        feedbackEl.innerText = '✗ Released too early! Try again.';
+                        feedbackEl.innerText = 'Released too early! Try again.';
                         setTimeout(() => { if (!isCompleted) feedbackEl.innerText = 'Play: ' + expectedSequence.map(n=>n.name).join(' → '); }, 2500);
                     }
                     if (typeof updateStaff === 'function') updateStaff();
