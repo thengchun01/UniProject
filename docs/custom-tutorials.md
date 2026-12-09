@@ -27,13 +27,22 @@ updates only the order metadata, not the tutorial revision or completion.
 Separate authors' lessons are not prerequisites of one another, and the custom
 catalog does not introduce locks between separate tutorials.
 
-Each widget is a numbered part. Use the builder's part index or existing
-move-up/down buttons to arrange parts. The learner sees one part at a time
-in the same sidebar and content pattern as built-in lessons. Next part marks
-a reading/free-play part complete; guided parts require their exercise first.
-Use Previous or unlocked sidebar entries to review earlier parts. All parts
-must be finished before saving tutorial completion. A saved completed tutorial
-can be reviewed in any order. Unfinished part progress is still in-page only.
+Each numbered part is a named section containing one or more ordered widgets.
+Add sections with the section tabs, rename, move or delete a section, and
+insert widgets into the active section. Widgets can be reordered within a
+section or moved to another section. Image selections are retained when
+switching sections and uploaded together when saving. The editor supports
+up to 40 sections and 40 total widgets, with existing image limits unchanged.
+A draft may contain empty sections, but every published section must have
+content. Older flat widget lists are read as one widget per section; saving
+an edited lesson writes the new JSON structure without a schema change.
+The catalog's part count is the number of sections, not individual widgets.
+The learner sees all widgets in one selected section. Every required guided
+exercise in that section must be completed before Next part is available.
+Reading and free-play widgets do not add exercise requirements. Previous parts
+remain reviewable, and a saved completed tutorial can be reviewed in any order.
+Unfinished progress remains in-page only. Updating published content or its
+section structure creates a new revision as before.
 
 - Text: a title and plain text paragraphs (HTML is not interpreted).
 - Music sheet: a visual piano roll with A0–C8 pitches, up to 64 bars and
