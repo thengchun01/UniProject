@@ -188,8 +188,8 @@ include __DIR__ . '/includes/header.php';
             <strong>A student account is required.</strong>
             <p>Please sign up or log in with your student account before submitting a course request. Your request will be linked to your account automatically.</p>
             <div class="course-request-auth-actions">
-                <a class="course-primary-btn" href="<?= e(url_path('account.php?mode=register')) ?>">Sign up</a>
-                <a class="course-secondary-btn" href="<?= e(url_path('account.php?mode=login')) ?>">Log in</a>
+                <a class="course-primary-btn" href="<?= e(url_path('account.php?mode=register&request_course=' . (int)$courseId)) ?>">Sign up</a>
+                <a class="course-secondary-btn" href="<?= e(url_path('account.php?mode=login&request_course=' . (int)$courseId)) ?>">Log in</a>
             </div>
         </div>
     <?php else: ?>
