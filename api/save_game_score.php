@@ -74,7 +74,7 @@ try {
     }
     $result = $userManager->addExperience($userId, $xpGained);
 
-    $tokensGained=($sessionId!=='' && $duration>=10 && $score>0) ? StudioProgress::reward($db,$userId,'game:'.$gameKey.':'.$sessionId,2):0;
+    $tokensGained=($sessionId!=='' && $duration>=10 && $score>0) ? StudioProgress::reward($db,$userId,'game:'.$gameKey.':'.$sessionId,StudioProgress::MINI_GAME_REWARD):0;
     $db->commit();
     echo json_encode([
         'success' => true,
