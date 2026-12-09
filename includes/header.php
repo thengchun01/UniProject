@@ -57,7 +57,7 @@ $navRole = normalize_role($currentUser['role'] ?? 'GUEST');
 $workspace = 'discover';
 if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'courses.php', 'course-requests.php', 'course-request-schedule.php', 'teacher-availability.php', 'users.php'], true) || ($navPage === 'account.php' && $currentUser)) {
     $workspace = 'manage';
-} elseif (in_array($navPage, ['studio.php', 'tutorial.php', 'lesson.php', 'songs.php', 'my-songs.php', 'shop.php', 'piano.php', 'game.php', 'pre-play.php', 'play.php', 'car_race.php', 'note-recognition.php', 'key-and-note.php', 'rankings.php', 'game-history.php'], true)) {
+} elseif (in_array($navPage, ['studio.php', 'tutorial.php', 'lesson.php', 'custom-tutorials.php', 'custom-tutorial.php', 'tutorial-builder.php', 'songs.php', 'my-songs.php', 'shop.php', 'piano.php', 'game.php', 'pre-play.php', 'play.php', 'car_race.php', 'note-recognition.php', 'key-and-note.php', 'rankings.php', 'game-history.php'], true)) {
     $workspace = 'studio';
 }
 $workspaceLinks = [
@@ -72,7 +72,7 @@ $workspaceLinks = [
     ],
     'studio' => [
         ['label' => 'Overview', 'path' => 'studio.php', 'pages' => ['studio.php']],
-        ['label' => 'Tutorials', 'path' => 'tutorial.php', 'pages' => ['tutorial.php', 'lesson.php']],
+        ['label' => 'Tutorials', 'path' => 'tutorial.php', 'pages' => ['tutorial.php', 'lesson.php', 'custom-tutorials.php', 'custom-tutorial.php', 'tutorial-builder.php']],
         ['label' => 'My Songs', 'path' => 'my-songs.php', 'pages' => ['my-songs.php']],
         ['label' => 'Songs', 'path' => 'songs.php', 'pages' => ['songs.php']],
         ['label' => 'Piano', 'path' => 'piano.php', 'pages' => ['piano.php']],
