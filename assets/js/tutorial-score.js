@@ -62,10 +62,10 @@
             const line=measures.slice(i,i+2),paper=el('div','ct-score-line');host.append(paper);
             const widths=line.map((m,j)=>Math.max(230,m.length*45+(j===0?105:50)));
             const renderer=new VF.Renderer(paper,VF.Renderer.Backends.SVG);
-            renderer.resize(widths.reduce((a,b)=>a+b,0)+24,230);
+            renderer.resize(widths.reduce((a,b)=>a+b,0)+24,350);
             const ctx=renderer.getContext();let x=10;
             line.forEach((measure,j)=>{
-                const stave=new VF.Stave(x,80,widths[j]);
+                const stave=new VF.Stave(x,145,widths[j]);
                 if(j===0){stave.addClef(clef);if(i===0)stave.addTimeSignature('4/4');}
                 stave.setContext(ctx).draw();
                 const accidentalState=new Map();
@@ -111,7 +111,8 @@
         const apply=button('Apply to selected',()=>{
             if(selected<0)return;const n={midi:Number(pitch.value),start:Number(position.value)-1,length:Number(length.value)};
             n.name=n.midi===notes[selected].midi?notes[selected].name:label(n.midi);
-            commit(notes.map((x,i)=>i===selected?n:x),bars,selected);
+            const old=notes[selected];
+            commit(notes.map((x,i)=>i===selected?n:(n.start===old.start&&x.start===old.start&&x.length===old.length?{...x,length:n.length}:x)),bars,selected);
         });
         function add(midi,start){
             const n={midi,start,length:Number(length.value),name:label(midi)};
@@ -129,11 +130,13 @@
         function commit(next,nextBars,nextSelected){
             try{validate(next,nextBars);}catch(e){feedback.textContent=e.message;feedback.dataset.state='error';draw(false);return false;}
             undo.push({notes:notes.map(n=>({...n})),bars});if(undo.length>40)undo.shift();
-            notes=next;bars=nextBars;selected=nextSelected;sync();draw();return true;
+            notes=next;bars=nextBars;selected=nextSelected;
+            if(selected>=0){const n=notes[selected];pitch.value=n.midi;position.value=n.start+1;length.value=n.length;}
+            sync();draw();return true;
         }
         function select(i){selected=i;if(i>=0){const n=notes[i];pitch.value=n.midi;position.value=n.start+1;length.value=n.length;}draw();}
         function draw(updateScore=true){
-            barsInput.value=bars;position.max=bars*16;
+            barsInput.value=bars;position.max=bars*16;if(Number(position.value)>bars*16)position.value=bars*16;
             layout.style.setProperty('--roll-width',bars*16*TICK+'px');
             ruler.replaceChildren();for(let i=0;i<bars;i++){const b=el('span','',String(i+1));b.style.left=i*16*TICK+'px';ruler.append(b);}
             lanes.replaceChildren();
@@ -174,7 +177,7 @@
         });
         lanes.addEventListener('pointerup',()=>{
             if(!drag)return;const d=drag;drag=null;
-            if(d.moved){skipClick=true;if(commit(notes.map((n,i)=>i===d.i?d.next:n),bars,d.i))audition(d.next.midi);}
+            if(d.moved){skipClick=true;if(commit(notes.map((n,i)=>i===d.i?d.next:(d.resize&&n.start===d.old.start&&n.length===d.old.length?{...n,length:d.next.length}:n)),bars,d.i))audition(d.next.midi);}
         });
         function cancel(){if(drag){drag=null;draw(false);}}
         lanes.addEventListener('pointercancel',cancel);lanes.addEventListener('lostpointercapture',cancel);
