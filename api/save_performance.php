@@ -193,7 +193,7 @@ try {
     }
 
     $tokensGained=0;
-    if($midiId && !empty($input['completed_song']) && $expectedNotes>0 && $totalNotes>0 && $accuracy>=60 && $durationSeconds>0 && !empty($input['session_id']))$tokensGained=StudioProgress::reward($db,StudioProgress::uid(),'song:'.$midiId.':'.$clientSessionId,5);
+    if($midiId && !empty($input['completed_song']) && $expectedNotes>0 && $totalNotes>0 && $accuracy>=60 && $durationSeconds>0 && !empty($input['session_id']))$tokensGained=StudioProgress::reward($db,StudioProgress::uid(),'song:'.$midiId.':'.$clientSessionId,StudioProgress::RHYTHM_REWARD);
     $db->commit();
     api_response([
         'success' => true,
