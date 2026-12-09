@@ -161,3 +161,12 @@ html[data-theme="dark"] .ct-roll-feedback[data-state=error]{color:#fca5a5}
 .ct-linked-settings>.ct-score-paper,.ct-linked-score{max-height:380px;overflow:auto}
 .ct-linked-score{margin-bottom:12px;overscroll-behavior:contain}
 .ct-linked-score .ct-score-line svg{display:block}
+
+/* Free piano first; composition tools appear only when requested. */
+.ct-piano-switches{margin-top:14px}
+.ct-piano-switches .ct-link-toggle{margin-top:0}
+.ct-piano-roll{margin-top:16px}
+.ct-piano-roll[hidden],.ct-roll-editor [hidden]{display:none!important}
+.ct-widget-editor>.ct-practice-host:not(:empty){margin-bottom:14px}
+.ct-widget-editor>.ct-piano-settings{margin-bottom:14px}
+@media(max-width:500px){.ct-piano-switches>.ct-btn{flex:1 1 auto;white-space:normal}}
