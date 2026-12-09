@@ -85,7 +85,7 @@
             };
         },
         result(target, key, score, accuracy, bestCombo) {
-            this.report(key, score, accuracy);
+            this.report(key);
             const badge = document.createElement('b');
             badge.className = 'round-grade';
             badge.textContent = grade(accuracy);
@@ -98,11 +98,44 @@
             record.textContent = document.querySelector('#' + key + '-preset .round-record').textContent;
             target.replaceChildren(badge, points, combo, record);
         },
+        saveResult(target, url, payload, onSaved) {
+            const body = JSON.stringify(payload);
+            const record = target.querySelector('small');
+            const status = document.createElement('small');
+            status.setAttribute('role', 'status');
+            target.append(status);
+            async function save() {
+                status.textContent = 'Saving result…';
+                let data;
+                try {
+                    const response = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body});
+                    data = await response.json();
+                    if (!response.ok || !data.success) throw Error();
+                } catch {
+                    status.textContent = 'Result could not be saved. ';
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'btn secondary';
+                    retry.textContent = 'Retry save';
+                    retry.addEventListener('click', save, {once:true});
+                    status.append(retry);
+                    return;
+                }
+                const level = payload.summary.difficulty;
+                const best = StudioRound.report(payload.game_key, payload.score, payload.accuracy, level);
+                if (status.isConnected) {
+                    record.textContent = best;
+                    status.textContent = 'Result saved';
+                }
+                if (!data.duplicate && onSaved) onSaved(data);
+            }
+            save();
+        },
         level(key) { return document.querySelector('#'+key+'-preset input[type=radio]:checked')?.value || 'easy'; },
         seconds(key) { return {easy:8,medium:5,hard:3}[this.level(key)]; },
-        report(key, score, accuracy) {
+        report(key, score, accuracy, level = this.level(key)) {
             const panel = document.getElementById(key+'-preset');
-            const card = panel.querySelector('[data-level="'+this.level(key)+'"]');
+            const card = panel.querySelector('[data-level="'+level+'"]');
             if (!card) return '';
             if (score !== undefined) {
                 card.dataset.points = card.dataset.points === '' ? score : Math.max(Number(card.dataset.points), score);
@@ -111,8 +144,8 @@
             card.querySelector('.difficulty-best-score').textContent = card.dataset.points === '' ? '—' : Number(card.dataset.points).toLocaleString();
             card.querySelector('.difficulty-grade').textContent = card.dataset.accuracy === '' ? '—' : grade(Number(card.dataset.accuracy));
             const best = card.dataset.points === '' ? 'No personal best yet' : 'Best score '+Number(card.dataset.points).toLocaleString()+' · Best grade '+grade(Number(card.dataset.accuracy));
-            panel.querySelector('.round-record').textContent = best;
-            return 'Grade '+grade(accuracy)+' · Score '+score+' · '+best;
+            if (level === this.level(key)) panel.querySelector('.round-record').textContent = best;
+            return best;
         },
         start(begin, cancel, pane) {
             if (pending) return;
