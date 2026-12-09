@@ -26,7 +26,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&$canComplete){
 $q=$db->prepare('SELECT revision FROM custom_tutorial_progress WHERE custom_tutorial_id=? AND user_id=?');
 $q->execute([$id,(int)$user['user_id']]);
 $completed=(int)$q->fetchColumn()===(int)$lesson['revision'];
-$blocks=CustomTutorials::blocks($lesson);
+$blocks=CustomTutorials::sections($lesson);
 include __DIR__.'/includes/header.php';
 ?>
 <link rel="stylesheet" href="<?= e(url_path('assets/css/tutorial.css')) ?>">
