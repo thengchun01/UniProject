@@ -271,11 +271,11 @@
                     try{notes=practiceGroups(block);}
                     catch(error){card.append(el('p','ct-muted',error.message));host.append(card);return;}
                     let step=0;
-                    const description=el('p','ct-muted',notes.length?(linked?'Follow the sheet and play the highlighted note or chord. Rests are skipped.':'Play each note in sequence.')+' '+notes.length+' step(s).':'Explore the virtual piano freely.');
+                    const description=el('p','ct-muted',notes.length?(linked?'Follow the sheet and play the highlighted note or chord. Rests are skipped.':'Play each note in sequence.')+' '+notes.length+' step(s).':(linked?'Read the sheet and play freely. No required notes.':'Explore the virtual piano freely.'));
                     const playHost=el('div','ct-practice-host');
                     if(!linked&&notes.length)card.append(el('p','ct-muted','Guided practice · Follow the target keys and feedback.'));
                     const open=button('Open piano',()=>{
-                        markScore(step,true);
+                        if(notes.length)markScore(step,true);
                         mountPiano(playHost,open,block,notes,step,n=>{step=n;markScore(step,true);},()=>{done.add(index);open.textContent='Review piano';status();},()=>{step=0;markScore(0,true);done.delete(index);open.textContent='Open piano';status();});
                     },'ct-btn ct-primary');
                     card.append(description);
@@ -364,7 +364,7 @@
             update();
         }
         function renderEditor(focusIndex){
-            list.replaceChildren();
+            deactivate();list.replaceChildren();
             blocks.forEach((block,index)=>{
                 const card=el('section','ct-widget-editor');card.dataset.index=index;
                 const bar=el('div','ct-widget-toolbar');
@@ -409,7 +409,9 @@
                     }
                     const switches=el('div','ct-actions ct-piano-switches');
                     switches.append(linkToggle(block,'enable_sequencer','＋ Enable sequencer','✓ Sequencer enabled · Disable',seqSettings,update),linkToggle(block,'show_sheet','＋ Enable music sheet','✓ Music sheet enabled · Disable',sheetSettings,update));
-                    card.append(switches,seqSettings,sheetSettings,roll);
+                    const tryHost=el('div','ct-practice-host');
+                    const tryButton=button('Try free piano',()=>mountPiano(tryHost,tryButton,block,[],0,()=>{},()=>{},()=>{}));
+                    card.append(tryButton,tryHost,switches,seqSettings,sheetSettings,roll);
                     clefInput.addEventListener('input',()=>refresh?.());update();
                 }
                 list.append(card);
