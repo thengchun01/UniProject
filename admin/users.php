@@ -86,7 +86,12 @@ $renderUsers=static function(array $rows,string $groupRole)use($snapshot,$month,
                     <td><?php if($stat!==null): ?><strong class="directory-amount"><?= e($money($stat['unpaid']+$stat['pending'])) ?></strong><small class="directory-sub"><?= e($money($stat['pending'])) ?> pending review</small><?php else: ?>—<?php endif; ?></td>
                 <?php endif; ?>
                 <td class="directory-date"><?= e(substr((string)$u['created_at'],0,10)?:'—') ?></td>
-                <td><div class="directory-actions"><a class="directory-action" href="<?= e(url_path($profile)) ?>">Profile</a><button type="button" class="directory-action" data-directory-edit>Edit</button><details class="directory-more"><summary aria-label="More actions for <?= e($u['username']) ?>">•••</summary><div><button type="button" data-directory-reset>Reset password</button><?php if($id!==(int)$_SESSION['user_id']): ?><button type="button" class="directory-danger" data-directory-delete>Delete account</button><?php endif; ?></div></details></div></td>
+                <td><div class="directory-actions">
+                    <a class="directory-action" href="<?= e(url_path($profile)) ?>">Profile</a>
+                    <button type="button" class="directory-action" data-directory-edit>Edit</button>
+                    <button type="button" class="directory-action" data-directory-reset title="Reset password" aria-label="Reset password for <?= e($u['username']) ?>">Password</button>
+                    <?php if($id!==(int)$_SESSION['user_id']): ?><button type="button" class="directory-action directory-danger" data-directory-delete title="Delete account" aria-label="Delete account <?= e($u['username']) ?>">Delete</button><?php endif; ?>
+                </div></td>
             </tr>
         <?php endforeach; ?>
         <?php if(!$rows): ?><tr><td colspan="<?= count($columns)+1 ?>" class="directory-empty">No accounts in this group.</td></tr><?php endif; ?>
@@ -287,7 +292,6 @@ document.getElementById('cancelDeleteBtn')?.addEventListener('click', () => clos
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         closeAll();
-        document.querySelectorAll('.directory-more[open]').forEach(menu=>menu.open=false);
     }
 });
 
@@ -490,8 +494,8 @@ function escapeHtml(text) {
 
 document.querySelectorAll('[data-directory-row]').forEach(row=>{
     row.querySelector('[data-directory-edit]')?.addEventListener('click',()=>openEdit(row.dataset.id,row.dataset.username,row.dataset.email,row.dataset.role));
-    row.querySelector('[data-directory-reset]')?.addEventListener('click',()=>{row.querySelector('details').open=false;openResetPassword(row.dataset.id,row.dataset.username);});
-    row.querySelector('[data-directory-delete]')?.addEventListener('click',()=>{row.querySelector('details').open=false;openDelete(row.dataset.id);});
+    row.querySelector('[data-directory-reset]')?.addEventListener('click',()=>openResetPassword(row.dataset.id,row.dataset.username));
+    row.querySelector('[data-directory-delete]')?.addEventListener('click',()=>openDelete(row.dataset.id));
 });
 const directorySearch=document.getElementById('directory-search');
 directorySearch?.addEventListener('input',()=>{
