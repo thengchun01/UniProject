@@ -30,7 +30,7 @@ include __DIR__.'/includes/header.php';
         <p class="eyebrow">Custom studies</p>
         <h1>Custom Tutorials</h1>
         <p><?= $staff?'Create and arrange interactive piano lessons.':'Learn step by step with lessons shared by your teachers and the academy.' ?></p>
-        <div class="ct-catalog-tabs" aria-label="Tutorial collection"><a class="ct-btn" href="<?= e(url_path('tutorial.php')) ?>">Main</a><a class="ct-btn ct-primary" aria-current="page" href="<?= e(url_path('custom-tutorials.php')) ?>">Custom</a></div>
+        <div class="ct-catalog-tabs" aria-label="Tutorial collection"><a class="ct-btn" href="<?= e(url_path('tutorial.php')) ?>"<?= psm_icon('book') ?> Main</a><a class="ct-btn ct-primary" aria-current="page" href="<?= e(url_path('custom-tutorials.php')) ?>"<?= psm_icon('staff') ?> Custom</a></div>
     </div>
     <?php if($message=flash_get('custom_tutorial_success')): ?><p class="alert success" role="status"><?= e($message) ?></p><?php endif; ?>
     <?php if($staff&&$ready): ?><div class="ct-catalog-toolbar"><p class="ct-muted"><?= count($rows) ?> tutorials · Lessons are ordered within each author's collection. Lower numbers first; 0 = auto.</p><a class="ct-btn ct-primary" href="<?= e(url_path('tutorial-builder.php')) ?>"><?= psm_icon('plus') ?> Create tutorial</a></div><?php endif; ?>
