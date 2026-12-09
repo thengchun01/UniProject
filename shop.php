@@ -13,7 +13,13 @@ include __DIR__.'/includes/header.php';
 <div class="card-grid">
 <?php foreach (['midi_slot'=>'My Songs','project_slot'=>'Sequencer projects'] as $type=>$label):
     $limit = StudioProgress::slots(db(),StudioProgress::uid(),$type); ?>
-<article class="card"><h2><?= e($label) ?></h2><p><?= $limit ?> slots available · Permanent expansion</p>
+<article class="card"><h2><?= e($label) ?></h2>
+<?php if ($type==='midi_slot'):
+    $usage=db()->prepare('SELECT COUNT(*) FROM midi_file WHERE user_id=? AND song_id IS NULL AND JSON_EXISTS(notes,"$.personal_midi")');
+    $usage->execute([StudioProgress::uid()]); ?>
+<p><?= (int)$usage->fetchColumn() ?> of <?= $limit ?> slots used.</p>
+<?php else: ?><p id="project-slot-usage"><?= $limit ?> total slots.</p><p>Projects are saved in this browser.</p><?php endif; ?>
+<p>Expand to <?= $limit+1 ?> slots.</p>
 <button class="btn primary" data-type="<?= e($type) ?>" data-key="<?= $limit+1 ?>" <?= $studio['tokens'] < StudioProgress::SLOT_COST ? 'disabled' : '' ?>>Add a slot · <?= StudioProgress::SLOT_COST ?> tokens</button></article>
 <?php endforeach; ?></div>
 <h2>Song library</h2>
@@ -23,6 +29,10 @@ include __DIR__.'/includes/header.php';
 <?php endforeach; ?></ul>
 <p role="status" id="purchase-status"></p>
 <script>
+try {
+    const projects=JSON.parse(localStorage.getItem('tasto-sequencer-v1:<?= (int)StudioProgress::uid() ?>:projects') || '[]');
+    if(Array.isArray(projects)) document.getElementById('project-slot-usage').textContent=projects.length+' of <?= (int)$limit ?> slots used in this browser.';
+} catch {}
 document.querySelectorAll('button[data-type][data-key]').forEach(button => button.addEventListener('click', async () => {
     const cost = button.dataset.type === 'song' ? <?= StudioProgress::SONG_COST ?> : <?= StudioProgress::SLOT_COST ?>;
     if (!await PSMModal.confirm({title:'Confirm purchase',message:'Spend '+cost+' Music Tokens on this permanent unlock?',confirmText:'Purchase'})) return;
