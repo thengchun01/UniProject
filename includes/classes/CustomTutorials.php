@@ -157,22 +157,31 @@ final class CustomTutorials
             if($type==='text'){
                 $item['text']=self::text($b['text']??'',5000,'Text', $publish);
             }elseif($type==='sheet'){
+                $item['show_sheet']=($b['show_sheet']??true)===true;
+                $item['enable_piano']=($b['enable_piano']??false)===true;
+                // Existing sheet+piano widgets were always guided checkpoints.
+                $item['guided_practice']=($b['guided_practice']??true)===true;
                 if(array_key_exists('roll',$b)){
-                    $item['bars']=$b['bars']??1;
+                    $item['bars']=$b['bars']??2;
                     $item['roll']=self::roll($b['roll'],$item['bars']);
-                    if($publish&&!$item['roll'])throw new RuntimeException('Add notes to every music sheet before publishing.');
+                    $hasNotes=!empty($item['roll']);
+                    $hasNotation=$hasNotes;
                 }else{
-                    $item['notation']=self::text($b['notation']??'',900,'Music notation',$publish);
+                    $item['notation']=self::text($b['notation']??'',900,'Music notation');
                     $item['notes']=self::notes($item['notation'],true);
+                    $hasNotes=count(array_filter($item['notes'],static fn($n)=>isset($n['midi'])))>0;
+                    $hasNotation=!empty($item['notes']);
                 }
                 $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
-                if(($b['enable_piano']??false)===true){
-                    $item['enable_piano']=true;
-                    $item['hint']=($b['hint']??true)===true;
-                    $item['labels']=($b['labels']??true)===true;
-                    $playable=isset($item['roll'])?count($item['roll']):count(array_filter($item['notes'],static fn($n)=>isset($n['midi'])));
-                    if($publish&&!$playable)throw new RuntimeException('Add playable notes before enabling the piano on a music sheet.');
-                }
+                $item['hint']=($b['hint']??true)===true;
+                $item['labels']=($b['labels']??true)===true;
+                $item['octave']=max(1,min(7,(int)($b['octave']??4)));
+                if($publish&&!$item['show_sheet']&&!$item['enable_piano'])
+                    throw new RuntimeException('Show the music sheet or enable piano in every music widget.');
+                if($publish&&$item['show_sheet']&&!$hasNotation)
+                    throw new RuntimeException('Add notes to the music sheet or turn off notation for a free-play piano.');
+                if($publish&&$item['enable_piano']&&$item['guided_practice']&&!$hasNotes)
+                    throw new RuntimeException('Add playable notes before enabling guided practice.');
             }elseif($type==='image'){
                 $item['image_id']=$b['image_id']??0;
                 if(!is_int($item['image_id'])||$item['image_id']<0)throw new RuntimeException('Invalid image reference.');
