@@ -682,7 +682,7 @@ function endGame() {
     gameRunning = false;
     document.getElementById("race-pause").disabled = true;
     try { PianoCore.getSynth()?.releaseAll(); } catch {}
-    fetch('api/save_game_score.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_key:'car_race',session_id:raceSessionId,summary:{difficulty:StudioRound.level('car_race'),best_streak:bestCombo,distance_m:Math.round(distance)},score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)})}).then(r=>r.json()).then(d=>{if(d.tokens_gained>0)PSMModal.toast('+'+d.tokens_gained+' Music Tokens','success');}).catch(()=>{});
+
     if (animId) { cancelAnimationFrame(animId); animId = null; }
 
     // Draw final frame static
@@ -707,6 +707,9 @@ function endGame() {
     document.getElementById('btn-restart').style.display = 'inline-block';
     racePoints.textContent = Math.round(distance);
     StudioRound.result(res.querySelector('.round-report'), 'car_race', Math.round(distance), Math.round(100 * correctCount / Math.max(1, correctCount + wrongCount)), bestCombo);
+    StudioRound.saveResult(res.querySelector('.round-report'), 'api/save_game_score.php', {game_key:'car_race',session_id:raceSessionId,summary:{difficulty:StudioRound.level('car_race'),best_streak:bestCombo,distance_m:Math.round(distance)},score:Math.round(distance),accuracy:Math.round(correctCount/Math.max(1,correctCount+wrongCount)*100),duration:Math.round((Date.now()-raceStartedAt)/1000)}, data => {
+        if (data.tokens_gained > 0) PSMModal.toast('+'+data.tokens_gained+' Music Tokens','success');
+    });
     overlay.style.display = 'flex';
 
     pianoContainer.querySelectorAll('.train-hint').forEach(k => k.classList.remove('train-hint'));
