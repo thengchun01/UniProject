@@ -122,7 +122,7 @@ include __DIR__.'/../includes/header.php';
     <a class="directory-action" href="<?= e(url_path('manage.php')) ?>">← Manage overview</a>
 </section>
 
-<!-- ALL MODALS MOVED AFTER FOOTER -->
+<!-- Account management dialogs -->
 <!-- CREATE MODAL -->
 <div id="createModal" class="modal-overlay-full">
     <div class="modal-container">
@@ -287,8 +287,7 @@ document.getElementById('cancelDeleteBtn')?.addEventListener('click', () => clos
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         closeAll();
-        closeUserInfo();
-        closeClassroomModal();
+        document.querySelectorAll('.directory-more[open]').forEach(menu=>menu.open=false);
     }
 });
 
@@ -324,7 +323,7 @@ function setButtonLoading(button, isLoading) {
         button.textContent = 'Processing...';
         button.disabled = true;
     } else {
-        button.textContent = button.originalText;
+        button.textContent = button.originalText || button.textContent;
         button.disabled = false;
     }
 }
@@ -416,6 +415,7 @@ document.getElementById('resetPasswordForm')?.addEventListener('submit', async (
         const data = await response.json();
         
         if (data.success) {
+            setButtonLoading(submitBtn, false);
             showNotification('Password reset successfully!', 'success');
             closeModal(resetModal);
         } else {
