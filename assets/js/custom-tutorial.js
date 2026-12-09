@@ -51,12 +51,17 @@
                 const stave=new VF.Stave(x,42,width);
                 if(index===0)stave.addClef(clef).addTimeSignature('4/4');
                 stave.setContext(ctx).draw();
+                const accidentals=new Map();
                 const tickables=measure.map(n=>{
                     const match=/^([A-G])(#|b)?([0-8])$/.exec(n.name||'');
                     const accidental=match?.[2]||'';
                     const key=n.rest?(clef==='bass'?'d/3':'b/4'):(match[1].toLowerCase()+accidental+'/'+match[3]);
                     const note=new VF.StaveNote({clef,keys:[key],duration:n.duration+(n.rest?'r':'')});
-                    if(!n.rest&&accidental)note.addModifier(new VF.Accidental(accidental),0);
+                    if(!n.rest){
+                        const pitchKey=match[1]+match[3],previous=accidentals.get(pitchKey)||'';
+                        if(accidental||previous!==accidental)note.addModifier(new VF.Accidental(accidental||'n'),0);
+                        accidentals.set(pitchKey,accidental);
+                    }
                     return note;
                 });
                 const voice=new VF.Voice({num_beats:4,beat_value:4}).setStrict(false);
@@ -104,7 +109,9 @@
         if(active!==a||!Number.isInteger(midi)||midi<a.start||midi>a.end)return;
         const token=source+':'+midi;
         if(a.held.has(token))return;
+        const alreadyHeld=Array.from(a.held).some(k=>k.endsWith(':'+midi));
         a.held.add(token);
+        if(alreadyHeld)return;
         a.keyboard.querySelector('.key[data-midi="'+midi+'"]')?.classList.add('active-key');
         sound(midi);
         if(!a.notes.length||a.step>=a.notes.length)return;
@@ -138,7 +145,7 @@
         const keyboard=el('div','ct-keyboard');keyboard.tabIndex=0;keyboard.setAttribute('aria-label','Interactive piano. Focus here to play with your keyboard.');
         const controls=el('div','ct-actions');
         const a={host,open,block,notes,step:progress,keyboard,feedback,start,end,onStep,onDone,held:new Set(),physical:new Map()};
-        controls.append(button('Restart exercise',()=>{a.step=0;onReset();updateExercise(a);}),button('Close piano',()=>{deactivate();open.focus();}));
+        controls.append(button('← Keys',()=>{keyboard.scrollLeft-=Math.max(80,keyboard.clientWidth*.65);}),button('Keys →',()=>{keyboard.scrollLeft+=Math.max(80,keyboard.clientWidth*.65);}),button('Restart exercise',()=>{a.step=0;onReset();updateExercise(a);}),button('Close piano',()=>{deactivate();open.focus();}));
         host.append(feedback,keyboard,controls);
         active=a;
         core().syncKeySizing({root:keyboard});
