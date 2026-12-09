@@ -4,7 +4,7 @@ class ClassConflictException extends RuntimeException {}
 
 final class ClassService
 {
-    public static function assertAvailable(PDO $db, $manager, string $date, string $start, string $end, ?int $teacher, array $students, array $exclude = []): void
+    public static function assertAvailable(PDO $db, $manager, string $date, string $start, string $end, ?int $teacher, array $students, array $exclude = [], bool $enforceWeeklyAvailability = true): void
     {
         if (!$db->inTransaction()) throw new LogicException('Availability checks require a transaction.');
         [$ok, $error] = $manager->checkSlot($date, $start, $end);
@@ -19,7 +19,7 @@ final class ClassService
             if (!$lock->fetchColumn()) throw new ClassConflictException('A class participant no longer exists.');
             $lock->closeCursor();
         }
-        if ($teacher !== null) {
+        if ($teacher !== null && $enforceWeeklyAvailability) {
             $availability = $manager->getTeacherAvailability($teacher);
             if ($availability !== []) {
                 $covered = false;
@@ -55,7 +55,7 @@ final class ClassService
         }
     }
 
-    public static function create(PDO $db, $manager, array $dates, array $lesson, int $courseId, array $students): array
+    public static function create(PDO $db, $manager, array $dates, array $lesson, int $courseId, array $students, bool $enforceWeeklyAvailability = true): array
     {
         if (!$db->inTransaction()) throw new LogicException('Class creation requires a transaction.');
         $group = $lesson['recurrence_group'] ?? bin2hex(random_bytes(8));
@@ -66,7 +66,7 @@ final class ClassService
         $monthly = $db->prepare("INSERT INTO monthly_fees (student_id, month, recurrence_group, amount, status) VALUES (?, ?, ?, ?, 'UNPAID') ON DUPLICATE KEY UPDATE fee_id=fee_id");
         $created = [];
         foreach (array_unique($dates) as $date) {
-            self::assertAvailable($db, $manager, $date, $lesson['start_time'], $lesson['end_time'], $teacher, array_keys($students));
+            self::assertAvailable($db, $manager, $date, $lesson['start_time'], $lesson['end_time'], $teacher, array_keys($students), [], $enforceWeeklyAvailability);
             $lesson['lesson_date'] = $date;
             $id = $manager->createLesson($lesson);
             $link->execute([$courseId, $id]);
