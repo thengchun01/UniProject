@@ -9,6 +9,10 @@ final class CustomTutorials
             return true;
         } catch(Throwable $e){return false;}
     }
+    public static function imagesReady(PDO $db): bool {
+        try {$db->query('SELECT image_id FROM custom_tutorial_images LIMIT 0');return true;}
+        catch(Throwable $e){return false;}
+    }
     public static function staff(array $user): bool {
         return in_array(normalize_role($user['role']??''),['ADMIN','TEACHER'],true);
     }
@@ -70,6 +74,73 @@ final class CustomTutorials
         }
         return $result;
     }
+    // A roll uses integer sixteenth-note ticks; notes sharing the same span
+    // form a chord. Independent overlapping voices and cross-bar ties are not
+    // supported, so reject them instead of silently engraving wrong rhythm.
+    public static function roll($value,$bars): array {
+        if(!is_int($bars)||$bars<1||$bars>64||!is_array($value)||!array_is_list($value)||count($value)>256)
+            throw new RuntimeException('Use 1–64 bars and at most 256 notes per music sheet.');
+        $clean=[];$spans=[];$seen=[];$names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+        foreach($value as $n){
+            if(!is_array($n))throw new RuntimeException('Invalid piano-roll note.');
+            $m=$n['midi']??null;$start=$n['start']??null;$length=$n['length']??null;
+            if(!is_int($m)||$m<21||$m>108||!is_int($start)||$start<0||!in_array($length,[1,2,4,8,16],true)||$start+$length>$bars*16||($start%16)+$length>16)
+                throw new RuntimeException('Notes must fit inside one 4/4 bar, within A0–C8.');
+            $key=$start.':'.$length;$noteKey=$key.':'.$m;
+            if(isset($seen[$noteKey]))throw new RuntimeException('Duplicate note in chord.');
+            $seen[$noteKey]=true;
+            foreach($spans as [$a,$b])if($start<$b&&$start+$length>$a&&($start!==$a||$start+$length!==$b))
+                throw new RuntimeException('Overlapping notes must have the same start and duration to form a chord.');
+            $spans[$key]=[$start,$start+$length];
+            $name=$names[$m%12].(intdiv($m,12)-1);
+            if(is_string($n['name']??null)){
+                $parsed=self::notes($n['name'],false);
+                if(count($parsed)!==1||$parsed[0]['midi']!==$m)throw new RuntimeException('Invalid pitch spelling.');
+                $name=$parsed[0]['name'];
+            }
+            $clean[]=['midi'=>$m,'start'=>$start,'length'=>$length,'name'=>$name];
+        }
+        usort($clean,static fn($a,$b)=>($a['start']<=>$b['start'])?:($a['midi']<=>$b['midi']));
+        return $clean;
+    }
+    // Called inside the same transaction as the tutorial save. No publicly
+    // accessible files or uncommitted uploads are left on disk.
+    public static function saveImages(PDO $db,int $id,array $blocks,array $files,bool $publish): array {
+        $images=array_filter($blocks,static fn($b)=>($b['type']??'')==='image');
+        if(count($images)>6)throw new RuntimeException('Use at most six image widgets per tutorial.');
+        if(!self::imagesReady($db)){
+            if($images)throw new RuntimeException('Import database/custom_tutorials.sql again to enable images.');
+            return $blocks;
+        }
+        $total=0;$keep=[];
+        foreach($images as $i=>$b){
+            $imageId=$b['image_id'];$file=$files['ct_image_'.$i]??null;
+            if($file&&($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){
+                if(($file['error']??-1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']??''))
+                    throw new RuntimeException('Image upload failed. Check the PHP upload limits and select the file again.');
+                $size=filesize($file['tmp_name']);
+                if(!$size||$size>2*1024*1024||($total+=$size)>6*1024*1024)
+                    throw new RuntimeException('Images must be at most 2 MB each and 6 MB per save.');
+                $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+                $dimensions=@getimagesize($file['tmp_name']);
+                if(!in_array($mime,['image/jpeg','image/png','image/webp'],true)||!$dimensions||($dimensions['mime']??'')!==$mime||$dimensions[0]>6000||$dimensions[1]>6000||$dimensions[0]*$dimensions[1]>16000000)
+                    throw new RuntimeException('Upload a valid JPEG, PNG or WebP image (up to 16 megapixels).');
+                $q=$db->prepare('INSERT INTO custom_tutorial_images(custom_tutorial_id,mime_type,image_data) VALUES(?,?,?)');
+                $q->bindValue(1,$id,PDO::PARAM_INT);$q->bindValue(2,$mime);$q->bindValue(3,file_get_contents($file['tmp_name']),PDO::PARAM_LOB);$q->execute();
+                $imageId=(int)$db->lastInsertId();
+            }elseif($imageId){
+                $q=$db->prepare('SELECT 1 FROM custom_tutorial_images WHERE image_id=? AND custom_tutorial_id=?');$q->execute([$imageId,$id]);
+                if(!$q->fetchColumn())throw new RuntimeException('Image does not belong to this tutorial.');
+            }
+            if($publish&&!$imageId)throw new RuntimeException('Upload an image for every image widget before publishing.');
+            $blocks[$i]['image_id']=$imageId;
+            if($imageId)$keep[$imageId]=true;
+        }
+        $ids=array_keys($keep);
+        $q=$db->prepare('DELETE FROM custom_tutorial_images WHERE custom_tutorial_id=?'.($ids?' AND image_id NOT IN ('.implode(',',array_fill(0,count($ids),'?')).')':''));
+        $q->execute(array_merge([$id],$ids));
+        return $blocks;
+    }
     public static function validate(array $input,bool $publish): array {
         $title=self::text($input['title']??'',120,'Title',true);
         $description=self::text($input['description']??'',500,'Description');
@@ -86,9 +157,21 @@ final class CustomTutorials
             if($type==='text'){
                 $item['text']=self::text($b['text']??'',5000,'Text', $publish);
             }elseif($type==='sheet'){
-                $item['notation']=self::text($b['notation']??'',900,'Music notation',$publish);
-                $item['notes']=self::notes($item['notation'],true);
+                if(array_key_exists('roll',$b)){
+                    $item['bars']=$b['bars']??1;
+                    $item['roll']=self::roll($b['roll'],$item['bars']);
+                    if($publish&&!$item['roll'])throw new RuntimeException('Add notes to every music sheet before publishing.');
+                }else{
+                    $item['notation']=self::text($b['notation']??'',900,'Music notation',$publish);
+                    $item['notes']=self::notes($item['notation'],true);
+                }
                 $item['clef']=($b['clef']??'')==='bass'?'bass':'treble';
+            }elseif($type==='image'){
+                $item['image_id']=$b['image_id']??0;
+                if(!is_int($item['image_id'])||$item['image_id']<0)throw new RuntimeException('Invalid image reference.');
+                $item['alt']=self::text($b['alt']??'',200,'Image description',$publish);
+                $item['caption']=self::text($b['caption']??'',500,'Image caption');
+                $item['width']=in_array($b['width']??null,['small','medium','full'],true)?$b['width']:'full';
             }elseif($type==='piano'){
                 $item['notation']=self::text($b['notation']??'',500,'Practice notes');
                 $item['notes']=self::notes($item['notation'],false);
