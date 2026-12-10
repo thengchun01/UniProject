@@ -2,7 +2,7 @@
 require_once __DIR__.'/includes/config.php';
 if (!current_user()) redirect_to('account.php');
 $studio = StudioProgress::snapshot();
-$open = $studio['gates']['song']['allowed'];
+$open = $studio['ready'] && $studio['gates']['song']['allowed'];
 include __DIR__.'/includes/header.php';
 ?>
 <link rel="stylesheet" href="<?= e(url_path('assets/css/shop.css') . '?v=' . filemtime(__DIR__.'/assets/css/shop.css')) ?>">
