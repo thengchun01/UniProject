@@ -123,7 +123,13 @@ $navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
     <?php endif; ?>
 
     <div class="account-actions">
-        <?php if ($currentUser && $workspace==='studio'): ?><a class="account-nav-link studio-shop-nav<?= $navPage==='shop.php'?' active':'' ?>" href="<?= e(url_path('shop.php')) ?>" title="Studio Shop" aria-label="Studio Shop"><?= psm_icon('shop') ?><span>Shop</span></a><?php endif; ?>
+        <?php if ($currentUser && $workspace==='studio'):
+            $navShopGate=$navStudio['gates']['song'];
+            $navShopLocked=!$navStudio['ready']||!$navShopGate['allowed'];
+            $navShopLabel=$navShopLocked?'Studio Shop locked':'Studio Shop';
+        ?>
+            <a class="account-nav-link studio-shop-nav<?= $navPage==='shop.php'?' active':'' ?><?= $navShopLocked?' studio-nav-locked':'' ?>" href="<?= e(url_path('shop.php')) ?>" title="<?= e($navShopLabel) ?>" aria-label="<?= e($navShopLabel) ?>" <?= $navPage==='shop.php'?'aria-current="page"':'' ?> <?= $navShopLocked?studio_gate_attrs($navShopGate,'Shop locked'):'' ?>><?= psm_icon($navShopLocked?'lock':'shop') ?><span>Shop</span></a>
+        <?php endif; ?>
         <?php if ($currentUser): ?>
             <a href="<?= e(url_path('account.php')) ?>" class="account-nav-link<?= $navPage === 'account.php' ? ' active' : '' ?>">Account</a>
             <a href="<?= e(url_path('logout.php')) ?>" class="account-nav-link logout-nav-link" data-logout-confirm>Log out</a>
