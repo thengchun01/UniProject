@@ -7,7 +7,7 @@ include __DIR__.'/includes/header.php';
 ?>
 <link rel="stylesheet" href="<?= e(url_path('assets/css/shop.css') . '?v=' . filemtime(__DIR__.'/assets/css/shop.css')) ?>">
 <section class="data-section studio-shop">
-<header class="studio-page-hero"><div class="studio-hero-main"><div class="studio-hero-copy"><p class="eyebrow">Music Tokens</p><h1 class="section-title"><?= psm_icon('shop') ?> Studio Shop</h1><p class="studio-hero-meta"><?= (int)$studio['tokens'] ?> Music Tokens available</p></div><div class="studio-hero-actions"><a class="btn secondary" href="<?= e(url_path('game-history.php')) ?>"><?= psm_icon('history') ?> Game History</a></div></div></header>
+<header class="studio-page-hero"><div class="studio-hero-main"><div class="studio-hero-copy"><p class="eyebrow">Music Tokens</p><h1 class="section-title"><?= psm_icon($open?'shop':'lock') ?> Studio Shop</h1><p class="studio-hero-meta"><?= (int)$studio['tokens'] ?> Music Tokens available</p></div><div class="studio-hero-actions"><a class="btn secondary" href="<?= e(url_path('game-history.php')) ?>"><?= psm_icon('history') ?> Game History</a></div></div></header>
 <?php if (!$open): ?>
 <p>Complete <?= e(StudioProgress::gateLabel($studio['gates']['song'])) ?> and the preceding lessons to open the shop. <a href="<?= e(url_path('tutorial.php')) ?>">Open tutorials</a></p>
 <?php else: ?>
@@ -43,11 +43,11 @@ $songs = $songQuery->fetchAll(PDO::FETCH_ASSOC); ?>
         <?php foreach ($songs as $song):
             $owned = StudioProgress::songAllowed(db(), StudioProgress::uid(), (int)$song['song_id']);
             $shortfall = max(0, StudioProgress::SONG_COST - $studio['tokens']); ?>
-        <li class="shop-track">
-            <span class="shop-track-icon"><?= psm_icon('music') ?></span>
+        <li class="shop-track<?= $owned?' is-owned':' is-locked' ?>">
+            <span class="shop-track-icon" aria-hidden="true"><?= psm_icon($owned?'music':'lock') ?></span>
             <div class="shop-track-info">
                 <strong><?= e($song['song_name']) ?></strong>
-                <?php if (!$owned): ?><small><?= StudioProgress::SONG_COST ?> Music Tokens<?= $shortfall ? ' · Need '.$shortfall.' more' : '' ?></small><?php endif; ?>
+                <?php if (!$owned): ?><small><?= StudioProgress::SONG_COST ?> Music Tokens<?= $shortfall ? ' · Need '.$shortfall.' more' : '' ?> · Locked</small><?php endif; ?>
             </div>
             <?php if ($owned): ?>
                 <span class="shop-owned"><?= psm_icon('check') ?> <?= (int)$song['song_id'] === $starterId ? 'Chapter reward' : 'Unlocked' ?></span>
