@@ -841,7 +841,7 @@ include __DIR__ . '/includes/header.php';
                         $commissionId=(int)$monthly['id'];
                         $commissionAlreadyShown=$commissionId&&isset($renderedCommissions[$commissionId]);
                         ?>
-                        <tr>
+                        <tr<?= $commissionId&&!$commissionAlreadyShown&&$role!=='STUDENT'?' id="txn-commission-'.$commissionId.'"':'' ?>>
                             <td data-label="ID"><div class="txn-cell-content"><?= $c['fee_id'] !== null ? (int) $c['fee_id'] : '—' ?></div></td>
                             <td data-label="Class"><div class="txn-cell-content"><strong><?= e($clsName) ?></strong><?php if (!empty($c['lesson_title'])): ?><br><span style="color:#64748b;font-size:12px;">Title: <?= e($c['lesson_title']) ?></span><?php endif; ?><br><span style="color:#666;font-size:12px;"><?= e($clsLabel) ?> · <?= e($c['month']) ?> · <?= count($c['lessons']) ?> lesson<?= count($c['lessons']) === 1 ? '' : 's' ?></span></div></td>
                             <td data-label="Teacher"><div class="txn-cell-content"><?= e($c['tname']) ?><?= $c['tid'] > 0 ? ' <span style="color:#666;font-size:12px;">#' . (int) $c['tid'] . '</span>' : '' ?></div></td>
@@ -867,7 +867,7 @@ include __DIR__ . '/includes/header.php';
                                 $monthly=$monthlyCommissionCache[(int)($c['proof_lesson_id']??0)]??['id'=>0,'state'=>'UNPAID','proof'=>null,'proofs'=>[]];
                                 $commissionId=(int)$monthly['id'];
                                 if($commissionId && isset($renderedCommissions[$commissionId])) {
-                                    echo '<small class="txn-status-label is-neutral">Included in class commission</small>';
+                                    echo '<small class="txn-status-label is-neutral">Included in class commission</small><br><a class="txn-commission-jump" href="#txn-commission-'.$commissionId.'">View class commission</a>';
                                 } else {
                                     if($commissionId)$renderedCommissions[$commissionId]=true;
                                     if($monthly['state']==='MIXED') {
