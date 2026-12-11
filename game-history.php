@@ -9,7 +9,7 @@ $games=['song_rhythm'=>'Song Rhythm','recognition'=>'Note Recognition','identify
 $filter=is_string($_GET['game']??null)?$_GET['game']:'';
 if(!isset($games[$filter]))$filter='';
 $page=max(1,min(10000,(int)($_GET['page']??1)));
-$limit=25;
+$limit=10;
 $rows=[];$hasMore=false;$error=false;
 try {
     // Older clients saved the mode or title rather than game_key. Recover only
