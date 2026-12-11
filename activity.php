@@ -104,7 +104,7 @@ include __DIR__ . '/includes/header.php';
                             <th>Result</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="Activity details">
                         <?php foreach (array_slice($details['attempts'], 0, 50) as $index => $attempt): ?>
                             <tr>
                                 <td><?php echo e($index + 1); ?></td>
@@ -129,7 +129,7 @@ include __DIR__ . '/includes/header.php';
                             <th>Pressed</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="Activity details">
                         <?php foreach (array_slice($details['mistakes'], 0, 50) as $index => $mistake): ?>
                             <tr>
                                 <td><?php echo e($index + 1); ?></td>
@@ -155,7 +155,7 @@ include __DIR__ . '/includes/header.php';
                             <th>Result</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="Activity details">
                         <?php foreach (array_slice($details['analysis'], 0, 50) as $index => $event): ?>
                             <tr>
                                 <td><?php echo e($index + 1); ?></td>
