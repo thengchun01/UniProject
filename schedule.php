@@ -1007,7 +1007,7 @@ include __DIR__ . '/includes/header.php';
                     <th class="sortable" data-sort-col="5" tabindex="0" role="button">Fee (RM/month)</th>
                     <th class="sortable" data-sort-col="6" tabindex="0" role="button">Day</th>
                     <th class="sortable" data-sort-col="7" tabindex="0" role="button">Time</th>
-                    <th>Edit</th>
+                    <?php if ($role === 'ADMIN'): ?><th>Edit</th><?php endif; ?>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($monthGroupIds as $g): ?>
@@ -1138,6 +1138,7 @@ include __DIR__ . '/includes/header.php';
                                 <?= e($classStart) ?>–<?= e($classEnd) ?>
                             <?php endif; ?>
                         </td>
+                        <?php if ($role === 'ADMIN'): ?>
                         <td>
                             <?php $firstId = $seriesFirst[$g] ?? 0; ?>
                             <?php if ($firstId > 0): ?>
@@ -1146,6 +1147,7 @@ include __DIR__ . '/includes/header.php';
                                 <span class="sched-empty">—</span>
                             <?php endif; ?>
                         </td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -1154,6 +1156,7 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </div>
 
+    <?php if ($role === 'ADMIN'): ?>
     <dialog class="sched-dialog sched-dialog-wide" id="seriesTeacherDialog" aria-labelledby="seriesTeacherTitle">
         <div class="sched-edit-head">
             <h2 id="seriesTeacherTitle">Assign teacher</h2>
@@ -1299,6 +1302,8 @@ include __DIR__ . '/includes/header.php';
             <button type="button" class="primary-btn" id="seriesCommSave">Save</button>
         </div>
     </dialog>
+
+    <?php endif; ?>
 
     <!-- Main Stage: Weekly Timetable -->
     <div class="sched-panel sched-main-stage sched-compact-grid" id="schedGrid" role="region" aria-label="Weekly timetable">
