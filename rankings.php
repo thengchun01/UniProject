@@ -12,7 +12,7 @@ if(!isset($levels[$level]))$level='';
 $full=isset($games[$game])&&$level!=='';
 $songMode=$game==='song_rhythm';
 $page=max(1,min(10000,(int)($_GET['page']??1)));
-$limit=25;$offset=($page-1)*$limit;
+$limit=10;$offset=($page-1)*$limit;
 $boards=[];$error=false;$more=false;
 $pieceId=max(0,(int)($_GET['piece_id']??0));
 $trackKey=is_string($_GET['tracks']??null)?$_GET['tracks']:'';
