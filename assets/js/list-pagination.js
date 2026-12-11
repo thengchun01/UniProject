@@ -15,7 +15,7 @@
         [".teacher-match-table tbody","tr","Matching teachers",10],
         ["#seriesTeacherRows,#createTeacherRows","tr","Teachers",10],
         ["#seriesStudentRows,#createStudentRows,#schedEditStudentRows","tr","Students",10],
-        [".workspace-list",".workspace-list-item","Registered classes",8],
+        [".workspace-list",".workspace-list-item","Overview records",8],
         [".profile-class-list",".profile-class-row","Registered classes",10],
         [".achievement-rank > ul","li","Songs",10],
         ["#songs-list-body,#personal-list",".songs-row","Songs",10],
@@ -149,5 +149,16 @@
     }
     window.PSMPagination={scan,reveal};
     window.addEventListener("hashchange",revealHash);
+    document.addEventListener("click",event=>{
+        const link=event.target.closest?.("a.txn-commission-jump");
+        if(!link||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+        const target=document.getElementById(link.hash.slice(1));
+        if(target&&reveal(target)){
+            event.preventDefault();
+            history.replaceState(null,"",link.hash);
+            target.scrollIntoView({block:"center"});
+            target.setAttribute("tabindex","-1");target.focus({preventScroll:true});
+        }
+    });
     if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
