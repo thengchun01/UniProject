@@ -36,5 +36,7 @@
 <script src="<?php echo e(url_path('assets/js/password-toggle.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/password-toggle.js')); ?>"></script>
 <script src="<?php echo e(url_path('assets/js/dropdown.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/dropdown.js')); ?>"></script>
 
+<script src="<?= e(url_path('assets/js/list-pagination.js').'?v='.filemtime(__DIR__.'/../assets/js/list-pagination.js')) ?>"></script>
+
 </body>
 </html>
