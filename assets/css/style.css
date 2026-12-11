@@ -1967,14 +1967,14 @@ html[data-theme="dark"] .panel h2,
 html[data-theme="dark"] .panel h3,
 html[data-theme="dark"] .panel p,
 html[data-theme="dark"] .form-panel label { color: var(--text-color); }
-html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert,.ct-roll-key,.ct-roll-note)),
+html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert,.ct-roll-key,.ct-roll-note,.psm-page-btn)),
 html[data-theme="dark"] .btn.secondary-btn,
 html[data-theme="dark"] .text-button.secondary {
     background-color: #302a3b;
     color: #f4f1fa;
     border-color: #51465f;
 }
-html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert,.ct-roll-key,.ct-roll-note)):hover,
+html[data-theme="dark"] button:not(.primary-btn):not(.theme-toggle):not(.mobile-menu-toggle):where(:not(.directory-action,.directory-primary,.ct-btn,.ct-insert,.ct-roll-key,.ct-roll-note,.psm-page-btn)):hover,
 html[data-theme="dark"] .btn.secondary-btn:hover {
     background-color: #40344f;
     color: #fff;
@@ -2317,3 +2317,21 @@ dialog :is(a,button,input,select,textarea,summary):focus-visible {
     .courses-tabs { flex-wrap:wrap; }
     .courses-tabs a { flex:1 1 auto; min-width:0; }
 }
+
+
+/* Shared list pagination. Separate visibility from each page's search filter. */
+[data-psm-page-hidden]{display:none!important}
+.psm-list-pagination[hidden]{display:none!important}
+.psm-list-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0;padding:12px 0;margin-top:8px;grid-column:1/-1;flex:none;color:var(--text-color)}
+.psm-page-count,.psm-page-position{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.psm-page-controls,.psm-page-numbers{display:flex;align-items:center;gap:4px;min-width:0}
+.psm-list-pagination .psm-page-btn,html[data-theme="dark"] .psm-list-pagination .psm-page-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:36px;min-height:36px;padding:6px 9px;margin:0;border:1px solid var(--border-color);border-radius:8px;background:var(--surface-color);color:var(--text-color);font:600 12px Inter,sans-serif;cursor:pointer;box-shadow:none;transform:none}
+.psm-list-pagination .psm-page-btn:is(:hover,:focus-visible):not(:disabled),html[data-theme="dark"] .psm-list-pagination .psm-page-btn:is(:hover,:focus-visible):not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);color:var(--color-on-primary);box-shadow:none;transform:none}
+.psm-list-pagination .psm-page-btn[aria-current="page"],html[data-theme="dark"] .psm-list-pagination .psm-page-btn[aria-current="page"]{background:var(--primary-hover);border-color:var(--primary-hover);color:var(--color-on-primary)}
+.psm-list-pagination .psm-page-btn:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+.psm-list-pagination .psm-page-btn:disabled{opacity:.45;cursor:not-allowed}
+.psm-page-btn .psm-icon{width:16px;height:16px}
+.psm-page-gap{color:var(--text-muted);font-size:12px;padding:0 2px}
+.psm-page-position{display:none}
+.txn-commission-jump{display:inline-block;margin-top:4px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:520px){.psm-list-pagination{justify-content:center}.psm-page-controls{gap:8px}.psm-page-numbers{display:none}.psm-page-position{display:block;white-space:nowrap}.psm-list-pagination .psm-page-btn{min-width:40px;min-height:40px}}
