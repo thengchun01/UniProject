@@ -328,10 +328,18 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
             </section>
 
             <section id="view-history" class="view-panel">
-                <h2>Session History</h2>
+                <div class="piano-history-heading">
+                    <h2>Session History</h2>
+                    <p id="history-range" role="status" aria-live="polite"></p>
+                </div>
                 <div class="history-list" id="history-list">
                     <p class="empty-state">No sessions saved yet.</p>
                 </div>
+                <nav class="piano-history-pagination" id="history-pagination" aria-label="Session history pages" hidden>
+                    <button type="button" class="btn secondary" id="history-prev" aria-label="Previous page"><?= psm_icon('chevron-left') ?><span>Previous</span></button>
+                    <div class="piano-history-pages" id="history-pages"></div>
+                    <button type="button" class="btn secondary" id="history-next" aria-label="Next page"><span>Next</span><?= psm_icon('chevron-right') ?></button>
+                </nav>
             </section>
         </main>
 
