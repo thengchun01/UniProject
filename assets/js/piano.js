@@ -2553,7 +2553,7 @@
         }
 
         function getSessions() {
-            try { return JSON.parse(localStorage.getItem("pianoSessionsV033") || "[]"); } catch (e) { return []; }
+            try { const saved=JSON.parse(localStorage.getItem("pianoSessionsV033") || "[]"); return Array.isArray(saved)?saved.filter(item=>item&&typeof item==="object"):[]; } catch (e) { return []; }
         }
 
         function syncSessionToDatabase(session) {
@@ -2579,18 +2579,49 @@
             setElementText($("stat-duration"), (session.duration_ms / 1000).toFixed(1) + "s");
             syncSessionToDatabase(session);
             if (options.showModal !== false) ui.modalSession?.classList.add("open");
+            historyPage=1;
             loadHistory();
         }
 
-        function loadHistory() {
+        const historyPageSize=10;
+        let historyPage=1;
+        function historyPageWindow(total,requested){
+            const pages=Math.max(1,Math.ceil(total/historyPageSize));
+            const page=Math.max(1,Math.min(pages,Number.isInteger(requested)?requested:1));
+            const start=(page-1)*historyPageSize;
+            return {page,pages,start,end:Math.min(total,start+historyPageSize)};
+        }
+        function loadHistory(requested=historyPage) {
             if (!ui.historyList) return;
             const sessions = getSessions();
+            const {page,pages,start,end}=historyPageWindow(sessions.length,requested);
+            historyPage=page;
+            const range=$("history-range"),pager=$("history-pagination"),numbers=$("history-pages");
+            if(range)range.textContent=sessions.length?"Showing "+(start+1)+"–"+end+" of "+sessions.length+" sessions":"0 sessions";
+            if(pager)pager.hidden=pages<=1;
+            if($("history-prev"))$("history-prev").disabled=page<=1;
+            if($("history-next"))$("history-next").disabled=page>=pages;
+            if(numbers){
+                numbers.replaceChildren();
+                // Keep first/last and neighboring pages visible if the cache grows.
+                let last=0;
+                for(let n=1;n<=pages;n++){
+                    if(n!==1&&n!==pages&&Math.abs(n-page)>1)continue;
+                    if(last&&n-last>1){const gap=document.createElement("span");gap.className="history-page-gap";gap.textContent="…";numbers.append(gap);}
+                    const button=document.createElement("button");button.type="button";button.className="btn secondary history-page-number";button.textContent=String(n);
+                    button.setAttribute("aria-label","Page "+n);
+                    if(n===page)button.setAttribute("aria-current","page");
+                    button.addEventListener("click",()=>{loadHistory(n);numbers.querySelector('[aria-current="page"]')?.focus({preventScroll:true});});
+                    numbers.append(button);last=n;
+                }
+            }
             ui.historyList.innerHTML = "";
+            ui.historyList.scrollTop=0;
             if (!sessions.length) {
                 ui.historyList.innerHTML = '<p class="empty-state">No sessions saved yet.</p>';
                 return;
             }
-            sessions.forEach(session => {
+            sessions.slice(start,end).forEach(session => {
                 const item = document.createElement("div");
                 item.className = "session-item";
                 const summary = session.summary || {};
@@ -2601,12 +2632,12 @@
                 const rawLabel=graded?'<span>Score <b>'+formatPoints(stats.raw_score)+'</b></span><span>Max combo <b>'+formatPoints(stats.max_combo)+'×</b></span>':'<span>Original scoring</span>';
                 const duration = formatTime((summary.duration_ms || session.duration_ms || 0) / 1000);
                 const createdAt = session.created_at ? new Date(session.created_at).toLocaleString() : "Saved session";
-                item.innerHTML = '<div><strong class="session-title">' + escapeHtml(songName) + '</strong><div class="session-metrics"><span>' + escapeHtml(createdAt) + '</span><span class="game-rank history-game-rank" data-rank="'+rankTheme(rank)+'">'+escapeHtml(rank)+'</span>' + rawLabel + '<span>Time <b>' + duration + '</b></span></div></div><div class="piano-actions"><button class="btn secondary" data-action="review" data-id="' + session.session_id + '">Review</button></div>';
+                item.innerHTML = '<div><strong class="session-title">' + escapeHtml(songName) + '</strong><div class="session-metrics"><span>' + escapeHtml(createdAt) + '</span><span class="game-rank history-game-rank" data-rank="'+rankTheme(rank)+'">'+escapeHtml(rank)+'</span>' + rawLabel + '<span>Time <b>' + duration + '</b></span></div></div><div class="piano-actions"><button class="btn secondary" data-action="review" data-id="' + escapeHtml(session.session_id) + '">Review</button></div>';
                 ui.historyList.appendChild(item);
             });
             ui.historyList.querySelectorAll("button").forEach(button => {
                 button.addEventListener("click", () => {
-                    const session = sessions.find(item => item.session_id === button.dataset.id);
+                    const session = sessions.find(item => String(item.session_id) === button.dataset.id);
                     if (!session) return;
                     if (button.dataset.action === "review") openHistoryReview(session);
                 });
@@ -3287,6 +3318,8 @@
         });
 
         if(root.dataset.prePlay==="1"&&$("practice-guide"))$("practice-guide").checked=true;
+        $("history-prev")?.addEventListener("click",()=>loadHistory(historyPage-1));
+        $("history-next")?.addEventListener("click",()=>loadHistory(historyPage+1));
         buildMainPiano();
         renderStaff();
         loadHistory();
