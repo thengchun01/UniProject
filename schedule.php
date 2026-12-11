@@ -3360,6 +3360,11 @@ include __DIR__ . '/includes/header.php';
             ev.preventDefault();
             document.querySelectorAll('tr.sched-class-target').forEach(function (el) { el.classList.remove('sched-class-target'); });
             row.classList.add('sched-class-target');
+            if(row.hidden && classSearch){
+                classSearch.value='';
+                classSearch.dispatchEvent(new Event('input'));
+            }
+            window.PSMPagination?.reveal(row);
             row.scrollIntoView({behavior: 'smooth', block: 'center'});
             row.setAttribute('tabindex', '-1');
             try { row.focus({preventScroll: true}); } catch (e) { row.focus(); }
