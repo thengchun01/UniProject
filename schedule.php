@@ -1650,6 +1650,7 @@ include __DIR__ . '/includes/header.php';
         <button type="button" class="sched-x-btn" data-copy-classes-close aria-label="Close">×</button>
     </div>
     <p class="sched-dialog-help">Copy or update recurring classes in another month. Matching scheduled lessons are updated when their details change. Completed lessons and payment history are protected. Existing monthly charges are preserved; payment records and proofs are not copied.</p>
+    <p class="sched-dialog-help">Teacher weekly availability is advisory when copying. Lessons outside it are copied with a warning; actual teacher or student clashes and invalid operating hours are still blocked.</p>
     <form id="schedCopyClassesForm">
         <?php
         $copyCurrentYear = (int) date('Y');
@@ -1681,7 +1682,11 @@ include __DIR__ . '/includes/header.php';
                 </div>
             <?php endforeach; ?>
         </div>
-        <p id="schedCopyClassesMsg" class="alert" style="display:none;"></p>
+        <p id="schedCopyClassesMsg" class="alert" role="status" aria-live="polite" style="display:none;"></p>
+        <details id="schedCopyAvailabilityWarnings" class="sched-dialog-help" hidden>
+            <summary id="schedCopyAvailabilitySummary"></summary>
+            <ul id="schedCopyAvailabilityList" style="padding-inline-start:20px;"></ul>
+        </details>
         <div class="sched-dialog-actions">
             <button type="button" class="secondary-btn" data-copy-classes-close>Cancel</button>
             <button type="submit" class="primary-btn" id="schedCopyClassesSubmit">Copy schedules</button>
@@ -2180,6 +2185,8 @@ include __DIR__ . '/includes/header.php';
         copyClassesButton.addEventListener('click', function () {
             copyClassesForm.reset();
             document.getElementById('schedCopyClassesMsg').style.display = 'none';
+            document.getElementById('schedCopyAvailabilityWarnings').hidden = true;
+            document.getElementById('schedCopyAvailabilityWarnings').open = false;
             copyClassesDialog.showModal();
         });
     }
@@ -2193,6 +2200,9 @@ include __DIR__ . '/includes/header.php';
             var target = document.getElementById('schedCopyTargetYear').value + '-' + document.getElementById('schedCopyTargetMonth').value;
             var msg = document.getElementById('schedCopyClassesMsg');
             var submit = document.getElementById('schedCopyClassesSubmit');
+            var warningBox = document.getElementById('schedCopyAvailabilityWarnings');
+            warningBox.hidden = true;
+            warningBox.open = false;
             if (!source || !target || source === target) {
                 msg.style.display = 'block';
                 msg.className = 'alert error';
@@ -2212,7 +2222,26 @@ include __DIR__ . '/includes/header.php';
                     var summary = 'Created ' + (result.created || 0) + ' · Updated ' + (result.updated || 0) + ' · Unchanged ' + (result.unchanged || 0) + ' · Protected ' + (result.protected || 0) + ' · Conflicts ' + (result.conflicts || 0) + ' · Retained extra lessons ' + (result.retained || 0);
                     msg.style.display = 'block';
                     msg.className = 'alert success';
-                    msg.textContent = summary;
+                    var warningCount = Number(result.availability_warning_count || 0);
+                    msg.textContent = summary + ' · Availability warnings ' + warningCount;
+                    if (warningCount > 0) {
+                        var warningList = document.getElementById('schedCopyAvailabilityList');
+                        warningList.replaceChildren();
+                        document.getElementById('schedCopyAvailabilitySummary').textContent = warningCount + ' copied lesson(s) outside declared teacher availability (not blocked)';
+                        var details = Array.isArray(result.availability_warnings) ? result.availability_warnings : [];
+                        details.forEach(function (detail) {
+                            var item = document.createElement('li');
+                            item.textContent = detail;
+                            warningList.appendChild(item);
+                        });
+                        if (warningCount > details.length) {
+                            var more = document.createElement('li');
+                            more.textContent = (warningCount - details.length) + ' more; view the destination schedule.';
+                            warningList.appendChild(more);
+                        }
+                        warningBox.hidden = false;
+                        warningBox.open = true;
+                    }
                     if (result.issues && result.issues.length) msg.textContent += ' — ' + result.issues.join(' ');
                     submit.disabled = false;
                     submit.textContent = 'Copy schedules';

@@ -3,6 +3,7 @@
 // transaction, payment-status, or proof records.
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/classes/ClassService.php';
+require_once __DIR__ . '/../includes/classes/TeacherEligibility.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -121,6 +122,8 @@ try {
     $courseMinimum = $db->prepare('SELECT minimum_fee FROM courses WHERE course_id=?');
     $created = $updated = $unchanged = $protected = $conflicts = $retained = 0;
     $issues = [];
+    $availabilityWarnings = [];
+    $availabilityWarningCount = 0;
     $db->beginTransaction();
     foreach ($groups as $groupId => $groupData) {
         $existingStmt->execute([$groupId,$targetStart,$targetEnd]);
@@ -197,7 +200,9 @@ try {
                 if ($ambiguous) { $protected++; $issues[]=$date.': ambiguous existing class; review manually.'; continue; }
             }
             try {
-                ClassService::assertAvailable($db,$lessonsManager,$date,$pattern['start_time'],$pattern['end_time'],$pattern['teacher_id'],array_keys($fees),$row ? [(int)$row['lesson_id']] : []);
+                // An admin copying schedules may override declared weekly hours.
+                // Actual teacher/student overlaps and academy hours remain mandatory.
+                ClassService::assertAvailable($db,$lessonsManager,$date,$pattern['start_time'],$pattern['end_time'],$pattern['teacher_id'],array_keys($fees),$row ? [(int)$row['lesson_id']] : [], enforceWeeklyAvailability: false);
             } catch (ClassConflictException $e) {
                 $conflicts++; $issues[]=$e->getMessage(); continue;
             }
@@ -218,12 +223,24 @@ try {
                 $lessonsManager->addEnrollment($lessonId,(int)$sid,$fee);
                 if ($pattern['course_id']!==null) $rosterLink->execute([$pattern['course_id'],$sid]);
             }
+            // Count warnings only for successfully created/updated occurrences.
+            // An empty availability remains unrestricted, as in the old copy rules.
+            if ($pattern['teacher_id'] !== null) {
+                $availability = $lessonsManager->getTeacherAvailability($pattern['teacher_id']);
+                if ($availability !== [] && !TeacherEligibility::covers($availability,$date,$pattern['start_time'],$pattern['end_time'])) {
+                    $availabilityWarningCount++;
+                    $availabilityWarnings[] = $date . ' · ' . ($pattern['title'] ?: 'Class') . ' · '
+                        . $pattern['start_time'] . '–' . $pattern['end_time'] . ' · Teacher #' . $pattern['teacher_id'];
+                }
+            }
         }
     }
     $db->commit();
     echo json_encode(['success'=>true,'data'=>[
         'created'=>$created,'updated'=>$updated,'unchanged'=>$unchanged,
         'protected'=>$protected,'conflicts'=>$conflicts,'retained'=>$retained,
+        'availability_warning_count'=>$availabilityWarningCount,
+        'availability_warnings'=>array_slice($availabilityWarnings,0,10),
         'skipped'=>$unchanged+$protected+$conflicts,'issues'=>array_slice(array_values(array_unique($issues)),0,10)
     ]]);
 } catch (Throwable $e) {
