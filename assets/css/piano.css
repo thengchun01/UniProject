@@ -2574,3 +2574,21 @@ html[data-theme="dark"] .ranking-place[data-place="3"] { color:#e5a77d; }
  .ranking-song-split .ranking-song-list { max-height:420px; }
  .ranking-song-detail { position:static; }
 }
+
+
+/* Keep long piano session histories compact without changing review data. */
+.piano-history-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#view-history .piano-history-heading h2{margin:0}
+#history-range{color:var(--studio-muted);font-size:12px;font-variant-numeric:tabular-nums;margin:0}
+#view-history .history-list{min-height:0}
+#view-history .session-item{flex-shrink:0}
+#piano-app .piano-history-pagination{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;flex-shrink:0;padding:12px 0 2px;margin-top:4px}
+#piano-app .piano-history-pagination[hidden]{display:none!important}
+.piano-history-pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+#piano-app .piano-history-pagination .btn{min-height:36px;padding:7px 10px;font-size:12px;white-space:nowrap}
+#piano-app .piano-history-pagination .history-page-number{min-width:36px;padding:7px}
+#piano-app .piano-history-pagination .btn[aria-current="page"]{background:var(--studio-accent);border-color:var(--studio-accent);color:#fff;font-weight:700}
+#piano-app .piano-history-pagination .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+#piano-app .piano-history-pagination .btn .psm-icon{width:16px;height:16px;flex:none}
+.history-page-gap{color:var(--studio-muted);font-size:12px;padding:0 2px}
+@media(max-width:480px){#piano-app .piano-history-pagination{gap:5px}#piano-app .piano-history-pagination>button span{display:none}#piano-app .piano-history-pagination>button{min-width:36px}}
