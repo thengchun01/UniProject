@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/classes/StudentRequestSchedule.php';
 
 $user = current_user();
 $isStudent = $user && normalize_role($user['role'] ?? '') === 'STUDENT';
@@ -51,6 +52,38 @@ function course_request_duration_options(?string $value): array {
         }
     }
     return $options;
+}
+
+// Live preview uses the signed-in student's identity, never a supplied student ID.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['check_schedule'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    try {
+        if (!$isStudent) {
+            http_response_code(403);
+            echo json_encode(['error'=>'Please sign in with your student account.']);
+            exit;
+        }
+        if (!$dbReady || $error !== '' || !$lessonsManager) throw new LogicException('Scheduling unavailable.');
+        if (!$selectedCourse) throw new InvalidArgumentException('Please choose an available course.');
+        $duration = (int)($_GET['lesson_duration'] ?? 0);
+        if (!in_array($duration, array_column(course_request_duration_options($selectedCourse['duration_options'] ?? ''),'minutes'),true)) {
+            throw new InvalidArgumentException('Choose an offered lesson duration.');
+        }
+        $days = $_GET['preferred_days'] ?? [];
+        if (!is_array($days) || array_filter($days, static fn($d)=>!is_string($d))) throw new InvalidArgumentException('Choose valid preferred days.');
+        $start = is_string($_GET['preferred_time_start'] ?? null) ? $_GET['preferred_time_start'] : '';
+        $date = is_string($_GET['preferred_start_date'] ?? null) ? $_GET['preferred_start_date'] : '';
+        $conflicts = StudentRequestSchedule::check(db(), $lessonsManager, (int)$user['user_id'], $days, $date, $start, $duration);
+        echo json_encode(['conflicts'=>$conflicts], JSON_INVALID_UTF8_SUBSTITUTE);
+    } catch (InvalidArgumentException $e) {
+        http_response_code(422);
+        echo json_encode(['error'=>$e->getMessage()], JSON_INVALID_UTF8_SUBSTITUTE);
+    } catch (Throwable $e) {
+        http_response_code(503);
+        echo json_encode(['error'=>'Schedule check is temporarily unavailable.']);
+    }
+    exit;
 }
 
 if (empty($_SESSION['course_request_token'])) {
@@ -118,12 +151,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
         }
         $timeEnd = sprintf('%02d:%02d', intdiv($endTotalMinutes, 60), $endTotalMinutes % 60);
         if ($lessonsManager === null) throw new RuntimeException('The scheduling service is temporarily unavailable.');
-        $weekStart = new DateTimeImmutable('monday this week');
-        foreach ($days as $day) {
-            $slotDate = $weekStart->modify('+' . array_search($day, $allowedDays, true) . ' days')->format('Y-m-d');
-            [$validSlot, $slotError] = $lessonsManager->checkSlot($slotDate,$timeStart,$timeEnd);
-            if (!$validSlot) throw new RuntimeException($day . ': ' . $slotError);
-        }
         $durationLabel = $duration . ' min';
         if ($startDate !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) || !checkdate((int)substr($startDate,5,2),(int)substr($startDate,8,2),(int)substr($startDate,0,4)) || $startDate < date('Y-m-d'))) {
             throw new RuntimeException('Please choose a start date from today onwards.');
@@ -131,6 +158,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
         if (mb_strlen($age) > 30 || mb_strlen($notes) > 3000) {
             throw new RuntimeException('One of your answers is too long. Please shorten it and try again.');
         }
+
+        // Repeat the preview against the latest timetable before accepting a request.
+        $conflicts = StudentRequestSchedule::check(db(), $lessonsManager, $studentId, $days, $startDate, $timeStart, $duration);
+        if ($conflicts) throw new RuntimeException('Your preferred schedule overlaps an existing class: ' . implode('; ', $conflicts) . '. Please change the time or deselect conflicting days.');
 
         $insert = db()->prepare(
             "INSERT INTO course_requests
@@ -160,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
         flash_set('course_request_success', 'Your course request has been submitted. Our team will contact you to discuss the available schedule.');
         redirect_to('course-request.php');
     } catch (Throwable $e) {
-        $error = $e instanceof RuntimeException
+        $error = ($e instanceof InvalidArgumentException || ($e instanceof RuntimeException && !($e instanceof PDOException)))
             ? $e->getMessage()
             : 'We could not save your request. Please check that the course request database migration has been installed.';
     }
@@ -222,17 +253,18 @@ include __DIR__ . '/includes/header.php';
         </section>
 
         <section class="course-request-section">
-            <div class="course-request-section-title"><span>02</span><div><h2>Preferred schedule</h2><p>Select all days that could work for you.</p></div></div>
+            <div class="course-request-section-title"><span>02</span><div><h2>Preferred schedule</h2><p>Select all days that could work for you. We check your registered classes for each selected weekday during its first lesson month.</p></div></div>
             <div class="request-day-grid">
                 <?php foreach (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] as $day): ?>
                     <label<?= $day==='Sunday'?' class="is-closed" title="Sunday — closed"':'' ?>><input type="checkbox" name="preferred_days[]" value="<?= $day ?>" <?= $day==='Sunday'?'disabled':(in_array($day,(array)($old['preferred_days']??[]),true)?'checked':'') ?>><span><?= substr($day,0,3) ?><?php if($day==='Sunday'): ?><small>Closed</small><?php endif; ?></span></label>
                 <?php endforeach; ?>
             </div>
             <div class="course-request-fields schedule-fields">
-                <label class="request-field">Preferred class start time<input type="time" id="requestStartTime" name="preferred_time_start" required value="<?= e($old['preferred_time_start'] ?? '15:00') ?>"></label>
+                <label class="request-field">Preferred class start time<input type="time" id="requestStartTime" name="preferred_time_start" step="900" required value="<?= e($old['preferred_time_start'] ?? '15:00') ?>"></label>
                 <div class="request-field"><span>Calculated class end time</span><output id="requestEndTime" class="request-time-preview">Select a lesson duration and start time</output></div>
-                <label class="request-field">Preferred start date<input type="date" name="preferred_start_date" min="<?= date('Y-m-d') ?>" value="<?= e($old['preferred_start_date'] ?? date('Y-m-d')) ?>"></label>
+                <label class="request-field">Preferred start date<input type="date" id="requestStartDate" name="preferred_start_date" min="<?= date('Y-m-d') ?>" value="<?= e($old['preferred_start_date'] ?? date('Y-m-d')) ?>"></label>
             </div>
+            <div id="requestScheduleStatus" class="courses-alert" role="status" aria-live="polite" hidden></div>
         </section>
 
         <section class="course-request-section">
@@ -245,7 +277,7 @@ include __DIR__ . '/includes/header.php';
 
         <div class="course-request-submit">
             <p>Submitting this form is a request only. Your class is not confirmed until our team contacts you.</p>
-            <button type="submit" class="course-primary-btn">Submit course request</button>
+            <button type="submit" id="requestSubmit" class="course-primary-btn">Submit course request</button>
         </div>
     </form>
     <?php endif; ?>
@@ -298,10 +330,69 @@ include __DIR__ . '/includes/header.php';
         updateEndTime();
     }
 
+    var scheduleStatus = document.getElementById('requestScheduleStatus');
+    var dateInput = document.getElementById('requestStartDate');
+    var submit = document.getElementById('requestSubmit');
+    var dayInputs = Array.from(document.querySelectorAll('input[name="preferred_days[]"]'));
+    var timer, active, revision = 0;
+
+    function showSchedule(message, kind, block) {
+        scheduleStatus.hidden = !message;
+        scheduleStatus.className = 'courses-alert' + (kind ? ' ' + kind : '');
+        scheduleStatus.textContent = message;
+        submit.disabled = block;
+    }
+
+    function queueScheduleCheck() {
+        if (!scheduleStatus || !submit || !courseSelect || !durationSelect || !startInput || !dateInput) return;
+        clearTimeout(timer);
+        if (active) active.abort();
+        var id = ++revision;
+        var days = dayInputs.filter(function (input) { return input.checked && !input.disabled; });
+        if (!courseSelect.value || !durationSelect.value || !startInput.value || !days.length) {
+            showSchedule('Choose a course, lesson duration, time and preferred day to check your schedule.', '', false);
+            return;
+        }
+        showSchedule('Checking your registered classes…', '', true);
+        timer = setTimeout(async function () {
+            active = new AbortController();
+            var url = new URL(window.location.href);
+            url.search = '';
+            url.searchParams.set('check_schedule','1');
+            url.searchParams.set('course_id',courseSelect.value);
+            url.searchParams.set('lesson_duration',durationSelect.value);
+            url.searchParams.set('preferred_time_start',startInput.value);
+            url.searchParams.set('preferred_start_date',dateInput.value);
+            days.forEach(function (day) { url.searchParams.append('preferred_days[]',day.value); });
+            try {
+                var response = await fetch(url, {signal: active.signal, cache:'no-store', credentials:'same-origin'});
+                var result = await response.json();
+                if (id !== revision) return;
+                if (response.status === 422) {
+                    showSchedule(result.error || 'Choose a valid lesson schedule.', 'error', true);
+                } else if (!response.ok || !Array.isArray(result.conflicts)) {
+                    throw new Error('Preview unavailable');
+                } else if (result.conflicts.length) {
+                    showSchedule('Schedule conflict: ' + result.conflicts.join('; ') + '. Change the time or deselect the conflicting day.', 'error', true);
+                } else {
+                    showSchedule('No clashes with your registered classes in the initial lesson month(s). Teacher availability is confirmed separately.', 'success', false);
+                }
+            } catch (error) {
+                if (id !== revision || error.name === 'AbortError') return;
+                // A failed preview is not a successful check: the server still
+                // validates the current schedule before accepting the form.
+                showSchedule('Live schedule check unavailable. Your timetable will be checked when you submit.', '', false);
+            }
+        }, 180);
+    }
+
     if (courseSelect) courseSelect.addEventListener('change', updateDurations);
     if (durationSelect) durationSelect.addEventListener('change', updateEndTime);
     if (startInput) startInput.addEventListener('input', updateEndTime);
+    [courseSelect,durationSelect,dateInput].concat(dayInputs).forEach(function (input) { if (input) input.addEventListener('change', queueScheduleCheck); });
+    if (startInput) startInput.addEventListener('input', queueScheduleCheck);
     updateEndTime();
+    queueScheduleCheck();
 })();
 </script>
 

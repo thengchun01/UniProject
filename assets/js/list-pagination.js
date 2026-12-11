@@ -6,24 +6,24 @@
     "use strict";
     const rules=[
         [".directory-table > tbody","tr[data-directory-row]","Accounts",10],
-        [".sched-class-table > tbody","tr[data-class-group]","Classes",10],
+        [".sched-class-table > tbody","tr[data-class-group]","Classes",5],
         [".txn-ledger > tbody","tr","Transactions",10],
         ["#courseCards",".course-card","Courses",9],
-        [".course-request-admin-list",".course-request-admin-card","Requests",10],
-        [".availability-roster",".availability-row","Teachers",10],
-        [".teacher-permission-list",".teacher-permission-row","Teaching courses",10],
-        [".teacher-match-table tbody","tr","Matching teachers",10],
-        ["#seriesTeacherRows,#createTeacherRows","tr","Teachers",10],
-        ["#seriesStudentRows,#createStudentRows,#schedEditStudentRows","tr","Students",10],
-        [".workspace-list",".workspace-list-item","Overview records",8],
-        [".profile-class-list",".profile-class-row","Registered classes",10],
-        [".achievement-rank > ul","li","Songs",10],
+        [".course-request-admin-list",".course-request-admin-card","Requests",5],
+        [".availability-roster",".availability-row","Teachers",5],
+        [".teacher-permission-list",".teacher-permission-row","Teaching courses",5],
+        [".teacher-match-table tbody","tr","Matching teachers",5],
+        ["#seriesTeacherRows,#createTeacherRows","tr","Teachers",5],
+        ["#seriesStudentRows,#createStudentRows,#schedEditStudentRows","tr","Students",5],
+        [".workspace-list",".workspace-list-item","Overview records",5],
+        [".profile-class-list",".profile-class-row","Registered classes",5],
+        [".achievement-rank > ul","li","Songs",5],
         ["#songs-list-body,#personal-list",".songs-row","Songs",10],
-        ["#songs-piece-cards",":not(template)","Song versions",6],
-        [".shop-tracks",".shop-track","Shop songs",10],
-        [".ranking-song-list",".ranking-song-option","Song versions",10],
+        ["#songs-piece-cards",":not(template)","Song versions",5],
+        [".shop-tracks",".shop-track","Shop songs",5],
+        [".ranking-song-list",".ranking-song-option","Song versions",5],
         [".tutorial-list",".tutorial-card","Lessons",9],
-        [".offered-course-grid",".offered-course-card","Available courses",9]
+        [".offered-course-grid",".offered-course-card","Available courses",6]
     ];
     const states=new WeakMap(),registered=new Set();
     const hidden="data-psm-page-hidden";

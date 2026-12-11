@@ -1,8 +1,11 @@
 # Shared list pagination
 
 The shared assets/js/list-pagination.js component limits the explicitly registered
-record collections in Manage, Studio and Discover. Standard lists show 10 rows;
-course/tutorial card grids show 9, overview lists 8, and song-version dialogs 6.
+record collections in Manage, Studio and Discover. Primary data tables and song
+libraries show 10 rows; Manage course and tutorial card grids show 9, Discover
+course cards show 6, and busy/secondary lists (schedule table, request cards,
+availability, matching/selection lists, profile, shop and song-version lists)
+show 5 records per page.
 Controls are hidden for short or empty collections. Mobile shows the current
 page and total with arrow navigation; larger screens also show numbered pages.
 
