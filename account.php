@@ -80,12 +80,14 @@ if (!$user && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         $_SESSION['pending_verify_user_id'] = (int) $loginUser['user_id'];
                         $_SESSION['pending_verify_email'] = (string) $loginUser['email'];
                         $_SESSION['pending_verify_username'] = (string) $loginUser['username'];
-                        flash_set('error', 'Your account is not activated yet. Enter the code we emailed you to activate it.');
+                        flash_set('error', 'Your account is not activated yet. Enter your activation code or request a new link.');
                         redirect_to('verify_email.php');
                     }
 
                     session_regenerate_id(true);
                     $_SESSION['user_id'] = (int) $loginUser['user_id'];
+                    $_SESSION['auth_password_fingerprint'] = hash('sha256', $loginUser['password_hash']);
+                    unset($_SESSION['pending_verify_user_id'], $_SESSION['pending_verify_email'], $_SESSION['pending_verify_username']);
                     $_SESSION['username'] = $loginUser['username'];
                     $_SESSION['email'] = $loginUser['email'];
                     $_SESSION['role'] = normalize_role($loginUser['role']);
@@ -105,7 +107,8 @@ if (!$user && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $authError = 'Invalid username/email or password.';
                 } catch (Throwable $exception) {
-                    $authError = 'Login error: ' . $exception->getMessage();
+                    error_log('[PSM login] ' . $exception->getMessage());
+                    $authError = 'Login is temporarily unavailable. Please try again.';
                 }
         }
     } elseif ($authAction === 'register') {
@@ -126,8 +129,8 @@ if (!$user && $_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 $stmt = db()->prepare(
-                    'INSERT INTO users (username, email, password_hash, role, classroom_status) 
-                     VALUES (:username, :email, :password_hash, :role, "NONE")'
+                    'INSERT INTO users (username, email, password_hash, role, classroom_status, email_verified_at) 
+                     VALUES (:username, :email, :password_hash, :role, "NONE", NULL)'
                 );
                 $stmt->execute([
                     'username' => $registerUsername,
@@ -141,24 +144,17 @@ if (!$user && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     $tutorialManager->initUserProgress($newUserId);
                 }
 
-                if (psm_mail_is_configured()) {
-                    $sendResult = send_verification_code($registerEmail, $registerUsername, $newUserId);
-
-                    if (!empty($sendResult['success'])) {
-                        session_regenerate_id(true);
-                        $_SESSION['pending_verify_user_id'] = $newUserId;
-                        $_SESSION['pending_verify_email'] = $registerEmail;
-                        $_SESSION['pending_verify_username'] = $registerUsername;
-                        flash_set('success', 'Account created. We emailed an activation link to ' . $registerEmail . ' — open it to activate your account.');
-                        redirect_to('verify_email.php');
-                    }
+                session_regenerate_id(true);
+                $_SESSION['pending_verify_user_id'] = $newUserId;
+                $_SESSION['pending_verify_email'] = $registerEmail;
+                $_SESSION['pending_verify_username'] = $registerUsername;
+                $sendResult = send_verification_code($registerEmail, $registerUsername, $newUserId);
+                if (!empty($sendResult['success'])) {
+                    flash_set('success', 'Account created. Check your email for your activation link or code.');
+                } else {
+                    flash_set('error', 'Account created but the activation email could not be sent. Please request a new link below.');
                 }
-
-                // Fail open: with no delivered code the account would be unusable,
-                // so activate it and say so instead of trapping the user.
-                psm_mark_email_verified($newUserId);
-                flash_set('success', 'Account created successfully. Email activation was skipped because the message could not be sent, so you can log in right away.');
-                redirect_to('account.php?mode=login');
+                redirect_to('verify_email.php');
             } catch (PDOException $exception) {
                 $authError = $exception->getCode() === '23000'
                     ? 'Username or email already exists.'
@@ -373,8 +369,10 @@ include __DIR__ . '/includes/header.php';
                             <input type="password" name="login_password" autocomplete="current-password" required>
                         </label>
 
+                        <p class="auth-panel-links"><a href="<?= e(url_path('forgot_password.php')); ?>">Forgot password?</a></p>
                         <button type="submit">Log In</button>
                     </form>
+                    <p class="auth-panel-links"><a href="<?= e(url_path('verify_email.php')); ?>">Resend activation email</a></p>
                 </section>
                 <?php else: ?>
 

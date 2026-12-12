@@ -281,6 +281,25 @@ function send_verification_code(string $email, string $name = '', ?int $userId =
     return psm_send_verification_code($email, $name, $userId);
 }
 
+// Revalidate the password fingerprint once per request. A reset or password
+// change invalidates existing sessions, including sessions predating this update.
+if (!empty($_SESSION['user_id']) && is_database_connected()) {
+    try {
+        $authCheck = db()->prepare('SELECT password_hash FROM users WHERE user_id = ?');
+        $authCheck->execute([(int) $_SESSION['user_id']]);
+        $storedHash = $authCheck->fetchColumn();
+        if (!is_string($storedHash) || !hash_equals(hash('sha256', $storedHash), (string) ($_SESSION['auth_password_fingerprint'] ?? ''))) {
+            $_SESSION = [];
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_regenerate_id(true);
+            }
+        }
+    } catch (Throwable $exception) {
+        error_log('[PSM session] authentication check failed');
+        $_SESSION = [];
+    }
+}
+
 $userManager = null;
 $gameManager = null;
 $tutorialManager = null;

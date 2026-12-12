@@ -181,7 +181,7 @@ include __DIR__ . '/includes/header.php';
             <p class="eyebrow">One step left</p>
             <h1>Activate your account.</h1>
             <?php if ($displayEmail !== ''): ?>
-                <p>We emailed an activation code to <strong><?php echo e($displayEmail); ?></strong>. Open the button in that email — the code is filled in for you — or type the 6-digit code here.</p>
+                <p>Activate the account registered to <strong><?php echo e($displayEmail); ?></strong>. Use the link or 6-digit code in your email. If it did not arrive, request a new link below.</p>
             <?php else: ?>
                 <p>Enter the email address you registered with and the 6-digit code from your activation email.</p>
             <?php endif; ?>

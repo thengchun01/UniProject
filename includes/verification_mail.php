@@ -476,39 +476,18 @@ function psm_verification_text_body(string $code, string $name = '', string $lin
  */
 function psm_verification_html_body(string $code, string $name = '', string $link = ''): string
 {
-    $greeting = trim($name) !== '' ? 'Hi ' . trim($name) . ',' : 'Hello,';
+    require_once __DIR__ . '/auth_email_template.php';
     $hours = psm_verification_grace_hours();
-    $validity = $hours . ' hour' . ($hours === 1 ? '' : 's');
-
-    $html = '<div style="background:#f3f1f8;padding:28px 12px;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111111;line-height:1.5">'
-        . '<div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #ddd6fe;border-radius:16px;padding:32px 28px;text-align:center">'
-
-        . '<div style="font-size:12px;font-weight:bold;letter-spacing:0.14em;text-transform:uppercase;color:#241047">' . e(SITE_NAME) . '</div>'
-        . '<div style="font-size:22px;font-weight:bold;color:#111111;margin:12px 0 10px">Activate your account</div>'
-        . '<div style="font-size:15px;color:#555555">' . e($greeting) . ' use the code below to activate your piano learning account.</div>'
-
-        . '<div style="background:#f3f1f8;border:1px dashed #ddd6fe;border-radius:12px;padding:18px 12px;margin:24px 0">'
-        . '<div style="font-size:12px;font-weight:bold;letter-spacing:0.1em;text-transform:uppercase;color:#241047">Activation code</div>'
-        . '<div style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#241047;margin-top:8px">' . e($code) . '</div>'
-        . '</div>';
-
-    if ($link !== '') {
-        $html .= '<a href="' . e($link) . '" style="display:inline-block;background:#241047;color:#ffffff;text-decoration:none;'
-            . 'padding:14px 28px;border-radius:9px;font-size:15px;font-weight:bold">Activate my account</a>';
-    }
-
-    $html .= '<div style="font-size:13px;color:#555555;margin-top:24px">The code and the button are valid for '
-        . $validity . '. Accounts that are not activated within that time are cancelled.</div>';
-
-    if ($link !== '') {
-        $html .= '<div style="font-size:12px;color:#555555;margin-top:14px">If the button does not work, copy this address into your browser:'
-            . '<div style="word-break:break-all;margin-top:6px">' . e($link) . '</div></div>';
-    }
-
-    $html .= '<div style="font-size:12px;color:#555555;margin-top:16px">If you did not create this account, you can ignore this email.</div>'
-        . '</div></div>';
-
-    return $html;
+    return psm_auth_email_html(
+        'Activate your account',
+        $name,
+        'Welcome to Tasto! Verify your email address to start your piano learning journey.',
+        'Activate my account',
+        $link,
+        'This link and code are valid for ' . $hours . ' hour(s). Unactivated registrations expire after this period.',
+        'If you did not create this account, you can ignore this email.',
+        $code
+    );
 }
 
 /**
