@@ -1004,3 +1004,59 @@ html[data-theme="dark"] .sched-cell.sched-selected { background:#382d50 !importa
 html[data-theme="dark"] :is(.sched-series-table tr.is-empty td,.sched-pick-table tr.is-clash td) { background:#4b252d; color:#fecaca; }
 html[data-theme="dark"] .sched-freq .sched-freq-day:not(.is-on) { color:var(--text-muted); }
 html[data-theme="dark"] :is(.sched-freq span.is-on,.sched-freq .sched-freq-day.is-on) { background:#17432f; color:#bbf7d0; }
+
+
+/* Recurring-class action buttons are both anchors and native buttons.
+   Keep their semantic variants readable despite the legacy white hover rule
+   and the global dark-mode button selector. */
+html[data-theme="dark"] .series-btn {
+    background:#292532 !important;
+    color:#f4f1fa !important;
+    border-color:#786b89 !important;
+}
+html[data-theme="dark"] .series-btn:not(:disabled):hover {
+    background:#40344f !important;
+    color:#f4f1fa !important;
+    border-color:#a78bfa !important;
+}
+html[data-theme="dark"] .series-btn.is-primary {
+    background:#6d28d9 !important;
+    color:#fff !important;
+    border-color:#a78bfa !important;
+}
+html[data-theme="dark"] .series-btn.is-primary:not(:disabled):hover {
+    background:#5b21b6 !important;
+    color:#fff !important;
+    border-color:#c4b5fd !important;
+}
+html[data-theme="dark"] .series-btn.is-danger {
+    background:#4b252d !important;
+    color:#fecaca !important;
+    border-color:#f87171 !important;
+}
+html[data-theme="dark"] .series-btn.is-danger:not(:disabled):hover {
+    background:#602e39 !important;
+    color:#fecaca !important;
+    border-color:#fca5a5 !important;
+}
+html[data-theme="dark"] .series-btn:disabled,
+html[data-theme="dark"] .series-btn:disabled:hover {
+    background:#292532 !important;
+    color:#b4adbf !important;
+    border-color:#51465f !important;
+    opacity:1;
+    cursor:not-allowed;
+}
+html[data-theme="dark"] .series-btn:focus-visible,
+html[data-theme="dark"] .sched-link-btn:focus-visible {
+    outline:2px solid #c4b5fd;
+    outline-offset:2px;
+}
+html[data-theme="dark"] .sched-link-btn {
+    color:#d8c7ff !important;
+    background:transparent !important;
+}
+html[data-theme="dark"] .sched-link-btn:hover {
+    color:#f4f1fa !important;
+    background:transparent !important;
+}
