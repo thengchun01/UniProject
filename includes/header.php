@@ -127,6 +127,7 @@ $navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
                 <a href="<?= e(url_path($navItem['path'])) ?>" <?= in_array($navPage,$navItem['pages'],true)?'aria-current="page"':'' ?> class="<?= in_array($navPage,$navItem['pages'],true)?'active ':'' ?><?= $navLocked?'studio-nav-locked':'' ?>" <?= $navLocked?studio_gate_attrs($navGate,$navItem['label'].' locked'):'' ?>><?= e($navItem['label']) ?><?php if($navLocked): ?> <?= psm_icon('lock') ?><?php endif; ?></a>
             <?php endforeach; ?>
          </div>
+         <div class="mobile-nav-extras" id="mobileNavExtras"></div>
     </div>
 
     <?php if ($currentUser): ?>
@@ -196,7 +197,7 @@ if (!$_ufw_hide):
      data-logged-in="true">
 
     <!-- Collapsed bubble -->
-    <div class="ufw-bubble" title="<?= e($_ufw_name) ?>">
+    <div class="ufw-bubble" role="button" tabindex="0" aria-label="Quick access" aria-expanded="false" title="<?= e($_ufw_name) ?>">
         <svg class="ufw-ring" viewBox="0 0 72 72">
             <circle class="ufw-ring-bg"  cx="36" cy="36" r="32"/>
             <circle class="ufw-ring-fill" cx="36" cy="36" r="32"/>
@@ -262,7 +263,7 @@ if (!$_ufw_hide):
      data-logged-in="false">
 
     <!-- Collapsed bubble -->
-    <div class="ufw-bubble guest" title="Sign in">
+    <div class="ufw-bubble guest" role="button" tabindex="0" aria-label="Quick access" aria-expanded="false" title="Sign in">
         <svg class="ufw-ring" viewBox="0 0 72 72">
             <circle class="ufw-ring-bg" cx="36" cy="36" r="32"/>
         </svg>
@@ -306,21 +307,41 @@ endif; // !$_ufw_hide
         const main = document.getElementById('navMain');
         if (!toggle || !links || !main) return;
         const narrow = window.matchMedia('(max-width: 900px)');
+        const nav = toggle.closest('.topnav');
+        const extras = document.getElementById('mobileNavExtras');
+        const controls = [nav.querySelector('.workspace-switcher'),nav.querySelector('.account-actions'),document.getElementById('themeToggle')].filter(Boolean);
+        const homes = controls.map(node => {
+            const marker = document.createComment('desktop navigation position');
+            node.before(marker);
+            return marker;
+        });
+        function reflow() {
+            controls.forEach((node,i) => {
+                if (narrow.matches) extras.append(node);
+                else homes[i].after(node);
+            });
+            setOpen(false);
+        }
         function setOpen(open) {
             links.classList.toggle('show', open);
             main.classList.toggle('show', open);
+            nav.classList.toggle('mobile-nav-open', open);
             toggle.setAttribute('aria-expanded', String(open));
             toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
             toggle.querySelector('use')?.setAttribute('href',open?'#psm-icon-close':'#psm-icon-menu');
         }
         toggle.addEventListener('click',()=>setOpen(toggle.getAttribute('aria-expanded')!=='true'));
-        links.addEventListener('click',event=>{if(narrow.matches && event.target.closest('a'))setOpen(false);});
+        main.addEventListener('click',event=>{if(narrow.matches && event.target.closest('a'))setOpen(false);});
+        document.addEventListener('pointerdown',event=>{
+            if(narrow.matches && !nav.contains(event.target))setOpen(false);
+        });
         document.addEventListener('keydown',event=>{
             if(event.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){
                 setOpen(false);toggle.focus();
             }
         });
-        narrow.addEventListener('change',()=>setOpen(false));
+        narrow.addEventListener('change',reflow);
+        reflow();
     })();
 </script>
 

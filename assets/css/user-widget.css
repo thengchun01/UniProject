@@ -365,3 +365,18 @@
         width: 200px;
     }
 }
+
+/* Allow touch scrolling inside the expanded panel; reserve drag gestures for the ball. */
+#user-float-widget { touch-action:auto; }
+#user-float-widget .ufw-bubble { touch-action:none; }
+#user-float-widget .ufw-bubble:focus-visible { outline:3px solid #a78bfa; outline-offset:5px; }
+#user-float-widget .ufw-panel { box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; transform-origin:center; }
+#user-float-widget .ufw-panel::after { display:none; }
+html[data-theme="dark"] #user-float-widget .ufw-panel { background:#211e29; color:#f4f1fa; border-color:#51465f; }
+html[data-theme="dark"] #user-float-widget :is(.ufw-username,.ufw-guest-title,.ufw-action-btn) { color:#f4f1fa; }
+#user-float-widget :is(.ufw-level-label,.ufw-xp-label,.ufw-guest-sub) { color:#666; }
+html[data-theme="dark"] #user-float-widget :is(.ufw-level-label,.ufw-xp-label,.ufw-guest-sub) { color:#b4adbf; }
+html[data-theme="dark"] #user-float-widget :is(.ufw-level-value,.ufw-role-badge,.ufw-register-link,.ufw-action-btn:hover) { color:#d8c7ff; }
+html[data-theme="dark"] #user-float-widget .ufw-divider { background:#51465f; }
+html[data-theme="dark"] #user-float-widget .ufw-xp-bar-track { background:#393342; }
+html[data-theme="dark"] #user-float-widget .ufw-action-btn.danger:hover { color:#fca5a5; }

@@ -33,6 +33,7 @@
     if (!widget) return;
 
     const bubble    = widget.querySelector('.ufw-bubble');
+    const panel = widget.querySelector('.ufw-panel');
     const xpBarFill = widget.querySelector('.ufw-xp-bar-fill');
     const ringFill  = widget.querySelector('.ufw-ring-fill');
 
@@ -67,8 +68,8 @@
     /* ── Position helpers ────────────────────────────────────────────────── */
     const STORAGE_KEY = 'ufw_pos_v2';
 
-    function maxX() { return Math.max(0, window.innerWidth  - SIZE); }
-    function maxY() { return Math.max(0, window.innerHeight - SIZE); }
+    function maxX() { return Math.max(0, window.innerWidth - (bubble.offsetWidth || SIZE) - 4); }
+    function maxY() { return Math.max(0, window.innerHeight - (bubble.offsetHeight || SIZE) - 4); }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
     function applyPos() {
@@ -192,14 +193,15 @@
     let dragStartX, dragStartY;
     let dragWidgetX, dragWidgetY;
 
-    function clientXY(e) {
-        const t = e.touches ? e.touches[0] : e;
-        return [t.clientX, t.clientY];
-    }
+    let pointerId = null;
+    function clientXY(e) { return [e.clientX, e.clientY]; }
+    function togglePanel() { if (expanded) collapsePanel(); else expandPanel(); }
 
     function onDown(e) {
-        if (!e.target.closest('.ufw-bubble')) return;
-        if (e.button !== undefined && e.button !== 0) return;
+        if (!e.target.closest('.ufw-bubble') || pointerId !== null || !e.isPrimary || e.button !== 0) return;
+        pointerId = e.pointerId;
+        clearTimeout(hoverTimer);
+        bubble.setPointerCapture(e.pointerId);
 
         stopBounce();
         vx = 0; vy = 0;
@@ -211,14 +213,11 @@
         isDragging  = false;
         posBuffer   = [{ x: dragStartX, y: dragStartY, t: performance.now() }];
 
-        document.addEventListener('mousemove', onMove, { passive: true });
-        document.addEventListener('touchmove', onMove, { passive: true });
-        document.addEventListener('mouseup',   onUp);
-        document.addEventListener('touchend',  onUp);
-        e.preventDefault();
+        // Pointer capture keeps drag/release on the bubble even outside it.
     }
 
     function onMove(e) {
+        if (e.pointerId !== pointerId) return;
         const [cx, cy] = clientXY(e);
         const dx = cx - dragStartX;
         const dy = cy - dragStartY;
@@ -245,12 +244,15 @@
         }
     }
 
-    function onUp() {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('touchmove', onMove);
-        document.removeEventListener('mouseup',   onUp);
-        document.removeEventListener('touchend',  onUp);
-
+    function onUp(e) {
+        if (e.pointerId !== pointerId) return;
+        const cancelled = e.type !== 'pointerup';
+        pointerId = null;
+        if (bubble.hasPointerCapture(e.pointerId)) bubble.releasePointerCapture(e.pointerId);
+        if (cancelled) {
+            isDragging = false; posBuffer = []; vx = vy = 0;
+            widget.classList.remove('dragging'); savePos(); return;
+        }
         if (isDragging) {
             // ── Compute throw velocity from sample buffer ──
             const now = performance.now();
@@ -284,6 +286,7 @@
         } else {
             isDragging = false;
             posBuffer  = [];
+            togglePanel();
         }
     }
 
@@ -299,8 +302,28 @@
     }
 
     /* ── Panel expand / collapse ─────────────────────────────────────────── */
+    function positionPanel() {
+        if (!panel) return;
+        const rect = bubble.getBoundingClientRect();
+        const margin = 8, gap = 12;
+        const width = Math.min(268, window.innerWidth - margin * 2);
+        const above = rect.top - gap - margin;
+        const below = window.innerHeight - rect.bottom - gap - margin;
+        const openAbove = above >= 300 || above >= below;
+        panel.style.width = width + 'px';
+        panel.style.maxHeight = Math.max(80, openAbove ? above : below) + 'px';
+        panel.style.left = (clamp(rect.right-width,margin,Math.max(margin,window.innerWidth-width-margin))-rect.left) + 'px';
+        panel.style.right = 'auto';
+        panel.style.top = openAbove ? 'auto' : 'calc(100% + 12px)';
+        panel.style.bottom = openAbove ? 'calc(100% + 12px)' : 'auto';
+        panel.classList.toggle('opens-below', !openAbove);
+    }
     function expandPanel() {
-        if (expanded) return;
+        if (expanded || isDragging) return;
+        stopBounce();
+        positionPanel();
+        bubble.setAttribute('aria-expanded','true');
+        if (panel) panel.inert = false;
         expanded = true;
         widget.classList.add('expanded');
         animateXp();
@@ -309,18 +332,22 @@
     function collapsePanel() {
         if (!expanded) return;
         expanded = false;
+        bubble.setAttribute('aria-expanded','false');
+        if (panel) panel.inert = true;
         widget.classList.remove('expanded');
     }
 
     /* ── Hover ────────────────────────────────────────────────────────────── */
-    widget.addEventListener('mouseenter', () => {
+    widget.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse' || pointerId !== null) return;
         isHovered = true;
         stopBounce();
         clearTimeout(hoverTimer);
         hoverTimer = setTimeout(expandPanel, 120);
     });
 
-    widget.addEventListener('mouseleave', () => {
+    widget.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'mouse' || pointerId !== null) return;
         clearTimeout(hoverTimer);
         hoverTimer = setTimeout(() => {
             if (!widget.matches(':hover')) {
@@ -333,10 +360,14 @@
     });
 
     /* ── Click / tap ─────────────────────────────────────────────────────── */
-    bubble.addEventListener('click', () => {
-        if (dragDist > 5) return;
-        if (expanded) collapsePanel();
-        else          expandPanel();
+    // Pointer release handles both touch and mouse. Keyboard activation
+    // and assistive technology do not depend on a synthetic touch click.
+    bubble.addEventListener('click', e => { if (e.detail === 0 && e.pointerType !== 'touch') togglePanel(); });
+    bubble.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(); }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && expanded) { collapsePanel(); bubble.focus(); }
     });
 
     document.addEventListener('click', (e) => {
@@ -344,18 +375,24 @@
     });
 
     /* ── Drag listeners ──────────────────────────────────────────────────── */
-    bubble.addEventListener('mousedown',  onDown);
-    bubble.addEventListener('touchstart', onDown, { passive: false });
+    bubble.addEventListener('pointerdown', onDown);
+    bubble.addEventListener('pointermove', onMove);
+    bubble.addEventListener('pointerup', onUp);
+    bubble.addEventListener('pointercancel', onUp);
+    bubble.addEventListener('lostpointercapture', onUp);
 
     /* ── Resize ──────────────────────────────────────────────────────────── */
     window.addEventListener('resize', () => {
         x = clamp(x, 0, maxX());
         y = clamp(y, 0, maxY());
         applyPos();
+        if (expanded) positionPanel();
     });
 
     /* ── Init ─────────────────────────────────────────────────────────────── */
+    if (panel) panel.inert = true;
     loadPos();
+    x = clamp(x, 0, maxX()); y = clamp(y, 0, maxY());
     applyPos();
     requestAnimationFrame(() => requestAnimationFrame(() => widget.classList.add('ready')));
 

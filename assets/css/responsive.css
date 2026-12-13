@@ -936,3 +936,71 @@ body:has(:is(#piano-app[data-standalone-play="1"]:not([data-game-result="1"]),#g
         scroll-margin-bottom:env(safe-area-inset-bottom,0px);
     }
 }
+
+
+/* Compact mobile navigation: one row when closed. Existing DOM controls move
+   into the disclosure panel, preserving handlers and permission attributes. */
+.mobile-nav-extras { display:none; }
+@media (max-width:900px) {
+    body > .topnav, body > .topnav.topnav-home {
+        grid-template-columns:minmax(0,1fr) auto;
+        gap:0 8px; padding:5px 12px !important;
+        z-index:1000;
+    }
+    body > .topnav > .logo { grid-column:1; grid-row:1; }
+    body > .topnav > .mobile-menu-toggle { grid-column:2; grid-row:1; min-height:44px; min-width:44px; }
+    body > .topnav > :is(.workspace-switcher,.account-actions,.theme-toggle) { display:none; }
+    body > .topnav > .nav-main {
+        grid-row:2; padding:0; border:0; max-height:calc(100dvh - 60px);
+        overscroll-behavior-y:contain; overflow-y:auto;
+    }
+    body > .topnav > .nav-main.show { display:flex; flex-direction:column; gap:12px; padding:12px 0; border-top:1px solid var(--border-color); }
+    body > .topnav .mobile-nav-extras { display:flex; flex-direction:column; gap:12px; width:100%; }
+    body > .topnav .mobile-nav-extras .workspace-switcher {
+        order:-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; width:100%; min-width:0; box-sizing:border-box;
+    }
+    body > .topnav .mobile-nav-extras .workspace-switcher a { min-height:44px; display:flex; align-items:center; justify-content:center; padding:6px 4px; font-size:13px; }
+    body > .topnav .mobile-nav-extras .account-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:6px; margin:0; padding:0; }
+    body > .topnav .mobile-nav-extras .account-actions a { min-height:44px; padding:8px 12px; display:inline-flex; align-items:center; }
+    body > .topnav .mobile-nav-extras .theme-toggle { margin:0; width:100%; min-height:44px; display:flex; gap:8px; justify-content:center; border-radius:8px; }
+    body > .topnav .mobile-nav-extras .theme-toggle::after { content:"Switch theme"; font-size:13px; }
+    body > .topnav > .nav-main .nav-links a { min-height:44px; }
+    body > .topnav .mobile-menu-toggle:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+}
+
+/* Dark mode form controls: set both foreground and background together.
+   Loaded after module styles so light-only field declarations cannot win.
+   Intentionally exclude piano key-bind cells, which have their own key palette. */
+html[data-theme="dark"] {
+    --control-bg:#292532;
+    --control-border:#786b89;
+    --control-text:#f4f1fa;
+    --control-muted:#b4adbf;
+}
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card,.modal-container,.modal-box) :is(input:not([type]),input[type="text"],input[type="number"],input[type="search"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"],input[type="week"],select,textarea):not(:where(.kb-white input,.kb-black input)) {
+    color:var(--control-text) !important;
+    background-color:var(--control-bg) !important;
+    border-color:var(--control-border) !important;
+    caret-color:var(--control-text);
+    color-scheme:dark;
+}
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card,.modal-container,.modal-box) :is(input,textarea)::placeholder { color:var(--control-muted); opacity:1; }
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card,.modal-container,.modal-box) :is(input,select,textarea):focus-visible { outline:2px solid #c4b5fd; outline-offset:2px; }
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card) :is(input,select,textarea):disabled:not(:where(.kb-white input,.kb-black input)) { color:var(--control-muted) !important; opacity:1; }
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card) select option { color:var(--control-text); background:var(--control-bg); }
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card) input[type="file"] { color:var(--control-text); }
+html[data-theme="dark"] :is(.site-content,dialog,.psm-modal-card) input[type="file"]::file-selector-button { background:#493d5b; color:#f4f1fa; border:1px solid var(--control-border); }
+html[data-theme="dark"] :is(.site-content,dialog) :is(.sched-fee-input,.fee-input,.sched-inline-select,.dd-btn,.dd-list,.dp-cal,.psm-modal-input-wrap) { background-color:var(--control-bg) !important; color:var(--control-text) !important; border-color:var(--control-border) !important; }
+html[data-theme="dark"] :is(.site-content,dialog) :is(.dd-item:hover,.dd-item.is-active,.dd-item[aria-selected="true"]) { background:#40344f !important; color:#f4f1fa !important; }
+html[data-theme="dark"] :is(.site-content,dialog) :is(.dd-item.is-empty,.dd-item.is-disabled) { color:var(--control-muted) !important; }
+html[data-theme="dark"] :is(.modal-container,.modal-box,.table-box,.table-wrapper,.psm-modal-input-wrap) { background:var(--surface-color); color:var(--text-color); border-color:var(--border-color); }
+html[data-theme="dark"] :is(.modal-container,.modal-box,.modal-content) .modal-header h2 { color:var(--text-color); }
+html[data-theme="dark"] :is(.sched-class-table,.sched-series-table,.sched-pick-table,.txn-ledger,.data-table) tbody tr:not(.is-empty):not(.is-clash) { color:var(--text-color); }
+html[data-theme="dark"] :is(.sched-empty,.sched-next-empty,.sched-next-meta,.sched-next-time-divider,.sched-cal-day.is-dim) { color:var(--text-muted); }
+html[data-theme="dark"] :is(.sched-cal-empty,.sched-chip.is-empty .sched-chip-students) { color:#fca5a5; }
+html[data-theme="dark"] .sched-next-time > span:first-child { color:#d8c7ff; }
+html[data-theme="dark"] .sched-next-time { color:var(--text-color); }
+html[data-theme="dark"] .sched-cell.sched-selected { background:#382d50 !important; }
+html[data-theme="dark"] :is(.sched-series-table tr.is-empty td,.sched-pick-table tr.is-clash td) { background:#4b252d; color:#fecaca; }
+html[data-theme="dark"] .sched-freq .sched-freq-day:not(.is-on) { color:var(--text-muted); }
+html[data-theme="dark"] :is(.sched-freq span.is-on,.sched-freq .sched-freq-day.is-on) { background:#17432f; color:#bbf7d0; }
