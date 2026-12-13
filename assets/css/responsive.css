@@ -633,9 +633,15 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
         height:clamp(140px,20svh,175px);
     }
     #piano-app[data-standalone-play="1"] .piano-controls {
-        justify-content:space-between;
+        justify-content:flex-start;
+        flex-wrap:nowrap;
+        overflow-x:auto;
         padding:4px;
+        scrollbar-width:none;
+        overscroll-behavior-inline:contain;
     }
+    #piano-app[data-standalone-play="1"] .piano-controls::-webkit-scrollbar { display:none; }
+    #piano-app[data-standalone-play="1"] .piano-controls > * { flex:0 0 auto; }
     #piano-app[data-standalone-play="1"] .volume-controls {
         max-width:calc(100% - 105px);
         gap:5px;
