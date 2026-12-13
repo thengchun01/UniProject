@@ -2235,7 +2235,7 @@
             setElementText(ui.dispMode, "Play Complete");
             switchTab("analysis");
             if (session) openHistoryReplay(session);
-            if (root.dataset.standalonePlay === "1") $("view-analysis")?.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
+            if (root.dataset.standalonePlay === "1") window.scrollTo({top:0,behavior:"instant"});
         }
 
         function buildAnalysis(){
@@ -2279,6 +2279,23 @@
             setElementText($("analysis-meta"),hasData?meta.join(" · "):"Complete a song to see your results.");
         }
 
+        // Put the settings above the playing field on narrow touch layouts.
+        // Restore the original footer placement on results and on desktop.
+        const gameMobileLayout = window.matchMedia('(max-width: 900px), (pointer: coarse) and (max-width: 1100px)');
+        function placeGameControls() {
+            if (root.dataset.standalonePlay !== "1") return;
+            const controls = $("piano-controls"), keysArea = $("piano-keys-area");
+            const workspace = root.querySelector(".piano-workspace");
+            const main = root.querySelector(".piano-main");
+            if (!controls || !keysArea || !workspace || !main) return;
+            if (gameMobileLayout.matches && root.dataset.gameResult !== "1") {
+                if (controls.parentElement !== workspace) workspace.insertBefore(controls, main);
+            } else if (controls.parentElement !== keysArea.parentElement) {
+                keysArea.after(controls);
+            }
+        }
+        gameMobileLayout.addEventListener("change", placeGameControls);
+
         function switchTab(mode) {
             if(mode==="piano")mode="practice";
             if(mode==="sequencer" && root.dataset.canSequence!=="1")return;
@@ -2298,6 +2315,10 @@
                 scrollSheetToStart();
             }
             state.mode = mode;
+            if (root.dataset.standalonePlay === "1") {
+                root.dataset.gameResult = (mode === "analysis" || mode === "history") ? "1" : "0";
+                placeGameControls();
+            }
             applyPracticeDisplay();
             const editing=mode==="sequencer";
             const workspace=root.querySelector(".piano-workspace");
@@ -2307,7 +2328,7 @@
             if(workspace)workspace.hidden=editing;
             if(editor)editor.hidden=!editing;
             const pianoVisible=mode==="practice"||mode==="play";
-            if(actions)actions.hidden=!pianoVisible;
+            if(actions)actions.hidden=!pianoVisible && !(root.dataset.standalonePlay==="1" && mode==="analysis");
             if(banner)banner.hidden=!pianoVisible;
             window.dispatchEvent(new CustomEvent("psm:piano-mode",{detail:{mode}}));
             document.querySelectorAll("#piano-app .tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode === mode));
@@ -3477,7 +3498,8 @@
             releaseKeys();
         }
         function showSettings() {
-            stop(); show(el("active"), false); show(el("end"), false); show(el("settings"), true);
+            stop(); $("game-app").dataset.gameResult="0";
+            show(el("active"), false); show(el("end"), false); show(el("settings"), true);
         }
         function returnToMenu() { stop(); location.assign($("game-app").dataset.menuUrl || "game.php"); }
 
@@ -3566,6 +3588,7 @@
         function start() {
             initAudio().catch(() => {});
             stop();
+            $("game-app").dataset.gameResult="0";
             show(el("settings"), false); show(el("end"), false); show(el("active"), true);
             StudioRound.start(begin, () => { showSettings(); el("settings").querySelector("input:checked")?.focus(); }, el("active"));
         }
@@ -3600,7 +3623,8 @@
                 setElementText($("gie-acc"), accuracy+"%");
             }
             show(el("active"), false); show(el("end"), true);
-            el("end").scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
+            $("game-app").dataset.gameResult="1";
+            window.scrollTo({top:0,behavior:"instant"});
             syncActivityToDatabase({
                 activity_type:"GAME", title:"Game: "+(staffMode?"Note Recognition":"Key and Note"),
                 session_id:sessionId, mode_key:staffMode?"game:recognition":"game:identify:key",

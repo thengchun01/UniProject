@@ -172,44 +172,44 @@
    them from active games so the game itself gets the available screen space.
    These rules intentionally do not apply to the Games menu or song setup.
    -------------------------------------------------------------------------- */
-body:has(#piano-app[data-standalone-play="1"]),
-body:has(#game-app[data-game-mode="recognition"]),
-body:has(#game-app[data-game-mode="identify"]),
-body:has(.race-page) {
+body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])),
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]),
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]),
+body:has(.race-page:not([data-game-result="1"])) {
     overflow-x:hidden;
 }
-body:has(#piano-app[data-standalone-play="1"]) > .topnav,
-body:has(#game-app[data-game-mode="recognition"]) > .topnav,
-body:has(#game-app[data-game-mode="identify"]) > .topnav,
-body:has(.race-page) > .topnav,
-body:has(#piano-app[data-standalone-play="1"]) > .site-footer,
-body:has(#game-app[data-game-mode="recognition"]) > .site-footer,
-body:has(#game-app[data-game-mode="identify"]) > .site-footer,
-body:has(.race-page) > .site-footer,
-body:has(#piano-app[data-standalone-play="1"]) > #scroll-top-btn,
-body:has(#game-app[data-game-mode="recognition"]) > #scroll-top-btn,
-body:has(#game-app[data-game-mode="identify"]) > #scroll-top-btn,
-body:has(.race-page) > #scroll-top-btn {
+body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])) > .topnav,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]) > .topnav,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]) > .topnav,
+body:has(.race-page:not([data-game-result="1"])) > .topnav,
+body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])) > .site-footer,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]) > .site-footer,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]) > .site-footer,
+body:has(.race-page:not([data-game-result="1"])) > .site-footer,
+body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])) > #scroll-top-btn,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]) > #scroll-top-btn,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]) > #scroll-top-btn,
+body:has(.race-page:not([data-game-result="1"])) > #scroll-top-btn {
     display:none !important;
 }
-body:has(#piano-app[data-standalone-play="1"]) > .site-content,
-body:has(#game-app[data-game-mode="recognition"]) > .site-content,
-body:has(#game-app[data-game-mode="identify"]) > .site-content,
-body:has(.race-page) > .site-content {
+body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])) > .site-content,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]) > .site-content,
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]) > .site-content,
+body:has(.race-page:not([data-game-result="1"])) > .site-content {
     width:100%;
     max-width:none;
     margin:0;
     padding:8px 14px;
     box-sizing:border-box;
 }
-html:has(#piano-app[data-standalone-play="1"]):not(:has(.studio-game-pause[open])),
-body:has(#piano-app[data-standalone-play="1"]):not(:has(.studio-game-pause[open])),
-html:has(#game-app[data-game-mode="recognition"]):not(:has(.studio-game-pause[open])),
-body:has(#game-app[data-game-mode="recognition"]):not(:has(.studio-game-pause[open])),
-html:has(#game-app[data-game-mode="identify"]):not(:has(.studio-game-pause[open])),
-body:has(#game-app[data-game-mode="identify"]):not(:has(.studio-game-pause[open])),
-html:has(.race-page):not(:has(.studio-game-pause[open])),
-body:has(.race-page):not(:has(.studio-game-pause[open])) {
+html:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])):not(:has(.studio-game-pause[open])),
+body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])):not(:has(.studio-game-pause[open])),
+html:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]):not(:has(.studio-game-pause[open])),
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]):not(:has(.studio-game-pause[open])),
+html:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]):not(:has(.studio-game-pause[open])),
+body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]):not(:has(.studio-game-pause[open])),
+html:has(.race-page:not([data-game-result="1"])):not(:has(.studio-game-pause[open])),
+body:has(.race-page:not([data-game-result="1"])):not(:has(.studio-game-pause[open])) {
     height:auto !important;
     min-height:100%;
     overflow-y:auto !important;
@@ -218,7 +218,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
 
 /* Song Rhythm: let the document grow naturally instead of clipping a
    flex child inside the old practice-studio viewport. */
-#piano-app[data-standalone-play="1"] {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) {
     display:block !important;
     width:100%;
     max-width:none;
@@ -229,7 +229,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     border:0;
     border-radius:0;
 }
-#piano-app[data-standalone-play="1"] > .piano-hero {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) > .piano-hero {
     display:flex;
     align-items:center;
     justify-content:flex-end;
@@ -239,22 +239,22 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     border-bottom:1px solid var(--studio-border);
     background:transparent;
 }
-#piano-app[data-standalone-play="1"] .piano-title-block,
-#piano-app[data-standalone-play="1"] #main-tabs {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-title-block,
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #main-tabs {
     display:none !important;
 }
-#piano-app[data-standalone-play="1"] .piano-actions {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-actions {
     display:flex;
     width:100%;
     justify-content:flex-end;
     gap:7px;
 }
-#piano-app[data-standalone-play="1"] .piano-actions .btn {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-actions .btn {
     min-height:34px;
     padding:7px 11px;
     font-size:12px;
 }
-#piano-app[data-standalone-play="1"] .piano-workspace {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-workspace {
     display:block;
     width:100%;
     max-width:none;
@@ -263,7 +263,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     margin:0;
     flex:none;
 }
-#piano-app[data-standalone-play="1"] .piano-main {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-main {
     display:block;
     width:100%;
     min-height:0 !important;
@@ -272,7 +272,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     overflow:visible !important;
     flex:none;
 }
-#piano-app[data-standalone-play="1"] #view-active.active-view {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view {
     display:flex;
     width:100%;
     height:auto !important;
@@ -281,7 +281,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     flex-direction:column;
     gap:7px;
 }
-#piano-app[data-standalone-play="1"] :is(
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) :is(
     #piano-workspace-status,
     #song-info-panel,
     #midi-player-controls,
@@ -298,85 +298,85 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
 ) {
     display:none !important;
 }
-#piano-app[data-standalone-play="1"] .score-board {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .score-board {
     display:block;
     margin:0;
 }
-#piano-app[data-standalone-play="1"] .piano-timeline {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline {
     width:100%;
     box-sizing:border-box;
     padding:7px 9px;
     margin:0 0 7px;
     gap:5px;
 }
-#piano-app[data-standalone-play="1"] .piano-timeline-head {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline-head {
     align-items:center;
     gap:6px;
 }
-#piano-app[data-standalone-play="1"] .piano-timeline-actions {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline-actions {
     flex:1 1 auto;
     gap:6px;
 }
-#piano-app[data-standalone-play="1"] .piano-timeline .btn {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline .btn {
     min-height:34px;
     padding:6px 10px;
 }
-#piano-app[data-standalone-play="1"] .piano-timeline-head #midi-time {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline-head #midi-time {
     white-space:nowrap;
     font-size:11px;
 }
-#piano-app[data-standalone-play="1"] .falling-note-view {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .falling-note-view {
     display:flex;
     width:100%;
     height:auto;
     min-height:0 !important;
     flex:none;
 }
-#piano-app[data-standalone-play="1"] .falling-note-toolbar {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .falling-note-toolbar {
     min-height:28px;
     padding:4px 9px;
 }
-#piano-app[data-standalone-play="1"] .falling-note-toolbar label {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .falling-note-toolbar label {
     display:none;
 }
-#piano-app[data-standalone-play="1"] .falling-note-field {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .falling-note-field {
     width:100%;
     height:clamp(260px,42svh,500px);
     min-height:260px;
     flex:none;
 }
-#piano-app[data-standalone-play="1"] .piano-wrapper {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-wrapper {
     width:100%;
     height:clamp(160px,22svh,220px);
     min-height:0;
     flex:none;
     box-sizing:border-box;
 }
-#piano-app[data-standalone-play="1"] .piano-keys-area {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-keys-area {
     min-height:0;
     flex:1 1 auto;
 }
-#piano-app[data-standalone-play="1"] .piano-controls {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls {
     min-height:0;
     flex:none;
     padding:5px 8px;
     gap:7px;
 }
-#piano-app[data-standalone-play="1"] .piano-controls > .check-row {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls > .check-row {
     display:none !important;
 }
-#piano-app[data-standalone-play="1"] .piano-controls .volume-controls {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls .volume-controls {
     padding:2px 7px 2px 2px;
 }
-#piano-app[data-standalone-play="1"] .piano-controls #btn-keybinds {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls #btn-keybinds {
     min-height:32px;
     padding:6px 9px;
     font-size:12px;
 }
-#piano-app[data-standalone-play="1"] #play-live-panel {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #play-live-panel {
     max-width:calc(100% - 1rem);
 }
-#piano-app[data-standalone-play="1"] #practice-guide-label {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #practice-guide-label {
     display:inline-flex !important;
     align-items:center;
     gap:5px;
@@ -389,10 +389,10 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     color:var(--studio-text);
     font-size:12px;
 }
-#piano-app[data-standalone-play="1"] #practice-guide-label input {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #practice-guide-label input {
     margin:0;
 }
-#piano-app[data-standalone-play="1"] .piano-controls .mode-toggle-btn {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls .mode-toggle-btn {
     min-height:32px;
     padding:5px 8px;
     font-size:11px;
@@ -400,8 +400,8 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
 
 /* Note Recognition and Key & Note: the game is the page, not a card inside
    the normal Studio shell. Keep only the essential Game Menu escape action. */
-#game-app[data-game-mode="recognition"],
-#game-app[data-game-mode="identify"] {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"],
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] {
     display:flex;
     flex-direction:column;
     width:100%;
@@ -413,8 +413,8 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     border-radius:0;
     overflow:visible;
 }
-#game-app[data-game-mode="recognition"] > .game-hero,
-#game-app[data-game-mode="identify"] > .game-hero {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] > .game-hero,
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] > .game-hero {
     display:flex;
     align-items:center;
     justify-content:flex-start;
@@ -424,32 +424,32 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     border-bottom:1px solid var(--studio-border);
     background:transparent;
 }
-#game-app[data-game-mode="recognition"] .game-hero .studio-hero-copy,
-#game-app[data-game-mode="identify"] .game-hero .studio-hero-copy,
-#game-app[data-game-mode="recognition"] .game-hero .studio-hero-actions a:not(#gm-menu-back),
-#game-app[data-game-mode="identify"] .game-hero .studio-hero-actions a:not(#gm-menu-back) {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] .game-hero .studio-hero-copy,
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] .game-hero .studio-hero-copy,
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] .game-hero .studio-hero-actions a:not(#gm-menu-back),
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] .game-hero .studio-hero-actions a:not(#gm-menu-back) {
     display:none !important;
 }
-#game-app[data-game-mode="recognition"] .game-hero .studio-hero-main,
-#game-app[data-game-mode="identify"] .game-hero .studio-hero-main {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] .game-hero .studio-hero-main,
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] .game-hero .studio-hero-main {
     display:flex;
     width:100%;
     align-items:center;
     justify-content:flex-start;
 }
-#game-app[data-game-mode="recognition"] .game-hero .studio-hero-actions,
-#game-app[data-game-mode="identify"] .game-hero .studio-hero-actions {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] .game-hero .studio-hero-actions,
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] .game-hero .studio-hero-actions {
     width:100%;
     justify-content:flex-start;
 }
-#game-app[data-game-mode="recognition"] #gm-menu-back,
-#game-app[data-game-mode="identify"] #gm-menu-back {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] #gm-menu-back,
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] #gm-menu-back {
     min-height:34px;
     padding:6px 11px;
     font-size:12px;
 }
-#game-app[data-game-mode="recognition"] .gm-section.active-gm,
-#game-app[data-game-mode="identify"] .gm-section.active-gm {
+#game-app:not([data-game-result="1"])[data-game-mode="recognition"] .gm-section.active-gm,
+#game-app:not([data-game-result="1"])[data-game-mode="identify"] .gm-section.active-gm {
     display:flex;
     flex:1 0 auto;
     width:100%;
@@ -458,7 +458,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     padding:8px 0 12px;
     justify-content:center;
 }
-#game-app .game-active-area {
+#game-app:not([data-game-result="1"]) .game-active-area {
     width:min(100%,760px);
     max-width:760px;
     padding:0;
@@ -466,35 +466,35 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     gap:clamp(9px,1.8svh,16px);
     flex:0 0 auto;
 }
-#game-app .game-active-area > .round-hud {
+#game-app:not([data-game-result="1"]) .game-active-area > .round-hud {
     box-sizing:border-box;
     padding:8px 12px;
 }
-#game-app .mini-note-card {
+#game-app:not([data-game-result="1"]) .mini-note-card {
     width:100%;
     min-height:clamp(230px,34svh,420px);
     box-sizing:border-box;
     padding:clamp(12px,2vw,22px);
 }
-#game-app .mini-note-name {
+#game-app:not([data-game-result="1"]) .mini-note-name {
     font-size:clamp(3rem,9vw,6rem);
 }
-#game-app .mini-staff,
-#game-app #gr-staff-el.mini-staff {
+#game-app:not([data-game-result="1"]) .mini-staff,
+#game-app:not([data-game-result="1"]) #gr-staff-el.mini-staff {
     width:min(100%,420px);
     min-height:clamp(150px,22svh,230px);
 }
-#game-app .mini-piano-wrap {
+#game-app:not([data-game-result="1"]) .mini-piano-wrap {
     width:100%;
     max-width:760px;
     height:clamp(150px,22svh,220px);
     min-height:0;
     flex:none;
 }
-#game-app .mini-piano-wrap .piano-container {
+#game-app:not([data-game-result="1"]) .mini-piano-wrap .piano-container {
     touch-action:pan-x;
 }
-#game-app .game-end-screen {
+#game-app:not([data-game-result="1"]) .game-end-screen {
     width:100%;
     min-height:calc(100svh - 64px);
     box-sizing:border-box;
@@ -503,7 +503,7 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     justify-content:center;
     padding:12px 0;
 }
-#game-app .game-end-card {
+#game-app:not([data-game-result="1"]) .game-end-card {
     width:min(100%,620px);
     max-width:620px;
     box-sizing:border-box;
@@ -511,14 +511,14 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
 }
 
 /* Car Race: keep the HUD, road, note cue and keyboard; remove the site chrome. */
-.race-page {
+.race-page:not([data-game-result="1"]) {
     width:100%;
     max-width:none;
     margin:0;
     padding:0;
     gap:0;
 }
-.race-hud {
+.race-page:not([data-game-result="1"]) .race-hud {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
     align-items:center;
@@ -526,55 +526,55 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
     padding:7px 10px;
     border-radius:0;
 }
-.race-hud-title { display:none; }
-.race-hud-stats {
+.race-page:not([data-game-result="1"]) .race-hud-title { display:none; }
+.race-page:not([data-game-result="1"]) .race-hud-stats {
     min-width:0;
     gap:clamp(8px,2.5vw,24px);
     justify-content:flex-start;
     flex-wrap:wrap;
 }
-.race-hud-actions {
+.race-page:not([data-game-result="1"]) .race-hud-actions {
     min-width:0;
     margin:0;
     justify-content:flex-end;
 }
-.race-hud-actions :is(button,a) {
+.race-page:not([data-game-result="1"]) .race-hud-actions :is(button,a) {
     min-height:34px;
     padding:6px 10px;
     font-size:12px;
 }
-.hud-value { font-size:clamp(18px,2.5vw,24px); }
-#race-visualizer {
+.race-page:not([data-game-result="1"]) .hud-value { font-size:clamp(18px,2.5vw,24px); }
+.race-page:not([data-game-result="1"]) #race-visualizer {
     height:150px;
     min-height:0;
 }
-.race-feedback-bar {
+.race-page:not([data-game-result="1"]) .race-feedback-bar {
     min-width:0;
     gap:8px;
     padding:6px 10px;
 }
-.race-feedback-bar .fb-stats { display:none; }
-.race-feedback-bar .fb-msg {
+.race-page:not([data-game-result="1"]) .race-feedback-bar .fb-stats { display:none; }
+.race-page:not([data-game-result="1"]) .race-feedback-bar .fb-msg {
     min-width:0;
     font-size:clamp(13px,1.8vw,17px);
 }
-.race-feedback-bar .fb-progress {
+.race-page:not([data-game-result="1"]) .race-feedback-bar .fb-progress {
     flex:none;
     font-size:12px;
     white-space:nowrap;
 }
-.race-mini-piano {
+.race-page:not([data-game-result="1"]) .race-mini-piano {
     width:100%;
     max-width:none;
     height:clamp(160px,22svh,220px);
     margin:0;
     border-radius:0 0 10px 10px;
 }
-.race-mini-piano .piano-container {
+.race-page:not([data-game-result="1"]) .race-mini-piano .piano-container {
     touch-action:pan-x;
     overflow-x:auto;
 }
-.race-overlay {
+.race-page:not([data-game-result="1"]) .race-overlay {
     position:fixed;
     top:50%;
     left:50%;
@@ -589,50 +589,50 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
 
 /* Compact layouts for phones and shorter laptop windows. */
 @media (max-width:600px) {
-    body:has(#piano-app[data-standalone-play="1"]) > .site-content,
-    body:has(#game-app[data-game-mode="recognition"]) > .site-content,
-    body:has(#game-app[data-game-mode="identify"]) > .site-content,
-    body:has(.race-page) > .site-content {
+    body:has(#piano-app[data-standalone-play="1"]:not([data-game-result="1"])) > .site-content,
+    body:has(#game-app:not([data-game-result="1"])[data-game-mode="recognition"]) > .site-content,
+    body:has(#game-app:not([data-game-result="1"])[data-game-mode="identify"]) > .site-content,
+    body:has(.race-page:not([data-game-result="1"])) > .site-content {
         padding:4px 8px;
     }
-    #piano-app[data-standalone-play="1"] > .piano-hero {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) > .piano-hero {
         padding:4px 2px 7px;
     }
-    #piano-app[data-standalone-play="1"] .piano-actions {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-actions {
         justify-content:space-between;
         gap:6px;
     }
-    #piano-app[data-standalone-play="1"] .piano-actions .btn {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-actions .btn {
         flex:1 1 auto;
         min-width:0;
         padding:6px 8px;
         font-size:11px;
     }
-    #piano-app[data-standalone-play="1"] .piano-main {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-main {
         padding:6px 2px;
     }
-    #piano-app[data-standalone-play="1"] .piano-timeline {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline {
         padding:6px;
     }
-    #piano-app[data-standalone-play="1"] .piano-timeline-head {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline-head {
         align-items:flex-start;
         flex-direction:column;
     }
-    #piano-app[data-standalone-play="1"] .piano-timeline-actions {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline-actions {
         width:100%;
         justify-content:flex-start;
     }
-    #piano-app[data-standalone-play="1"] .piano-timeline-head #midi-time {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-timeline-head #midi-time {
         align-self:flex-end;
     }
-    #piano-app[data-standalone-play="1"] .falling-note-field {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .falling-note-field {
         height:clamp(220px,38svh,340px);
         min-height:220px;
     }
-    #piano-app[data-standalone-play="1"] .piano-wrapper {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-wrapper {
         height:clamp(140px,20svh,175px);
     }
-    #piano-app[data-standalone-play="1"] .piano-controls {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls {
         justify-content:flex-start;
         flex-wrap:nowrap;
         overflow-x:auto;
@@ -640,88 +640,88 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
         scrollbar-width:none;
         overscroll-behavior-inline:contain;
     }
-    #piano-app[data-standalone-play="1"] .piano-controls::-webkit-scrollbar { display:none; }
-    #piano-app[data-standalone-play="1"] .piano-controls > * { flex:0 0 auto; }
-    #piano-app[data-standalone-play="1"] .volume-controls {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls::-webkit-scrollbar { display:none; }
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls > * { flex:0 0 auto; }
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .volume-controls {
         max-width:calc(100% - 105px);
         gap:5px;
     }
-    #piano-app[data-standalone-play="1"] #volume-slider {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #volume-slider {
         width:clamp(55px,20vw,100px);
     }
-    #piano-app[data-standalone-play="1"] .piano-controls .octave-controls {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls .octave-controls {
         display:none !important;
     }
-    #game-app[data-game-mode="recognition"] .gm-section.active-gm,
-    #game-app[data-game-mode="identify"] .gm-section.active-gm {
+    #game-app:not([data-game-result="1"])[data-game-mode="recognition"] .gm-section.active-gm,
+    #game-app:not([data-game-result="1"])[data-game-mode="identify"] .gm-section.active-gm {
         min-height:calc(100svh - 54px);
         padding:6px 0 10px;
     }
-    #game-app .game-active-area {
+    #game-app:not([data-game-result="1"]) .game-active-area {
         gap:10px;
     }
-    #game-app .mini-note-card {
+    #game-app:not([data-game-result="1"]) .mini-note-card {
         min-height:clamp(220px,34svh,320px);
         gap:8px;
         padding:12px;
     }
-    #game-app .mini-staff,
-    #game-app #gr-staff-el.mini-staff {
+    #game-app:not([data-game-result="1"]) .mini-staff,
+    #game-app:not([data-game-result="1"]) #gr-staff-el.mini-staff {
         min-height:clamp(130px,19svh,180px);
     }
-    #game-app .mini-piano-wrap {
+    #game-app:not([data-game-result="1"]) .mini-piano-wrap {
         height:clamp(135px,19svh,165px);
     }
-    .race-hud {
+    .race-page:not([data-game-result="1"]) .race-hud {
         grid-template-columns:minmax(0,1fr) auto;
         gap:6px;
         padding:6px;
     }
-    .race-hud-stats {
+    .race-page:not([data-game-result="1"]) .race-hud-stats {
         gap:5px 10px;
     }
-    .race-hud .hud-label,
-    .race-hud .hud-unit {
+    .race-page:not([data-game-result="1"]) .race-hud .hud-label,
+    .race-page:not([data-game-result="1"]) .race-hud .hud-unit {
         font-size:10px;
     }
-    .race-hud .hud-value {
+    .race-page:not([data-game-result="1"]) .race-hud .hud-value {
         font-size:18px;
     }
-    .race-hud-actions {
+    .race-page:not([data-game-result="1"]) .race-hud-actions {
         gap:5px;
     }
-    .race-hud-actions :is(button,a) {
+    .race-page:not([data-game-result="1"]) .race-hud-actions :is(button,a) {
         min-height:32px;
         padding:5px 8px;
         font-size:11px;
     }
-    #race-visualizer { height:145px; }
-    .race-feedback-bar { padding:5px 7px; }
-    .race-mini-piano { height:clamp(135px,19svh,165px); }
-    .race-overlay {
+    .race-page:not([data-game-result="1"]) #race-visualizer { height:145px; }
+    .race-page:not([data-game-result="1"]) .race-feedback-bar { padding:5px 7px; }
+    .race-page:not([data-game-result="1"]) .race-mini-piano { height:clamp(135px,19svh,165px); }
+    .race-page:not([data-game-result="1"]) .race-overlay {
         width:calc(100vw - 16px);
         max-height:calc(100dvh - 16px);
         padding:12px;
         gap:8px;
     }
-    .race-overlay .overlay-icon { font-size:30px; margin-bottom:0; }
-    .race-overlay .overlay-title { font-size:24px; margin-bottom:0; }
-    .race-overlay .overlay-sub { font-size:13px; margin-bottom:10px; }
-    .race-overlay .overlay-result { padding:10px; margin-bottom:10px; }
-    .race-overlay .result-row { font-size:14px; margin-bottom:6px; }
+    .race-page:not([data-game-result="1"]) .race-overlay .overlay-icon { font-size:30px; margin-bottom:0; }
+    .race-page:not([data-game-result="1"]) .race-overlay .overlay-title { font-size:24px; margin-bottom:0; }
+    .race-page:not([data-game-result="1"]) .race-overlay .overlay-sub { font-size:13px; margin-bottom:10px; }
+    .race-page:not([data-game-result="1"]) .race-overlay .overlay-result { padding:10px; margin-bottom:10px; }
+    .race-page:not([data-game-result="1"]) .race-overlay .result-row { font-size:14px; margin-bottom:6px; }
 }
 @media (max-height:650px) and (min-width:601px) {
-    #piano-app[data-standalone-play="1"] .falling-note-field {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .falling-note-field {
         height:34svh;
         min-height:220px;
     }
-    #piano-app[data-standalone-play="1"] .piano-wrapper {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-wrapper {
         height:150px;
     }
-    #game-app .mini-note-card {
+    #game-app:not([data-game-result="1"]) .mini-note-card {
         min-height:220px;
     }
-    #game-app .mini-piano-wrap {
+    #game-app:not([data-game-result="1"]) .mini-piano-wrap {
         height:145px;
     }
 }
@@ -729,13 +729,13 @@ body:has(.race-page):not(:has(.studio-game-pause[open])) {
 
 /* Full-width game surfaces and keyboard-first viewport alignment.
    The document can still grow when the usable viewport is very short. */
-html:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="recognition"],#game-app[data-game-mode="identify"],.race-page)) {
+html:has(:is(#piano-app[data-standalone-play="1"]:not([data-game-result="1"]),#game-app:not([data-game-result="1"])[data-game-mode="recognition"],#game-app:not([data-game-result="1"])[data-game-mode="identify"],.race-page:not([data-game-result="1"]))) {
     scroll-padding:0;
 }
-body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="recognition"],#game-app[data-game-mode="identify"],.race-page)):not(:has(.studio-game-pause[open])) {
+body:has(:is(#piano-app[data-standalone-play="1"]:not([data-game-result="1"]),#game-app:not([data-game-result="1"])[data-game-mode="recognition"],#game-app:not([data-game-result="1"])[data-game-mode="identify"],.race-page:not([data-game-result="1"]))):not(:has(.studio-game-pause[open])) {
     overflow:visible !important;
 }
-body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="recognition"],#game-app[data-game-mode="identify"],.race-page)) > .site-content {
+body:has(:is(#piano-app[data-standalone-play="1"]:not([data-game-result="1"]),#game-app:not([data-game-result="1"])[data-game-mode="recognition"],#game-app:not([data-game-result="1"])[data-game-mode="identify"],.race-page:not([data-game-result="1"]))) > .site-content {
     --game-inset:6px;
     width:100%;
     max-width:none;
@@ -744,52 +744,52 @@ body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="reco
     padding:var(--game-inset);
     box-sizing:border-box;
 }
-#piano-app[data-standalone-play="1"] #view-active:not(.active-view) {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active:not(.active-view) {
     display:none !important;
 }
-#piano-app[data-standalone-play="1"]:has(#view-active.active-view) {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]):has(#view-active.active-view) {
     display:flex !important;
     flex-direction:column;
     min-height:calc(100dvh - 2 * var(--game-inset,6px)) !important;
 }
-#piano-app[data-standalone-play="1"]:has(#view-active.active-view) > .piano-hero {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]):has(#view-active.active-view) > .piano-hero {
     flex:none;
 }
-#piano-app[data-standalone-play="1"]:has(#view-active.active-view) .piano-workspace {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]):has(#view-active.active-view) .piano-workspace {
     display:flex;
     flex-direction:column;
     flex:1 0 auto;
     min-width:0;
 }
-#piano-app[data-standalone-play="1"]:has(#view-active.active-view) .piano-main {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]):has(#view-active.active-view) .piano-main {
     display:flex;
     flex-direction:column;
     flex:1 0 auto;
     min-width:0;
     padding-bottom:0;
 }
-#piano-app[data-standalone-play="1"] #view-active.active-view {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view {
     flex:1 0 auto;
     min-width:0;
 }
-#piano-app[data-standalone-play="1"] #view-active.active-view > .score-board:empty,
-#piano-app[data-standalone-play="1"] #view-active.active-view > .score-board:not(:has(> :not([hidden]))) {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view > .score-board:empty,
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view > .score-board:not(:has(> :not([hidden]))) {
     display:none;
 }
-#piano-app[data-standalone-play="1"] #view-active.active-view > .falling-note-view {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view > .falling-note-view {
     flex:1 0 auto;
     min-width:0;
 }
-#piano-app[data-standalone-play="1"] #view-active.active-view .falling-note-field {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view .falling-note-field {
     flex:1 0 auto;
     height:auto;
     min-height:clamp(190px,32dvh,300px);
 }
-#piano-app[data-standalone-play="1"] #view-active.active-view > .visualizer {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view > .visualizer {
     flex:1 0 auto;
     min-width:0;
 }
-.site-content #piano-app[data-standalone-play="1"] .piano-wrapper {
+.site-content #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-wrapper {
     display:flex;
     flex-direction:column;
     width:100%;
@@ -798,23 +798,23 @@ body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="reco
     flex:0 0 auto;
     scroll-margin-bottom:var(--game-inset,6px);
 }
-.site-content #piano-app[data-standalone-play="1"] .piano-keys-area {
+.site-content #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-keys-area {
     flex:0 0 clamp(112px,21dvh,200px);
     min-height:0;
 }
-#piano-app[data-standalone-play="1"] .piano-controls {
+#piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-controls {
     flex:none;
 }
-#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) {
+#game-app:not([data-game-result="1"]):is([data-game-mode="recognition"],[data-game-mode="identify"]) {
     min-height:calc(100dvh - 2 * var(--game-inset,6px));
     gap:6px;
 }
-#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) .gm-section.active-gm {
+#game-app:not([data-game-result="1"]):is([data-game-mode="recognition"],[data-game-mode="identify"]) .gm-section.active-gm {
     flex:1 0 auto;
     min-height:0;
     padding:0;
 }
-#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) .game-active-area {
+#game-app:not([data-game-result="1"]):is([data-game-mode="recognition"],[data-game-mode="identify"]) .game-active-area {
     width:100%;
     max-width:none;
     flex:1 0 auto;
@@ -822,12 +822,12 @@ body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="reco
     min-width:0;
     gap:8px;
 }
-#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) .game-active-area > .mini-note-card {
+#game-app:not([data-game-result="1"]):is([data-game-mode="recognition"],[data-game-mode="identify"]) .game-active-area > .mini-note-card {
     flex:1 0 auto;
     min-height:clamp(200px,30dvh,280px);
     align-content:center;
 }
-#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) .mini-piano-wrap {
+#game-app:not([data-game-result="1"]):is([data-game-mode="recognition"],[data-game-mode="identify"]) .mini-piano-wrap {
     width:100%;
     max-width:none;
     height:clamp(120px,23dvh,220px);
@@ -835,47 +835,104 @@ body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="reco
     flex:none;
     scroll-margin-bottom:var(--game-inset,6px);
 }
-.site-content > .race-page {
+.site-content > .race-page:not([data-game-result="1"]) {
     min-height:calc(100dvh - 2 * var(--game-inset,6px));
     max-width:none;
     min-width:0;
 }
-.site-content > .race-page > .canvas-wrap {
+.site-content > .race-page:not([data-game-result="1"]) > .canvas-wrap {
     flex:1 0 160px;
     min-height:160px;
 }
-.site-content > .race-page > .canvas-wrap > #race-canvas {
+.site-content > .race-page:not([data-game-result="1"]) > .canvas-wrap > #race-canvas {
     position:absolute;
     inset:0;
 }
-.site-content > .race-page > :is(.race-hud,#race-visualizer,.race-feedback-bar,.race-mini-piano) {
+.site-content > .race-page:not([data-game-result="1"]) > :is(.race-hud,#race-visualizer,.race-feedback-bar,.race-mini-piano) {
     flex:none;
 }
-.site-content > .race-page .race-mini-piano {
+.site-content > .race-page:not([data-game-result="1"]) .race-mini-piano {
     width:100%;
     max-width:none;
     height:clamp(120px,23dvh,220px);
     scroll-margin-bottom:var(--game-inset,6px);
 }
 @media(min-width:901px) {
-    body:has(:is(#piano-app[data-standalone-play="1"],#game-app[data-game-mode="recognition"],#game-app[data-game-mode="identify"],.race-page)) > .site-content {
+    body:has(:is(#piano-app[data-standalone-play="1"]:not([data-game-result="1"]),#game-app:not([data-game-result="1"])[data-game-mode="recognition"],#game-app:not([data-game-result="1"])[data-game-mode="identify"],.race-page:not([data-game-result="1"]))) > .site-content {
         --game-inset:0px;
     }
-    /* Single-octave mini-game keys retain their relative proportions. */
-    #game-app .mini-piano-wrap .piano-container > div,
-    .race-page .race-mini-piano .piano-container > div {
-        width:100% !important;
-    }
+    /* Keep the natural keyboard width rather than stretching the keys. */
 }
 @media(max-width:600px) {
-    #piano-app[data-standalone-play="1"] #view-active.active-view .falling-note-field {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #view-active.active-view .falling-note-field {
         min-height:clamp(175px,32dvh,275px);
     }
-    .site-content #piano-app[data-standalone-play="1"] .piano-keys-area {
+    .site-content #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-keys-area {
         flex-basis:clamp(110px,21dvh,170px);
     }
-    #game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) .mini-piano-wrap,
-    .site-content > .race-page .race-mini-piano {
+    #game-app:not([data-game-result="1"]):is([data-game-mode="recognition"],[data-game-mode="identify"]) .mini-piano-wrap,
+    .site-content > .race-page:not([data-game-result="1"]) .race-mini-piano {
         height:clamp(115px,21dvh,170px);
+    }
+}
+
+
+/* Result screens restore the ordinary site shell and remain scrollable. */
+#piano-app[data-standalone-play="1"][data-game-result="1"] {
+    height:auto; min-height:0; overflow:visible; margin:0 auto;
+}
+#piano-app[data-standalone-play="1"][data-game-result="1"] :is(.piano-workspace,.piano-main,#view-analysis.active-view,#view-history.active-view) {
+    height:auto; min-height:0; overflow:visible;
+}
+#piano-app[data-standalone-play="1"][data-game-result="1"] #view-active {
+    display:none !important;
+}
+#game-app[data-game-result="1"] .game-end-screen:not([hidden]) {
+    min-height:0; padding:18px 0 24px;
+}
+.race-page[data-game-result="1"] {
+    min-height:0; max-width:900px; padding:12px 0; margin:0 auto;
+}
+.race-page[data-game-result="1"] > :is(.race-hud,.canvas-wrap,#race-visualizer,.race-feedback-bar,.race-mini-piano) {
+    display:none !important;
+}
+.race-page[data-game-result="1"] > .race-overlay {
+    position:relative; inset:auto; transform:none; max-height:none;
+    width:min(100%,620px); margin:0 auto; box-sizing:border-box;
+}
+.race-page[data-game-result="1"] .overlay-result { max-width:100%; box-sizing:border-box; }
+
+/* The floating quick-access widget must not intercept playing-area touches. */
+body:has(:is(#piano-app[data-standalone-play="1"]:not([data-game-result="1"]),#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]):not([data-game-result="1"]),.race-page:not([data-game-result="1"]))) #user-float-widget {
+    display:none !important;
+}
+
+/* Center the actual key wrapper, not the scroll viewport. Auto margins
+   collapse to zero when the keys are wider, so edge keys stay reachable.
+   Falling notes measure the real DOM key positions and remain aligned. */
+#piano-app[data-standalone-play="1"] .piano-container > div,
+#game-app:is([data-game-mode="recognition"],[data-game-mode="identify"]) .mini-piano-wrap .piano-container > div,
+.race-page .race-mini-piano .piano-container > div {
+    margin-inline:auto !important;
+}
+@media (max-width:900px), (pointer:coarse) and (max-width:1100px) {
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-workspace > .piano-controls {
+        display:flex;
+        flex:none;
+        width:100%;
+        min-width:0;
+        box-sizing:border-box;
+        flex-wrap:nowrap;
+        justify-content:flex-start;
+        overflow-x:auto;
+        scrollbar-width:thin;
+        overscroll-behavior-inline:contain;
+        padding:5px 8px;
+    }
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) .piano-workspace > .piano-controls > * {
+        flex:0 0 auto;
+    }
+    #piano-app[data-standalone-play="1"]:not([data-game-result="1"]) #piano-keys-area {
+        scroll-margin-bottom:env(safe-area-inset-bottom,0px);
     }
 }

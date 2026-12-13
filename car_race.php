@@ -625,9 +625,11 @@ function frame(ts) {
 let raceSessionId='',raceStartedAt=0, lastRaceTick=null;
 function start() {
     if (gameRunning || gamePaused) return;
+    document.querySelector('.race-page').dataset.gameResult = '0';
     const overlay = document.getElementById('race-overlay');
     document.getElementById('car_race-preset').hidden = false;
     overlay.style.display = 'none';
+    resizeCanvas();
     StudioRound.start(beginRace, () => {
         overlay.style.display = 'flex';
         overlay.querySelector('input:checked')?.focus();
@@ -714,6 +716,8 @@ function endGame() {
         if (data.tokens_gained > 0) PSMModal.toast('+'+data.tokens_gained+' Music Tokens','success');
     });
     overlay.style.display = 'flex';
+    document.querySelector('.race-page').dataset.gameResult = '1';
+    window.scrollTo({top:0,behavior:'instant'});
 
     pianoContainer.querySelectorAll('.train-hint').forEach(k => k.classList.remove('train-hint'));
 }

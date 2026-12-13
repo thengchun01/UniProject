@@ -61,7 +61,9 @@
             // Align the keyboard before the timer starts; never lock scrolling.
             const keyboard = pane.matches('.piano-wrapper,.mini-piano-wrap')
                 ? pane : pane.querySelector('.piano-wrapper,.mini-piano-wrap');
-            const target = keyboard || pane;
+            const mobile = window.matchMedia('(max-width: 900px), (pointer: coarse) and (max-width: 1100px)').matches;
+            const keys = mobile && keyboard ? keyboard.querySelector('.piano-keys-area,.piano-container') : null;
+            const target = keys || keyboard || pane;
             if (!target.getClientRects().length) return;
             target.scrollIntoView({block:'end', inline:'nearest', behavior:'instant'});
         },
