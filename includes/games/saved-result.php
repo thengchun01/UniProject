@@ -90,6 +90,7 @@ $replay = $activity['shortcut_url'];
         </div>
         <div class="analysis-chart-card result-improvement"><h3>What to improve</h3><p><?= e($advice) ?></p></div>
     </div>
+    <?php include __DIR__.'/saved-piano-replay.php'; ?>
     <?php elseif ($key==='car_race'): ?>
         <div class="race-overlay saved-race-overlay">
             <div class="overlay-icon"><?= psm_icon('car') ?></div>
@@ -126,19 +127,4 @@ $replay = $activity['shortcut_url'];
     </div>
     <?php endif; ?>
     <p class="history-note saved-result-note">Recorded session · Missing information is shown as —. Viewing this result does not award additional XP or Music Tokens.</p>
-    <?php if ($details || $summary): ?>
-    <details class="analysis-chart-card saved-result-details">
-        <summary>Recorded session data</summary>
-        <table class="data-table compact-table"><tbody>
-        <?php foreach ($summary as $label=>$value): ?><tr><th><?= e(ucwords(str_replace('_',' ',$label))) ?></th><td><?= e(activity_display_value($value)) ?></td></tr><?php endforeach; ?>
-        </tbody></table>
-        <?php foreach (['attempts'=>'Answers','mistakes'=>'Mistakes','analysis'=>'Piano analysis events','events'=>'Recorded events'] as $field=>$label): $items=activity_array($details[$field] ?? null); if (!$items) continue; ?>
-            <h3><?= e($label) ?></h3>
-            <table class="data-table compact-table"><thead><tr><th>#</th><th>Recorded data</th></tr></thead><tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="<?= e($label) ?>">
-            <?php foreach (array_slice(array_values($items),0,50) as $i=>$item): ?><tr><td><?= $i+1 ?></td><td><?= e(activity_display_value($item)) ?></td></tr><?php endforeach; ?>
-            </tbody></table>
-            <?php if(count($items)>50): ?><p class="history-note">Showing the first 50 recorded entries.</p><?php endif; ?>
-        <?php endforeach; ?>
-    </details>
-    <?php endif; ?>
 </section>

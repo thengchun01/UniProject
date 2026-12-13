@@ -3624,8 +3624,153 @@
         return start;
     }
 
+    // Archived Song Rhythm results use the same instrument, staff renderer and
+    // recorded MIDI format as the live piano review, without creating a session.
+    function initSavedPianoReplay() {
+        const panel = $("saved-piano-replay"), data = $("saved-replay-data");
+        if (!panel || !data) return;
+        let session;
+        try { session = JSON.parse(data.textContent); } catch { return; }
+        const notes = (Array.isArray(session.events) ? session.events : [])
+            .filter(e => Number.isInteger(e.midi) && e.midi >= 0 && e.midi <= 127 &&
+                Number.isFinite(e.timestamp_ms) && e.timestamp_ms >= 0 &&
+                Number.isFinite(e.duration_ms) && e.duration_ms > 0)
+            .map(e => ({midi:e.midi,name:midiName(e.midi),time:e.timestamp_ms/1000,
+                duration:e.duration_ms/1000,velocity:Math.max(1,Math.min(127,Number(e.velocity)||80))}))
+            .sort((a,b)=>a.time-b.time);
+        if (!notes.length) return;
+        const duration = notes.reduce((max,n)=>Math.max(max,n.time+n.duration),Math.max(0,Number(session.duration_ms)||0)/1000);
+        const play=$("saved-replay-play"), progress=$("saved-replay-progress"), clock=$("saved-replay-time"),
+            canvas=$("saved-replay-falling"), view=$("saved-replay-view"), sheet=$("saved-replay-sheet"),
+            staff=$("saved-replay-staff"), scroller=$("saved-replay-sheet-scroll"),
+            playhead=$("saved-replay-playhead"), status=$("saved-replay-status");
+        let time=0, playing=false, starting=false, frame=0, generation=0, origin=0, next=0, renderedSheet=false;
+        const active=new Map(), sheetMap=[];
+        const white = midi => ![1,3,6,8,10].includes(midi%12);
+        const low=Math.max(0,Math.min(60,Math.floor(notes.reduce((n,x)=>Math.min(n,x.midi),127)/12)*12));
+        const high=Math.min(127,Math.max(71,Math.floor(notes.reduce((n,x)=>Math.max(n,x.midi),0)/12)*12+11));
+        const whiteKeys=[],blackKeys=[];
+        for(let m=low;m<=high;m++) {
+            if(white(m))whiteKeys.push({midi:m,slot:whiteKeys.length});
+            else blackKeys.push({midi:m,slot:whiteKeys.length});
+        }
+        function stopSound(midi) {
+            if(synth)try{synth.triggerRelease(midiName(midi),Tone.now());}catch{}
+            active.delete(midi);
+        }
+        function release() { for(const midi of [...active.keys()])stopSound(midi); }
+        function sound(n) {
+            if(active.has(n.midi))stopSound(n.midi);
+            if(synth)try{synth.triggerAttack(n.name,Tone.now(),n.velocity/127);}catch{}
+            active.set(n.midi,n.time+n.duration);
+        }
+        function resetCursor(restore=false) {
+            next=0;
+            while(next<notes.length && notes[next].time<time) {
+                const n=notes[next++];
+                if(restore && n.time+n.duration>time)sound(n);
+            }
+        }
+        function draw() {
+            if(canvas.parentElement.hidden)return;
+            const rect=canvas.getBoundingClientRect(), w=rect.width,h=rect.height;
+            if(w<1||h<1)return;
+            const dpr=Math.min(2,window.devicePixelRatio||1);
+            if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+            const ctx=canvas.getContext("2d");if(!ctx)return;
+            ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+            const keyH=Math.min(48,h*.2),strike=h-keyH,kw=w/Math.max(1,whiteKeys.length),pps=Math.max(1,(strike-8)/3);
+            const dark=document.documentElement.dataset.theme==="dark", geometry=new Map();
+            for(const k of whiteKeys) {
+                const x=k.slot*kw;geometry.set(k.midi,{x,w:kw,black:false});
+                ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(x,0,kw,strike);
+                ctx.strokeStyle=dark?"rgba(255,255,255,.12)":"rgba(17,24,39,.12)";ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,strike);ctx.stroke();
+            }
+            for(const k of blackKeys)geometry.set(k.midi,{x:k.slot*kw-kw*.31,w:kw*.62,black:true});
+            ctx.save();ctx.beginPath();ctx.rect(0,0,w,strike);ctx.clip();
+            for(const n of notes) {
+                if(n.time>time+3.1)break;
+                if(n.time+n.duration<time)continue;
+                const k=geometry.get(n.midi);if(!k)continue;
+                const y=strike-(n.time-time)*pps,top=y-Math.max(4,n.duration*pps),bottom=Math.min(strike,y);
+                if(bottom<=0||top>=strike)continue;
+                ctx.fillStyle=n.time<=time&&time<n.time+n.duration?"#eab308":"#8b5cf6";
+                ctx.fillRect(k.x+k.w*.15,Math.max(0,top),k.w*.7,Math.max(1,bottom-Math.max(0,top)));
+            }
+            ctx.restore();
+            const held = new Set(notes.filter(n=>n.time<=time&&time<n.time+n.duration).map(n=>n.midi));
+            for(const k of whiteKeys){ctx.fillStyle=held.has(k.midi)?"#eab308":"#f8fafc";ctx.fillRect(k.slot*kw,strike,Math.max(1,kw-1),keyH);ctx.strokeStyle="#64748b";ctx.strokeRect(k.slot*kw,strike,Math.max(1,kw-1),keyH);}
+            for(const k of blackKeys){const g=geometry.get(k.midi);ctx.fillStyle=held.has(k.midi)?"#eab308":"#111827";ctx.fillRect(g.x,strike,g.w,keyH*.62);}
+        }
+        function update() {
+            progress.value=String(duration?100*time/duration:0);
+            clock.textContent=formatTime(time)+" / "+formatTime(duration);
+            play.textContent=playing?"Pause":"Play";
+            draw();
+            if(!sheet.hidden && sheetMap.length) {
+                let point=sheetMap[0];for(const n of sheetMap){if(n.time>time)break;point=n;}
+                playhead.hidden=false;playhead.style.left=Math.max(0,point.x-2)+"px";
+                if(point.x<scroller.scrollLeft||point.x>scroller.scrollLeft+scroller.clientWidth*.75)scroller.scrollLeft=Math.max(0,point.x-scroller.clientWidth*.3);
+            }
+        }
+        function pause() {generation++;starting=false;play.disabled=false;playing=false;cancelAnimationFrame(frame);release();update();}
+        function tick(now) {
+            if(!playing)return;
+            time=Math.min(duration,(now-origin)/1000);
+            for(const [midi,end] of active)if(end<=time)stopSound(midi);
+            while(next<notes.length && notes[next].time<=time) {
+                const n=notes[next++];
+                if(n.time+n.duration>time)sound(n);
+            }
+            update();
+            if(time>=duration){pause();return;}
+            frame=requestAnimationFrame(tick);
+        }
+        async function start() {
+            if(playing||starting)return;
+            const token=++generation;starting=true;play.disabled=true;
+            try {
+                if(!await initAudio())throw Error("Audio is unavailable.");
+                if(token!==generation)return;
+                if(time>=duration)time=0;
+                release();resetCursor(true);playing=true;origin=performance.now()-time*1000;
+                status.textContent="";tick(performance.now());
+            } catch {if(token===generation)status.textContent="Could not start piano audio. Please try again.";}
+            finally {if(token===generation){starting=false;play.disabled=false;update();}}
+        }
+        play.addEventListener("click",()=>playing?pause():start());
+        progress.addEventListener("input",()=>{
+            const resume=playing,position=Number(progress.value);pause();time=Math.max(0,Math.min(duration,position/100*duration));resetCursor();update();if(resume)start();
+        });
+        view.addEventListener("change",()=>{
+            const isSheet=view.value==="sheet";canvas.parentElement.hidden=isSheet;sheet.hidden=!isSheet;
+            if(isSheet&&!renderedSheet){
+                renderedSheet=true;
+                try{renderSimpleStaff(staff,notes,sheetMap,{height:150,limit:500});}
+                catch{staff.textContent="Sheet music could not be rendered. Falling notes are still available.";}
+                if(notes.length>500){const note=document.createElement("p");note.textContent="Sheet preview shows the first 500 played notes.";staff.append(note);}
+            }
+            update();
+        });
+        // Mistake markers come from the stored analysis; never turn expected
+        // or missed notes into audible input.
+        for(const e of Array.isArray(session.analysis)?session.analysis:[]) {
+            if(!e||typeof e!=="object")continue;
+            const grade=window.TastoGradeOf?.(e);
+            if(!["miss","poor","good","extra"].includes(grade)&&e.correct!==false)continue;
+            const ms=Number.isFinite(e.timestamp_ms)?e.timestamp_ms:Number.isFinite(e.eventTimeMs)?e.eventTimeMs:Number.isFinite(e.expectedTimeMs)?e.expectedTimeMs:Number.isFinite(e.expectedTime)?e.expectedTime*1000:null;
+            if(ms===null||ms<0||ms>duration*1000)continue;
+            const mark=document.createElement("span");mark.className="history-replay-mistake";mark.style.left=(ms/(duration*1000)*100)+"%";mark.textContent="x";mark.title="Review at "+formatTime(ms/1000);$("saved-replay-mistakes").append(mark);
+        }
+        window.addEventListener("pagehide",pause);
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+        if(window.ResizeObserver)new ResizeObserver(draw).observe(canvas.parentElement);
+        update();
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         initPianoPage();
         initGamePage();
+        initSavedPianoReplay();
     });
 })();

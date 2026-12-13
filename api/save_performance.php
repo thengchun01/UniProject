@@ -143,6 +143,7 @@ try {
             'duration_seconds' => $durationSeconds,
             'summary_json' => [
                 'song' => $songTitle,
+                'duration_ms' => $durationMs,
                 'input_mode' => $inputMode,
                 'score' => $score,
                 'scoring_version' => $summary['scoring_version'] ?? null,
