@@ -164,3 +164,534 @@
 @media (min-width:901px) {
     .responsive-table-scroll { display:contents; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Focused gameplay routes
+   Keep navigation and page chrome on learning/management pages, but remove
+   them from active games so the game itself gets the available screen space.
+   These rules intentionally do not apply to the Games menu or song setup.
+   -------------------------------------------------------------------------- */
+body:has(#piano-app[data-standalone-play="1"]),
+body:has(#game-app[data-game-mode="recognition"]),
+body:has(#game-app[data-game-mode="identify"]),
+body:has(.race-page) {
+    overflow-x:hidden;
+}
+body:has(#piano-app[data-standalone-play="1"]) > .topnav,
+body:has(#game-app[data-game-mode="recognition"]) > .topnav,
+body:has(#game-app[data-game-mode="identify"]) > .topnav,
+body:has(.race-page) > .topnav,
+body:has(#piano-app[data-standalone-play="1"]) > .site-footer,
+body:has(#game-app[data-game-mode="recognition"]) > .site-footer,
+body:has(#game-app[data-game-mode="identify"]) > .site-footer,
+body:has(.race-page) > .site-footer,
+body:has(#piano-app[data-standalone-play="1"]) > #scroll-top-btn,
+body:has(#game-app[data-game-mode="recognition"]) > #scroll-top-btn,
+body:has(#game-app[data-game-mode="identify"]) > #scroll-top-btn,
+body:has(.race-page) > #scroll-top-btn {
+    display:none !important;
+}
+body:has(#piano-app[data-standalone-play="1"]) > .site-content,
+body:has(#game-app[data-game-mode="recognition"]) > .site-content,
+body:has(#game-app[data-game-mode="identify"]) > .site-content,
+body:has(.race-page) > .site-content {
+    width:100%;
+    max-width:none;
+    margin:0;
+    padding:8px 14px;
+    box-sizing:border-box;
+}
+html:has(#piano-app[data-standalone-play="1"]):not(:has(.studio-game-pause[open])),
+body:has(#piano-app[data-standalone-play="1"]):not(:has(.studio-game-pause[open])),
+html:has(#game-app[data-game-mode="recognition"]):not(:has(.studio-game-pause[open])),
+body:has(#game-app[data-game-mode="recognition"]):not(:has(.studio-game-pause[open])),
+html:has(#game-app[data-game-mode="identify"]):not(:has(.studio-game-pause[open])),
+body:has(#game-app[data-game-mode="identify"]):not(:has(.studio-game-pause[open])),
+html:has(.race-page):not(:has(.studio-game-pause[open])),
+body:has(.race-page):not(:has(.studio-game-pause[open])) {
+    height:auto !important;
+    min-height:100%;
+    overflow-y:auto !important;
+    overflow-x:hidden !important;
+}
+
+/* Song Rhythm: let the document grow naturally instead of clipping a
+   flex child inside the old practice-studio viewport. */
+#piano-app[data-standalone-play="1"] {
+    display:block !important;
+    width:100%;
+    max-width:none;
+    min-height:0 !important;
+    height:auto !important;
+    margin:0;
+    overflow:visible !important;
+    border:0;
+    border-radius:0;
+}
+#piano-app[data-standalone-play="1"] > .piano-hero {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    min-height:0;
+    padding:6px 10px;
+    border:0;
+    border-bottom:1px solid var(--studio-border);
+    background:transparent;
+}
+#piano-app[data-standalone-play="1"] .piano-title-block,
+#piano-app[data-standalone-play="1"] #main-tabs {
+    display:none !important;
+}
+#piano-app[data-standalone-play="1"] .piano-actions {
+    display:flex;
+    width:100%;
+    justify-content:flex-end;
+    gap:7px;
+}
+#piano-app[data-standalone-play="1"] .piano-actions .btn {
+    min-height:34px;
+    padding:7px 11px;
+    font-size:12px;
+}
+#piano-app[data-standalone-play="1"] .piano-workspace {
+    display:block;
+    width:100%;
+    max-width:none;
+    min-height:0 !important;
+    height:auto !important;
+    margin:0;
+    flex:none;
+}
+#piano-app[data-standalone-play="1"] .piano-main {
+    display:block;
+    width:100%;
+    min-height:0 !important;
+    height:auto !important;
+    padding:8px 10px;
+    overflow:visible !important;
+    flex:none;
+}
+#piano-app[data-standalone-play="1"] #view-active {
+    display:flex;
+    width:100%;
+    height:auto !important;
+    min-height:0 !important;
+    overflow:visible !important;
+    flex-direction:column;
+    gap:7px;
+}
+#piano-app[data-standalone-play="1"] :is(
+    #piano-workspace-status,
+    #song-info-panel,
+    #midi-player-controls,
+    #practice-display-toolbar,
+    #sheet-hold-panel,
+    #piano-judgement-row,
+    .piano-loop-tools,
+    .falling-note-legend,
+    .piano-transport-shortcut,
+    #practice-flow-label,
+    #practice-flow-help,
+    #practice-guide-label,
+    #btn-cancel-attempt
+) {
+    display:none !important;
+}
+#piano-app[data-standalone-play="1"] .score-board {
+    display:block;
+    margin:0;
+}
+#piano-app[data-standalone-play="1"] .piano-timeline {
+    width:100%;
+    box-sizing:border-box;
+    padding:7px 9px;
+    margin:0 0 7px;
+    gap:5px;
+}
+#piano-app[data-standalone-play="1"] .piano-timeline-head {
+    align-items:center;
+    gap:6px;
+}
+#piano-app[data-standalone-play="1"] .piano-timeline-actions {
+    flex:1 1 auto;
+    gap:6px;
+}
+#piano-app[data-standalone-play="1"] .piano-timeline .btn {
+    min-height:34px;
+    padding:6px 10px;
+}
+#piano-app[data-standalone-play="1"] .piano-timeline-head #midi-time {
+    white-space:nowrap;
+    font-size:11px;
+}
+#piano-app[data-standalone-play="1"] .falling-note-view {
+    display:flex;
+    width:100%;
+    height:auto;
+    min-height:0 !important;
+    flex:none;
+}
+#piano-app[data-standalone-play="1"] .falling-note-toolbar {
+    min-height:28px;
+    padding:4px 9px;
+}
+#piano-app[data-standalone-play="1"] .falling-note-toolbar label {
+    display:none;
+}
+#piano-app[data-standalone-play="1"] .falling-note-field {
+    width:100%;
+    height:clamp(260px,42svh,500px);
+    min-height:260px;
+    flex:none;
+}
+#piano-app[data-standalone-play="1"] .piano-wrapper {
+    width:100%;
+    height:clamp(160px,22svh,220px);
+    min-height:0;
+    flex:none;
+    box-sizing:border-box;
+}
+#piano-app[data-standalone-play="1"] .piano-keys-area {
+    min-height:0;
+    flex:1 1 auto;
+}
+#piano-app[data-standalone-play="1"] .piano-controls {
+    min-height:0;
+    flex:none;
+    padding:5px 8px;
+    gap:7px;
+}
+#piano-app[data-standalone-play="1"] .piano-controls > :is(.check-row,#piano-mode-toggle,.octave-controls) {
+    display:none !important;
+}
+#piano-app[data-standalone-play="1"] .piano-controls .volume-controls {
+    padding:2px 7px 2px 2px;
+}
+#piano-app[data-standalone-play="1"] .piano-controls #btn-keybinds {
+    min-height:32px;
+    padding:6px 9px;
+    font-size:12px;
+}
+#piano-app[data-standalone-play="1"] #play-live-panel {
+    max-width:calc(100% - 1rem);
+}
+
+/* Note Recognition and Key & Note: the game is the page, not a card inside
+   the normal Studio shell. Keep only the essential Game Menu escape action. */
+#game-app[data-game-mode="recognition"],
+#game-app[data-game-mode="identify"] {
+    display:flex;
+    flex-direction:column;
+    width:100%;
+    max-width:none;
+    min-height:calc(100svh - 16px);
+    height:auto;
+    margin:0;
+    border:0;
+    border-radius:0;
+    overflow:visible;
+}
+#game-app[data-game-mode="recognition"] > .game-hero,
+#game-app[data-game-mode="identify"] > .game-hero {
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    min-height:0;
+    padding:0 0 7px;
+    border:0;
+    border-bottom:1px solid var(--studio-border);
+    background:transparent;
+}
+#game-app[data-game-mode="recognition"] .game-hero .studio-hero-copy,
+#game-app[data-game-mode="identify"] .game-hero .studio-hero-copy,
+#game-app[data-game-mode="recognition"] .game-hero .studio-hero-actions a:not(#gm-menu-back),
+#game-app[data-game-mode="identify"] .game-hero .studio-hero-actions a:not(#gm-menu-back) {
+    display:none !important;
+}
+#game-app[data-game-mode="recognition"] .game-hero .studio-hero-main,
+#game-app[data-game-mode="identify"] .game-hero .studio-hero-main {
+    display:flex;
+    width:100%;
+    align-items:center;
+    justify-content:flex-start;
+}
+#game-app[data-game-mode="recognition"] .game-hero .studio-hero-actions,
+#game-app[data-game-mode="identify"] .game-hero .studio-hero-actions {
+    width:100%;
+    justify-content:flex-start;
+}
+#game-app[data-game-mode="recognition"] #gm-menu-back,
+#game-app[data-game-mode="identify"] #gm-menu-back {
+    min-height:34px;
+    padding:6px 11px;
+    font-size:12px;
+}
+#game-app[data-game-mode="recognition"] .gm-section.active-gm,
+#game-app[data-game-mode="identify"] .gm-section.active-gm {
+    display:flex;
+    flex:1 0 auto;
+    width:100%;
+    min-height:calc(100svh - 64px);
+    height:auto;
+    padding:8px 0 12px;
+    justify-content:center;
+}
+#game-app .game-active-area {
+    width:min(100%,760px);
+    max-width:760px;
+    padding:0;
+    margin:0 auto;
+    gap:clamp(9px,1.8svh,16px);
+    flex:0 0 auto;
+}
+#game-app .game-active-area > .round-hud {
+    box-sizing:border-box;
+    padding:8px 12px;
+}
+#game-app .mini-note-card {
+    width:100%;
+    min-height:clamp(230px,34svh,420px);
+    box-sizing:border-box;
+    padding:clamp(12px,2vw,22px);
+}
+#game-app .mini-note-name {
+    font-size:clamp(3rem,9vw,6rem);
+}
+#game-app .mini-staff,
+#game-app #gr-staff-el.mini-staff {
+    width:min(100%,420px);
+    min-height:clamp(150px,22svh,230px);
+}
+#game-app .mini-piano-wrap {
+    width:100%;
+    max-width:760px;
+    height:clamp(150px,22svh,220px);
+    min-height:0;
+    flex:none;
+}
+#game-app .mini-piano-wrap .piano-container {
+    touch-action:pan-x;
+}
+#game-app .game-end-screen {
+    width:100%;
+    min-height:calc(100svh - 64px);
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:12px 0;
+}
+#game-app .game-end-card {
+    width:min(100%,620px);
+    max-width:620px;
+    box-sizing:border-box;
+    margin:0 auto;
+}
+
+/* Car Race: keep the HUD, road, note cue and keyboard; remove the site chrome. */
+.race-page {
+    width:100%;
+    max-width:none;
+    margin:0;
+    padding:0;
+    gap:0;
+}
+.race-hud {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:8px;
+    padding:7px 10px;
+    border-radius:0;
+}
+.race-hud-title { display:none; }
+.race-hud-stats {
+    min-width:0;
+    gap:clamp(8px,2.5vw,24px);
+    justify-content:flex-start;
+    flex-wrap:wrap;
+}
+.race-hud-actions {
+    min-width:0;
+    margin:0;
+    justify-content:flex-end;
+}
+.race-hud-actions :is(button,a) {
+    min-height:34px;
+    padding:6px 10px;
+    font-size:12px;
+}
+.hud-value { font-size:clamp(18px,2.5vw,24px); }
+#race-visualizer {
+    height:140px;
+    min-height:0;
+}
+.race-feedback-bar {
+    min-width:0;
+    gap:8px;
+    padding:6px 10px;
+}
+.race-feedback-bar .fb-stats { display:none; }
+.race-feedback-bar .fb-msg {
+    min-width:0;
+    font-size:clamp(13px,1.8vw,17px);
+}
+.race-feedback-bar .fb-progress {
+    flex:none;
+    font-size:12px;
+    white-space:nowrap;
+}
+.race-mini-piano {
+    width:100%;
+    max-width:none;
+    height:clamp(160px,22svh,220px);
+    margin:0;
+    border-radius:0 0 10px 10px;
+}
+.race-mini-piano .piano-container {
+    touch-action:pan-x;
+    overflow-x:auto;
+}
+.race-overlay {
+    position:fixed;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    width:min(calc(100vw - 24px),640px);
+    max-width:640px;
+    max-height:calc(100dvh - 24px);
+    box-sizing:border-box;
+    overflow-y:auto;
+    padding:clamp(14px,3vw,28px);
+}
+
+/* Compact layouts for phones and shorter laptop windows. */
+@media (max-width:600px) {
+    body:has(#piano-app[data-standalone-play="1"]) > .site-content,
+    body:has(#game-app[data-game-mode="recognition"]) > .site-content,
+    body:has(#game-app[data-game-mode="identify"]) > .site-content,
+    body:has(.race-page) > .site-content {
+        padding:4px 8px;
+    }
+    #piano-app[data-standalone-play="1"] > .piano-hero {
+        padding:4px 2px 7px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-actions {
+        justify-content:space-between;
+        gap:6px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-actions .btn {
+        flex:1 1 auto;
+        min-width:0;
+        padding:6px 8px;
+        font-size:11px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-main {
+        padding:6px 2px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-timeline {
+        padding:6px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-timeline-head {
+        align-items:flex-start;
+        flex-direction:column;
+    }
+    #piano-app[data-standalone-play="1"] .piano-timeline-actions {
+        width:100%;
+        justify-content:flex-start;
+    }
+    #piano-app[data-standalone-play="1"] .piano-timeline-head #midi-time {
+        align-self:flex-end;
+    }
+    #piano-app[data-standalone-play="1"] .falling-note-field {
+        height:clamp(220px,38svh,340px);
+        min-height:220px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-wrapper {
+        height:clamp(140px,20svh,175px);
+    }
+    #piano-app[data-standalone-play="1"] .piano-controls {
+        justify-content:space-between;
+        padding:4px;
+    }
+    #piano-app[data-standalone-play="1"] .volume-controls {
+        max-width:calc(100% - 105px);
+        gap:5px;
+    }
+    #piano-app[data-standalone-play="1"] #volume-slider {
+        width:clamp(55px,20vw,100px);
+    }
+    #game-app[data-game-mode="recognition"] .gm-section.active-gm,
+    #game-app[data-game-mode="identify"] .gm-section.active-gm {
+        min-height:calc(100svh - 54px);
+        padding:6px 0 10px;
+    }
+    #game-app .game-active-area {
+        gap:10px;
+    }
+    #game-app .mini-note-card {
+        min-height:clamp(220px,34svh,320px);
+        gap:8px;
+        padding:12px;
+    }
+    #game-app .mini-staff,
+    #game-app #gr-staff-el.mini-staff {
+        min-height:clamp(130px,19svh,180px);
+    }
+    #game-app .mini-piano-wrap {
+        height:clamp(135px,19svh,165px);
+    }
+    .race-hud {
+        grid-template-columns:minmax(0,1fr) auto;
+        gap:6px;
+        padding:6px;
+    }
+    .race-hud-stats {
+        gap:5px 10px;
+    }
+    .race-hud .hud-label,
+    .race-hud .hud-unit {
+        font-size:10px;
+    }
+    .race-hud .hud-value {
+        font-size:18px;
+    }
+    .race-hud-actions {
+        gap:5px;
+    }
+    .race-hud-actions :is(button,a) {
+        min-height:32px;
+        padding:5px 8px;
+        font-size:11px;
+    }
+    #race-visualizer { height:125px; }
+    .race-feedback-bar { padding:5px 7px; }
+    .race-mini-piano { height:clamp(135px,19svh,165px); }
+    .race-overlay {
+        width:calc(100vw - 16px);
+        max-height:calc(100dvh - 16px);
+        padding:12px;
+        gap:8px;
+    }
+    .race-overlay .overlay-icon { font-size:30px; margin-bottom:0; }
+    .race-overlay .overlay-title { font-size:24px; margin-bottom:0; }
+    .race-overlay .overlay-sub { font-size:13px; margin-bottom:10px; }
+    .race-overlay .overlay-result { padding:10px; margin-bottom:10px; }
+    .race-overlay .result-row { font-size:14px; margin-bottom:6px; }
+}
+@media (max-height:650px) and (min-width:601px) {
+    #piano-app[data-standalone-play="1"] .falling-note-field {
+        height:34svh;
+        min-height:220px;
+    }
+    #piano-app[data-standalone-play="1"] .piano-wrapper {
+        height:150px;
+    }
+    #game-app .mini-note-card {
+        min-height:220px;
+    }
+    #game-app .mini-piano-wrap {
+        height:145px;
+    }
+}
