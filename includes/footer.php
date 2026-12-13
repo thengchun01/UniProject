@@ -23,7 +23,10 @@
 
 <script src="<?php echo e(url_path('assets/js/psm-modal.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/psm-modal.js')); ?>"></script>
 <script src="<?= e(url_path('assets/js/studio-lock.js').'?v='.filemtime(__DIR__.'/../assets/js/studio-lock.js')) ?>"></script>
+<!-- Loaded after page-specific styles so the shared responsive rules win. -->
+<link rel="stylesheet" href="<?= e(url_path('assets/css/responsive.css').'?v='.filemtime(__DIR__.'/../assets/css/responsive.css')) ?>">
 <script src="<?php echo e(url_path('assets/js/main.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/main.js')); ?>"></script>
+<script src="<?= e(url_path('assets/js/responsive.js').'?v='.filemtime(__DIR__.'/../assets/js/responsive.js')) ?>"></script>
 <script src="<?php echo e(url_path('assets/js/midi-manager.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/midi-manager.js')); ?>"></script>
 <script src="<?php echo e(url_path('assets/js/piano-core.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/piano-core.js')); ?>"></script>
 <script src="<?= e(url_path('assets/js/rhythm-judge.js').'?v='.filemtime(__DIR__.'/../assets/js/rhythm-judge.js')) ?>"></script>

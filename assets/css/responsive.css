@@ -1,0 +1,134 @@
+/* Tasto responsive layer — preserve desktop layouts and native scroll surfaces. */
+@media (max-width:900px) {
+    body > .topnav, body > .topnav.topnav-home {
+        display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+        align-items:center; gap:6px 10px; padding:8px 12px;
+        box-sizing:border-box; width:100%; height:auto !important; min-height:0 !important;
+        position:sticky; top:0; margin-bottom:0 !important;
+        background:var(--bg-color,#fff); backdrop-filter:none; -webkit-backdrop-filter:none;
+    }
+    html[data-theme="dark"] body > .topnav,
+    html[data-theme="dark"] body > .topnav.topnav-home {
+        background:var(--bg-color,#17151d) !important;
+    }
+    body > .topnav.topnav-home { background:var(--bg-color,#fff) !important; }
+    body > .topnav > .logo { grid-column:1; grid-row:1; order:0; min-width:0; margin:0; }
+    body > .topnav > .theme-toggle { grid-column:2; grid-row:1; order:0; margin:0; width:40px; height:40px; }
+    body > .topnav > .mobile-menu-toggle { display:inline-flex; grid-column:3; grid-row:1; order:0; margin:0; min-width:40px; min-height:40px; justify-content:center; align-items:center; }
+    body > .topnav > .workspace-switcher { grid-column:1/-1; grid-row:2; order:0; margin:0; width:100%; min-width:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); box-sizing:border-box; }
+    body > .topnav > .workspace-switcher a { min-width:0; text-align:center; padding:9px 4px; font-size:12px; }
+    body > .topnav > .account-actions { grid-column:1/-1; grid-row:3; order:0; margin:0; width:100%; min-width:0; justify-content:flex-end; gap:6px; flex-wrap:wrap; }
+    body > .topnav > .account-actions a { padding:6px 10px; min-height:36px; box-sizing:border-box; }
+    body > .topnav .studio-shop-nav span { display:inline; }
+    body > .topnav > .nav-main {
+        grid-column:1/-1; grid-row:4; order:0; position:static; inset:auto;
+        display:none; transform:none; width:100%; max-width:none; min-width:0;
+        margin:0; padding:8px 0 2px; background:transparent; box-shadow:none;
+        max-height:42vh; overflow-y:auto; border-top:1px solid var(--border-color);
+    }
+    body > .topnav > .nav-main.show { display:block; }
+    body > .topnav > .nav-main .nav-links {
+        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+        position:static; inset:auto; transform:none; padding:0; margin:0;
+        width:100%; min-width:0; max-width:none; background:transparent; box-shadow:none;
+    }
+    body > .topnav > .nav-main .nav-links a { min-width:0; min-height:40px; white-space:normal; text-align:center; display:flex; justify-content:center; align-items:center; gap:4px; padding:8px; box-sizing:border-box; }
+    body:has(> .topnav.topnav-home) > .site-content { margin-top:0 !important; padding-top:0 !important; }
+    body > .site-content { width:100%; max-width:100%; min-width:0; box-sizing:border-box; padding:18px 14px 36px; }
+    .site-content :is(.workspace-page,.workspace-panel,.workspace-stat-card,.workspace-content-grid,.account-page-content,.profile-data,.data-section,.sched-wrap,.sched-panel,.txn-wrap,.txn-panel,.courses-page,.courses-panel,.course-request-page,.songs-page,.tutorial-page,.studio-history-page,.studio-rankings-page,.piano-page,.game-page,.race-page,.ct-page,.seq-panel) { min-width:0; max-width:100%; box-sizing:border-box; }
+    .site-content :is(.workspace-heading,.workspace-panel-heading,.account-header,.profile-operations-heading,.profile-class-heading,.courses-heading,.courses-panel-title,.courses-list-heading,.songs-toolbar,.availability-roster-toolbar,.sched-header-bar,.sched-stage-header,.txn-page-header,.piano-history-heading) { flex-wrap:wrap; gap:10px; min-width:0; }
+    .site-content :is(.workspace-heading,.workspace-panel-heading,.account-header,.profile-operations-heading,.profile-class-heading,.courses-heading,.courses-panel-title,.songs-toolbar,.sched-header-bar,.sched-stage-header,.txn-page-header) > * { min-width:0; max-width:100%; }
+    .site-content :is(.workspace-content-grid,.manage-finance-groups,.teacher-management-grid,.ranking-song-split,.account-auth-layout) { grid-template-columns:minmax(0,1fr); }
+    .site-content :is(.workspace-content-grid,.manage-finance-groups,.teacher-management-grid,.ranking-song-split,.account-auth-layout) > * { min-width:0; }
+    .site-content :is(.workspace-panel,.courses-panel,.txn-panel) { padding:14px; }
+    .site-content :is(.workspace-stat-card,.profile-operation,.course-card,.course-request-admin-card,.offered-course-card,.game-menu-card,.history-result,.ranking-song-option) { overflow-wrap:anywhere; min-width:0; }
+    .site-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) { min-width:0; max-width:100%; box-sizing:border-box; }
+    .site-content :is(.table-wrapper,.sched-table-scroll,.sched-v-scroll,.directory-table-wrap,.teacher-match-table,.ranking-table-wrap,.responsive-table-scroll,.seq-scroll,.ct-roll-scroll) { max-width:100%; min-width:0; overflow-x:auto; }
+    .responsive-table-scroll { width:100%; overscroll-behavior-inline:contain; }
+    .responsive-table-scroll:focus-visible { outline:2px solid var(--primary-color,#7c3aed); outline-offset:2px; }
+    .responsive-table-scroll > table { min-width:max(100%,520px); margin:0; }
+    .site-content :is(.sched-class-table,.directory-table) { width:100%; }
+    .site-content .sched-overview { grid-template-columns:minmax(0,1fr); }
+    .site-content .sched-overview > .sched-controls-deck,
+    .site-content .sched-overview > .sched-next-card { grid-column:auto; grid-row:auto; min-width:0; }
+    .site-content :is(.sched-workspace-grid,.sched-class-filter-form) { grid-template-columns:minmax(0,1fr); }
+    .site-content .sched-class-filter-form > label { min-width:0; width:100%; }
+    .site-content :is(.sched-series-actions,.sched-class-filter-actions,.sched-dialog-actions,.txn-filters,.txn-row-actions) { flex-wrap:wrap; gap:8px; max-width:100%; min-width:0; }
+    .site-content :is(.sched-v-scroll,.sched-table-scroll) { overscroll-behavior-inline:contain; }
+    .site-content :is(.sched-dialog,.piano-library-dialog) { box-sizing:border-box; max-width:calc(100vw - 20px); max-height:calc(100dvh - 20px); overflow:auto; }
+    .site-content .availability-drawer { max-width:100%; box-sizing:border-box; }
+    .site-content .offered-course-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+    .site-content .tutorial-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+    .site-content :is(.piano-workspace,.view-panel,.analysis-grid,.score-board,.preplay-with-ranking,.preplay-picker,.history-replay-panel,.game-active-area,.mini-note-card,.seq-panel,.ct-editor-grid,.ct-viewer-grid) { min-width:0; max-width:100%; box-sizing:border-box; }
+    .site-content .studio-page-hero .studio-hero-main { flex-direction:column; align-items:stretch; gap:10px; min-width:0; }
+    .site-content .studio-page-hero .studio-hero-actions { justify-content:flex-start; flex-wrap:wrap; gap:6px; width:100%; min-width:0; }
+    .site-content .studio-page-hero .studio-hero-copy { min-width:0; overflow-wrap:anywhere; }
+    .site-content .studio-page-hero .studio-hero-actions > * { max-width:100%; }
+    .site-content .piano-page { min-height:0; }
+    .site-content #piano-app :is(.preplay-with-ranking,.score-board) { grid-template-columns:minmax(0,1fr); }
+    .site-content :is(.piano-controls,.piano-timeline-actions,.practice-display-toolbar,.falling-note-toolbar,.sheet-hold-header,.transport,.game-end-actions,.race-hud-actions) { flex-wrap:wrap; gap:6px; min-width:0; }
+    .site-content :is(.transport-range,.piano-timeline-track) { min-width:0; max-width:100%; }
+    .site-content :is(.piano-keys-area,.piano-container,.falling-note-field,.history-replay-sheet,.history-replay-sheet-scroll) { min-width:0; max-width:100%; }
+    .site-content :is(.piano-container,.history-replay-sheet-scroll) { overscroll-behavior-inline:contain; }
+    .site-content :is(.race-hud,.race-hud-stats,.race-feedback-bar) { min-width:0; flex-wrap:wrap; }
+    .site-content .race-hud-stats { gap:8px; }
+    .site-content .race-overlay:not(.saved-race-overlay) { box-sizing:border-box; width:min(100% - 16px,420px); max-height:calc(100% - 12px); overflow:auto; padding:12px; }
+    .site-content .race-overlay .overlay-title { font-size:clamp(20px,5vw,32px); }
+    .site-content .race-overlay .overlay-result { box-sizing:border-box; max-width:100%; padding:12px; margin-bottom:12px; }
+    .site-content .race-overlay :is(.btn-race-start,.btn-race-restart) { padding:12px 18px; }
+    .site-content .race-overlay .round-difficulty-grid { grid-template-columns:minmax(0,1fr); gap:5px; }
+    .site-content .race-overlay .round-difficulty-card { padding:6px; }
+    .site-footer .site-footer-inner { min-width:0; flex-wrap:wrap; gap:14px; }
+}
+@media (max-width:600px) {
+    body > .site-content { padding-inline:10px; }
+    .site-content :is(.workspace-page,.courses-page,.course-request-page,.studio-history-page,.studio-rankings-page,.race-page,.songs-page) { padding-inline:6px; }
+    .site-content :is(.workspace-heading,.courses-heading,.course-request-heading) h1 { font-size:clamp(22px,6vw,30px); overflow-wrap:anywhere; }
+    .site-content :is(.workspace-stat-grid,.profile-operations-grid,.manage-finance-groups .manage-stat-grid,.card-grid,.directory-metrics) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .site-content :is(.workspace-stat-card,.profile-operation,.card-grid > .card) { min-height:0; padding:12px; }
+    .site-content .workspace-stat-card strong { font-size:clamp(18px,5vw,26px); overflow-wrap:anywhere; }
+    .site-content :is(.workspace-panel,.courses-panel,.txn-panel,.sched-panel,.course-request-section) { padding:12px; }
+    .site-content .sched-overview > .sched-next-card { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+    .site-content .sched-overview :is(.sched-next-content,.sched-clock-card,.sched-next-open) { grid-column:1; grid-row:auto; }
+    .site-content .sched-overview .sched-clock-card { border-left:0; border-top:1px solid var(--border-color); padding:10px 0 0; }
+    .site-content .sched-cal-panel { max-width:100%; }
+    .site-content .txn-totals { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .site-content .txn-months-header { flex-basis:100%; }
+    .site-content .txn-month-controls .txn-month-row { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .site-content .txn-wrap .txn-ledger.modern-table { min-width:0 !important; }
+    .site-content .txn-wrap .txn-ledger.modern-table tbody td[data-label] { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); }
+    .site-content :is(.course-form,.course-request-fields,.schedule-fields,.course-request-review-form,.request-admin-note-form) { grid-template-columns:minmax(0,1fr); }
+    .site-content .course-card-info { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .site-content .course-sort-controls { flex-wrap:wrap; }
+    .site-content .course-sort-controls select { min-width:0; flex:1 1 120px; }
+    .site-content .profile-class-row { grid-template-columns:auto minmax(0,1fr); }
+    .site-content .profile-class-row :is(.profile-class-times,.profile-class-occurrences) { grid-column:2; }
+    .site-content .profile-class-name { overflow-wrap:anywhere; min-width:0; }
+    .site-content :is(.piano-hero,.game-hero,.studio-page-hero) { padding:12px; }
+    .site-content .piano-controls { padding:6px; gap:6px; }
+    .site-content .piano-controls :is(.btn,.mode-toggle-btn) { padding:7px 9px; font-size:12px; }
+    .site-content .volume-controls { flex-wrap:wrap; max-width:100%; }
+    .site-content #piano-app .transport-range { min-width:0; flex:1 1 120px; }
+    .site-content .result-game-judgements { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .site-content .result-game-judgement small { font-size:10px; }
+    .site-content .history-replay-panel { padding:10px; }
+    .site-content .game-end-card { max-width:100%; min-width:0; padding:14px; box-sizing:border-box; }
+    .site-content .game-end-stats { gap:12px; }
+    .site-content .game-end-val { font-size:20px; }
+    .site-content .history-result { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:10px; }
+    .site-content .history-game-name { grid-column:1/-1; }
+    .site-content .history-view-detail { grid-column:1/-1; justify-self:stretch; text-align:center; }
+    .site-content .ranking-song-option { grid-template-columns:minmax(0,1fr) auto; }
+    .site-content .ranking-song-open { grid-column:1/-1; }
+    .site-content .shop-track { grid-template-columns:auto minmax(0,1fr); }
+    .site-content .shop-track > :last-child { grid-column:2; justify-self:start; }
+    .site-content :is(.psm-list-pagination,.pagination,.history-pagination) { flex-wrap:wrap; justify-content:center; gap:8px; }
+    .site-content :is(.form-panel,.course-request-section,.courses-panel,.availability-drawer) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) { font-size:16px; }
+    .site-content :is(.btn,.directory-action,.course-primary-btn,.psm-page-btn) { min-height:40px; box-sizing:border-box; }
+    .site-content :is(.modal,.psm-modal-card,.sched-dialog) { max-width:calc(100vw - 20px); box-sizing:border-box; }
+}
+@media (max-width:380px) {
+    .site-content :is(.workspace-stat-grid,.profile-operations-grid,.card-grid,.directory-metrics,.txn-totals) { grid-template-columns:minmax(0,1fr); }
+    .site-content .course-card-info { grid-template-columns:minmax(0,1fr); }
+    .site-content .result-game-judgements { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

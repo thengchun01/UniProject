@@ -114,7 +114,7 @@ $navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
         <span><?= e(SITE_NAME) ?></span>
     </a>
 
-    <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open navigation" aria-expanded="false"><?= psm_icon('menu') ?></button>
+    <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open navigation" aria-controls="navMain" aria-expanded="false"><?= psm_icon('menu') ?></button>
 
     <div class="nav-main" id="navMain">
         <div class="nav-links" id="navLinks">
@@ -300,32 +300,28 @@ endif; // !$_ufw_hide
 
 <!-- Mobile menu toggle JavaScript -->
 <script>
-    const mobileMenuToggle = document.getElementById('mobileMenuToggle');
-    const navLinks = document.getElementById('navLinks');
-    const navMain = document.getElementById('navMain');
-    
-    if (mobileMenuToggle) {
-        mobileMenuToggle.addEventListener('click', function() {
-            navLinks.classList.toggle('show');
-            navMain.classList.toggle('show');
-            this.setAttribute('aria-expanded', navMain.classList.contains('show') ? 'true' : 'false');
-            // Change toggle icon
-            this.querySelector('use')?.setAttribute('href', navLinks.classList.contains('show') ? '#psm-icon-close' : '#psm-icon-menu');
-        });
-    }
-    
-    // Close menu when clicking a link on mobile
-    const navItems = document.querySelectorAll('.nav-links a');
-    navItems.forEach(item => {
-        item.addEventListener('click', () => {
-            if (window.innerWidth <= 768) {
-                navLinks.classList.remove('show');
-                navMain.classList.remove('show');
-                mobileMenuToggle.setAttribute('aria-expanded', 'false');
-                if (mobileMenuToggle) mobileMenuToggle.querySelector('use')?.setAttribute('href','#psm-icon-menu');
+    (() => {
+        const toggle = document.getElementById('mobileMenuToggle');
+        const links = document.getElementById('navLinks');
+        const main = document.getElementById('navMain');
+        if (!toggle || !links || !main) return;
+        const narrow = window.matchMedia('(max-width: 900px)');
+        function setOpen(open) {
+            links.classList.toggle('show', open);
+            main.classList.toggle('show', open);
+            toggle.setAttribute('aria-expanded', String(open));
+            toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+            toggle.querySelector('use')?.setAttribute('href',open?'#psm-icon-close':'#psm-icon-menu');
+        }
+        toggle.addEventListener('click',()=>setOpen(toggle.getAttribute('aria-expanded')!=='true'));
+        links.addEventListener('click',event=>{if(narrow.matches && event.target.closest('a'))setOpen(false);});
+        document.addEventListener('keydown',event=>{
+            if(event.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){
+                setOpen(false);toggle.focus();
             }
         });
-    });
+        narrow.addEventListener('change',()=>setOpen(false));
+    })();
 </script>
 
 <div class="container site-content">
