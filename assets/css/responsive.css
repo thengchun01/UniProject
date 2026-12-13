@@ -132,3 +132,35 @@
     .site-content .course-card-info { grid-template-columns:minmax(0,1fr); }
     .site-content .result-game-judgements { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Discover's desktop overlay uses white links; restore normal contrast on mobile. */
+@media (max-width:900px) {
+    body > .topnav.topnav-home { padding:8px 12px !important; border-bottom-color:var(--border-color) !important; }
+    body > .topnav.topnav-home :is(.logo,.mobile-menu-toggle,.nav-links a,.account-nav-link,.workspace-switcher a,.theme-toggle) {
+        color:var(--text-color) !important; text-shadow:none;
+    }
+    body > .topnav.topnav-home :is(.workspace-switcher,.account-nav-link,.theme-toggle) {
+        background:var(--surface-color,var(--bg-color)) !important; border-color:var(--border-color) !important;
+    }
+    body > .topnav.topnav-home :is(.nav-links a.active,.nav-links a:hover,.workspace-switcher a.active,.account-nav-link.active) {
+        color:var(--primary-color) !important; background:color-mix(in srgb,var(--primary-color) 12%,transparent) !important;
+    }
+    body > .topnav.topnav-home > .nav-main { background:transparent; border-radius:0; }
+    .site-content .directory-table-scroll { min-width:0; max-width:100%; overflow-x:auto; }
+    .site-content #piano-app .piano-wrapper { height:auto; min-height:0; }
+    .site-content #piano-app .piano-keys-area { flex:0 0 clamp(145px,25vh,200px); }
+    .site-content #piano-app .piano-controls { flex:none; }
+    .site-content #piano-app .view-panel { height:auto; }
+    .site-content .piano-main { min-width:0; padding-inline:8px; }
+    .site-content .songs-source-tabs { flex-wrap:wrap; }
+}
+@media (max-width:600px) {
+    .site-content .personal-songs-page :is(.songs-list-header,.songs-row) { grid-template-columns:minmax(0,1fr) minmax(0,auto); }
+    .site-content .songs-row > * { min-width:0; overflow-wrap:anywhere; }
+    .site-content .songs-toolbar > * { max-width:100%; min-width:0; }
+    .site-content .race-hud .hud-stat { flex-wrap:wrap; }
+    .site-content .race-hud .hud-value { font-size:20px; }
+}
+@media (min-width:901px) {
+    .responsive-table-scroll { display:contents; }
+}
