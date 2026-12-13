@@ -30,7 +30,7 @@ try {
     if($filter==='song_rhythm')$where.=" AND a.activity_type='PIANO_PLAY'";
     elseif($filter!==''){$where.=" AND a.activity_type='GAME' AND ($gameKeySql)=?";$params[]=$filter;}
     $offset=($page-1)*$limit;
-    $query=db()->prepare("SELECT a.activity_type,a.activity_title,a.created_at,
+    $query=db()->prepare("SELECT a.activity_id,a.activity_type,a.activity_title,a.created_at,
         ($gameKeySql) AS game_key,
         JSON_VALUE(a.attribute,'$.summary_json.difficulty') AS difficulty,
         JSON_VALUE(a.attribute,'$.score') AS score,
@@ -94,6 +94,7 @@ include __DIR__.'/includes/header.php';
             <div class="history-game-stat"><small>Max combo</small><strong><?= $row['combo']===null?'—':(int)$row['combo'].'×' ?></strong></div>
             <div class="history-game-stat"><small>Time</small><strong><?= $row['duration_seconds']===null?'—':sprintf('%02d:%02d',intdiv((int)$row['duration_seconds'],60),(int)$row['duration_seconds']%60) ?></strong></div>
             <div class="history-game-stat history-game-tokens"><small>Tokens earned</small><strong><?= $row['tokens']===null?'—':'+'.max(0,(int)$row['tokens']) ?></strong></div>
+            <a class="text-button small history-view-detail" href="<?= e(url_path('activity.php?'.http_build_query(['id'=>(int)$row['activity_id'],'from'=>'history','game'=>$filter,'page'=>$page]))) ?>" aria-label="<?= e('View '.$name.' activity details') ?>">View</a>
         </article>
         <?php endforeach; ?>
     </div>

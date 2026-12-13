@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/activity-record.php';
 require_once __DIR__ . '/includes/verification_mail.php';
 require_once __DIR__ . '/includes/account-month-summary.php';
 
@@ -292,10 +293,7 @@ if ($user && is_database_connected()) {
 
         // Parse attribute JSON for display
         foreach ($recentActivities as &$act) {
-            $attr = json_decode($act['attribute'] ?? '{}', true) ?: [];
-            $act['score'] = $attr['score'] ?? null;
-            $act['accuracy'] = $attr['accuracy'] ?? null;
-            $act['duration_seconds'] = $attr['duration_seconds'] ?? null;
+            $act = activity_record($act);
         }
         unset($act);
 
@@ -526,11 +524,7 @@ include __DIR__ . '/includes/header.php';
                             <td><?php echo $activity['duration_seconds'] !== null ? e($activity['duration_seconds']) . 's' : '--'; ?></td>
                             <td><?php echo e($activity['created_at']); ?></td>
                             <td>
-                                <?php if (!empty($activity['shortcut_url'])): ?>
-                                    <a class="text-button small" href="<?php echo e(url_path($activity['shortcut_url'])); ?>">View</a>
-                                <?php else: ?>
-                                    <a class="text-button small" href="<?php echo e(url_path('activity.php?id=' . $activity['activity_id'])); ?>">View</a>
-                                <?php endif; ?>
+                                <a class="text-button small" href="<?= e(url_path('activity.php?id='.(int)$activity['activity_id'].($viewingOtherProfile?'&profile_id='.$profileUserId:''))) ?>">View</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

@@ -1,10 +1,24 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/activity-record.php';
 
 if (!is_logged_in()) {
     redirect_to('account.php');
 }
 
+$viewer = current_user();
+if (!$viewer) redirect_to('account.php');
+$ownerId = (int)$viewer['user_id'];
+$profileId = (int)($_GET['profile_id'] ?? 0);
+if ($profileId > 0 && normalize_role($viewer['role'] ?? '') === 'ADMIN') $ownerId = $profileId;
+$fromHistory = ($_GET['from'] ?? '') === 'history' && $ownerId === (int)$viewer['user_id'];
+$backRoute = 'account.php' . ($ownerId !== (int)$viewer['user_id'] ? '?profile_id='.$ownerId : '') . '#profile-activity';
+if ($fromHistory) {
+    $game = is_string($_GET['game'] ?? null) ? $_GET['game'] : '';
+    if (!in_array($game,['song_rhythm','recognition','identify','car_race'],true)) $game = '';
+    $backRoute = 'game-history.php?' . http_build_query(['game'=>$game,'page'=>max(1,min(10000,(int)($_GET['page'] ?? 1)))]);
+}
+$backLabel = $fromHistory ? 'Back to History' : 'Back to Account';
 $activityId = (int) ($_GET['id'] ?? 0);
 $activity = null;
 $summary = [];
@@ -23,15 +37,16 @@ if ($activityId <= 0) {
         );
         $stmt->execute([
             'activity_id' => $activityId,
-            'user_id' => (int) $_SESSION['user_id'],
+            'user_id' => $ownerId,
         ]);
         $activity = $stmt->fetch();
 
         if (!$activity) {
             $activityError = 'Activity not found.';
         } else {
-            $summary = json_decode($activity['summary_json'] ?: '[]', true) ?: [];
-            $details = json_decode($activity['detail_json'] ?: '[]', true) ?: [];
+            $activity = activity_record($activity);
+            $summary = $activity['summary_json'];
+            $details = $activity['detail_json'];
         }
     } catch (Throwable $exception) {
         $activityError = 'Activity data could not be loaded.';
@@ -47,14 +62,14 @@ include __DIR__ . '/includes/header.php';
 <div class="account-page-content">
     <?php if ($activityError): ?>
         <div class="alert error"><?php echo e($activityError); ?></div>
-        <a class="text-button" href="<?php echo e(url_path('account.php')); ?>">Back to Account</a>
+        <a class="text-button" href="<?php echo e(url_path($backRoute)); ?>"><?php echo e($backLabel); ?></a>
     <?php else: ?>
         <div class="account-header">
             <div>
                 <p class="eyebrow"><?php echo e(str_replace('_', ' ', $activity['activity_type'])); ?></p>
                 <h2><?php echo e($activity['title']); ?></h2>
             </div>
-            <a class="text-button" href="<?php echo e(url_path($activity['shortcut_url'] ?: 'account.php')); ?>">Open Mode</a>
+            <?php if ($activity['shortcut_url'] && $ownerId === (int)$viewer['user_id']): ?><a class="text-button" href="<?php echo e(url_path($activity['shortcut_url'])); ?>">Open Mode</a><?php endif; ?>
         </div>
 
         <div class="card-grid account-summary">
@@ -76,6 +91,7 @@ include __DIR__ . '/includes/header.php';
             </div>
         </div>
 
+        <?php if (!$summary && !$details): ?><p class="empty-state">No additional details were recorded for this activity.</p><?php endif; ?>
         <?php if ($summary): ?>
             <section class="data-section">
                 <h2>Round Summary</h2>
@@ -84,7 +100,7 @@ include __DIR__ . '/includes/header.php';
                         <?php foreach ($summary as $key => $value): ?>
                             <tr>
                                 <th><?php echo e(ucwords(str_replace('_', ' ', $key))); ?></th>
-                                <td><?php echo e(is_array($value) ? json_encode($value) : $value); ?></td>
+                                <td><?php echo e(activity_display_value($value)); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -105,11 +121,11 @@ include __DIR__ . '/includes/header.php';
                         </tr>
                     </thead>
                     <tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="Activity details">
-                        <?php foreach (array_slice($details['attempts'], 0, 50) as $index => $attempt): ?>
+                        <?php foreach (array_slice($details['attempts'], 0, 50) as $index => $attempt): if (!is_array($attempt)) continue; ?>
                             <tr>
                                 <td><?php echo e($index + 1); ?></td>
-                                <td><?php echo e($attempt['expected'] ?? '--'); ?></td>
-                                <td><?php echo e($attempt['chosen'] ?? '--'); ?></td>
+                                <td><?php echo e(activity_display_value($attempt['expected'] ?? null)); ?></td>
+                                <td><?php echo e(activity_display_value($attempt['chosen'] ?? null)); ?></td>
                                 <td><?php echo !empty($attempt['correct']) ? 'Correct' : 'Wrong'; ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -130,11 +146,11 @@ include __DIR__ . '/includes/header.php';
                         </tr>
                     </thead>
                     <tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="Activity details">
-                        <?php foreach (array_slice($details['mistakes'], 0, 50) as $index => $mistake): ?>
+                        <?php foreach (array_slice($details['mistakes'], 0, 50) as $index => $mistake): if (!is_array($mistake)) continue; ?>
                             <tr>
                                 <td><?php echo e($index + 1); ?></td>
-                                <td><?php echo e(is_array($mistake['expected'] ?? null) ? implode(', ', $mistake['expected']) : ($mistake['expected'] ?? '--')); ?></td>
-                                <td><?php echo e($mistake['pressed'] ?? '--'); ?></td>
+                                <td><?php echo e(activity_display_value($mistake['expected'] ?? null)); ?></td>
+                                <td><?php echo e(activity_display_value($mistake['pressed'] ?? null)); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -156,12 +172,12 @@ include __DIR__ . '/includes/header.php';
                         </tr>
                     </thead>
                     <tbody data-psm-paginate="10" data-psm-item="tr" data-psm-label="Activity details">
-                        <?php foreach (array_slice($details['analysis'], 0, 50) as $index => $event): ?>
+                        <?php foreach (array_slice($details['analysis'], 0, 50) as $index => $event): if (!is_array($event)) continue; ?>
                             <tr>
                                 <td><?php echo e($index + 1); ?></td>
-                                <td><?php echo e($event['expectedMidi'] ?? '--'); ?></td>
-                                <td><?php echo e($event['pressedMidi'] ?? '--'); ?></td>
-                                <td><?php echo e($event['timingDeltaMs'] ?? '--'); ?>ms</td>
+                                <td><?php echo e(activity_display_value($event['expectedMidi'] ?? null)); ?></td>
+                                <td><?php echo e(activity_display_value($event['pressedMidi'] ?? null)); ?></td>
+                                <td><?php echo e(isset($event['timingDeltaMs']) && is_numeric($event['timingDeltaMs']) ? $event['timingDeltaMs'].'ms' : '—'); ?></td>
                                 <td><?php echo !empty($event['correct']) ? 'Correct' : 'Wrong'; ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -171,8 +187,8 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
 
         <p class="activity-actions">
-            <a class="text-button" href="<?php echo e(url_path('account.php')); ?>">Back to Account</a>
-            <a class="text-button" href="<?php echo e(url_path($activity['shortcut_url'] ?: 'account.php')); ?>">Open Mode</a>
+            <a class="text-button" href="<?php echo e(url_path($backRoute)); ?>"><?php echo e($backLabel); ?></a>
+            <?php if ($activity['shortcut_url'] && $ownerId === (int)$viewer['user_id']): ?><a class="text-button" href="<?php echo e(url_path($activity['shortcut_url'])); ?>">Open Mode</a><?php endif; ?>
         </p>
     <?php endif; ?>
 </div>

@@ -55,11 +55,26 @@ window.PSM_CONFIG = {
 $navPage = basename($_SERVER['PHP_SELF'] ?? '');
 $navRole = normalize_role($currentUser['role'] ?? 'GUEST');
 $workspace = 'discover';
-if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'courses.php', 'course-requests.php', 'course-request-schedule.php', 'teacher-availability.php', 'users.php'], true) || ($navPage === 'account.php' && $currentUser)) {
+if (in_array($navPage, ['manage.php', 'schedule.php', 'transactions.php', 'courses.php', 'course-requests.php', 'course-request-schedule.php', 'teacher-availability.php', 'users.php'], true)) {
     $workspace = 'manage';
 } elseif (in_array($navPage, ['studio.php', 'tutorial.php', 'lesson.php', 'custom-tutorials.php', 'custom-tutorial.php', 'tutorial-builder.php', 'songs.php', 'my-songs.php', 'shop.php', 'piano.php', 'game.php', 'pre-play.php', 'play.php', 'car_race.php', 'note-recognition.php', 'key-and-note.php', 'rankings.php', 'game-history.php'], true)) {
     $workspace = 'studio';
 }
+// Account and activity detail are shared pages, not workspace switches.
+if ($currentUser && in_array($navPage,['account.php','activity.php'],true)) {
+    $requestedWorkspace = $_GET['workspace'] ?? null;
+    $savedWorkspace = $_SESSION['psm_active_workspace'] ?? 'manage';
+    if ($navPage === 'activity.php' && ($_GET['from'] ?? '') === 'history') {
+        $workspace = 'studio';
+    } elseif (is_string($requestedWorkspace) && in_array($requestedWorkspace,['discover','manage','studio'],true)) {
+        $workspace = $requestedWorkspace;
+    } elseif (is_string($savedWorkspace) && in_array($savedWorkspace,['discover','manage','studio'],true)) {
+        $workspace = $savedWorkspace;
+    } else {
+        $workspace = 'manage';
+    }
+}
+if ($currentUser) $_SESSION['psm_active_workspace'] = $workspace;
 $workspaceLinks = [
     'discover' => [
         ['label' => 'Home', 'path' => 'index.php', 'pages' => ['index.php']],
@@ -77,7 +92,7 @@ $workspaceLinks = [
         ['label' => 'Songs', 'path' => 'songs.php', 'pages' => ['songs.php']],
         ['label' => 'Piano', 'path' => 'piano.php', 'pages' => ['piano.php']],
         ['label' => 'Games', 'path' => 'game.php', 'pages' => ['game.php', 'pre-play.php', 'play.php', 'car_race.php', 'note-recognition.php', 'key-and-note.php']],
-        ['label' => 'History', 'path' => 'game-history.php', 'pages' => ['game-history.php']],
+        ['label' => 'History', 'path' => 'game-history.php', 'pages' => $navPage === 'activity.php' && ($_GET['from'] ?? '') === 'history' ? ['game-history.php','activity.php'] : ['game-history.php']],
         ['label' => 'Rankings', 'path' => 'rankings.php', 'pages' => ['rankings.php']],
     ],
 ];
@@ -131,7 +146,7 @@ $navStudio=$workspace==='studio'?StudioProgress::snapshot():null;
             <a class="account-nav-link studio-shop-nav<?= $navPage==='shop.php'?' active':'' ?><?= $navShopLocked?' studio-nav-locked':'' ?>" href="<?= e(url_path('shop.php')) ?>" title="<?= e($navShopLabel) ?>" aria-label="<?= e($navShopLabel) ?>" <?= $navPage==='shop.php'?'aria-current="page"':'' ?> <?= $navShopLocked?studio_gate_attrs($navShopGate,'Shop locked'):'' ?>><?= psm_icon($navShopLocked?'lock':'shop') ?><span>Shop</span></a>
         <?php endif; ?>
         <?php if ($currentUser): ?>
-            <a href="<?= e(url_path('account.php')) ?>" class="account-nav-link<?= $navPage === 'account.php' ? ' active' : '' ?>">Account</a>
+            <a href="<?= e(url_path('account.php?workspace='.$workspace)) ?>" class="account-nav-link<?= $navPage === 'account.php' ? ' active' : '' ?>">Account</a>
             <a href="<?= e(url_path('logout.php')) ?>" class="account-nav-link logout-nav-link" data-logout-confirm>Log out</a>
         <?php else: ?>
             <a href="<?= e(url_path('account.php?mode=login')) ?>" class="account-nav-link">Log in</a>
@@ -220,7 +235,7 @@ if (!$_ufw_hide):
             <a href="<?= BASE_URL ?>index.php" class="ufw-action-btn">
                 <span class="ufw-icon"><?= psm_icon('home') ?></span> Home
             </a>
-            <a href="<?= BASE_URL ?>account.php" class="ufw-action-btn">
+            <a href="<?= e(url_path('account.php?workspace='.$workspace)) ?>" class="ufw-action-btn">
                 <span class="ufw-icon"><?= psm_icon('user') ?></span> My Profile
             </a>
             <a href="<?= BASE_URL ?>tutorial.php" class="ufw-action-btn">
