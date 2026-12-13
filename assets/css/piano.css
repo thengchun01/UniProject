@@ -2463,7 +2463,7 @@ html:has(.studio-game-pause[open]), body:has(.studio-game-pause[open]) { overflo
 .history-game-filters a { border:1px solid var(--studio-border); border-radius:8px; padding:8px 12px; color:var(--studio-muted); background:var(--studio-panel); font-weight:650; font-size:.875rem; text-decoration:none; }
 .history-game-filters a.active { color:var(--studio-accent); border-color:var(--studio-accent); background:var(--studio-panel-2); }
 .history-results { display:grid; gap:10px; }
-.history-result { display:grid; grid-template-columns:minmax(0,2fr) auto repeat(4,minmax(70px,1fr)); gap:16px; align-items:center; border:1px solid var(--studio-border); border-radius:12px; background:var(--studio-panel); padding:16px; }
+.history-result { display:grid; grid-template-columns:minmax(0,2fr) auto repeat(4,minmax(58px,1fr)) auto; gap:12px; align-items:center; border:1px solid var(--studio-border); border-radius:12px; background:var(--studio-panel); padding:16px; }
 .history-game-name { display:flex; align-items:center; gap:10px; min-width:0; }
 .history-game-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:10px; background:var(--studio-panel-2); color:var(--studio-accent); flex:none; }
 .history-game-icon .psm-icon { width:22px; height:22px; }
@@ -2474,12 +2474,14 @@ html:has(.studio-game-pause[open]), body:has(.studio-game-pause[open]) { overflo
 .history-game-stat { display:grid; gap:4px; min-width:0; }
 .history-game-stat strong { font-size:1.05rem; font-variant-numeric:tabular-nums; color:var(--studio-text); overflow-wrap:anywhere; }
 .history-game-tokens strong { color:var(--studio-accent); }
+.history-view-detail { justify-self:end; white-space:nowrap; }
 .history-note { font-size:.8rem; color:var(--studio-muted); margin-top:16px; }
 .history-pagination { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:20px; }
 @media(max-width:720px) {
     .history-result { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
     .history-game-name { grid-column:span 3; }
     .history-game-grade { justify-self:end; }
+    .history-view-detail { grid-column:1/-1; }
 }
 @media(max-width:480px) {
     .round-difficulty-grid { grid-template-columns:1fr; gap:8px; }
