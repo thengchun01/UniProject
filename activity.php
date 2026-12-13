@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/activity-record.php';
+require_once __DIR__ . '/includes/game-results.php';
 
 if (!is_logged_in()) {
     redirect_to('account.php');
@@ -58,6 +59,9 @@ if ($activityId <= 0) {
 include __DIR__ . '/includes/header.php';
 ?>
 
+<?php if (!$activityError && !empty($activity['game_key'])): ?>
+    <?php include __DIR__.'/includes/games/saved-result.php'; ?>
+<?php else: ?>
 <h1 class="section-title">Activity Detail</h1>
 <div class="account-page-content">
     <?php if ($activityError): ?>
@@ -192,5 +196,6 @@ include __DIR__ . '/includes/header.php';
         </p>
     <?php endif; ?>
 </div>
+<?php endif; ?>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

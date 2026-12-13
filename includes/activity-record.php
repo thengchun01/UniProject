@@ -27,12 +27,22 @@ function activity_record(array $row): array
         $key = is_string($mode) ? (explode(':',$mode)[1] ?? '') : '';
         $key = ['note_recognition'=>'recognition','car-race'=>'car_race'][$key] ?? $key;
     }
+    if (!isset($routes[$key])) {
+        $legacy = strtolower(trim((string)$title));
+        $key = [
+            'note recognition'=>'recognition','game: note recognition'=>'recognition','recognition'=>'recognition',
+            'key and note'=>'identify','game: key and note'=>'identify','identify'=>'identify','identify note'=>'identify','game: identify note'=>'identify',
+            'car race'=>'car_race','game: car race'=>'car_race','piano race'=>'car_race','game: piano race'=>'car_race'
+        ][$legacy] ?? '';
+    }
     $route = $type === 'PIANO_PLAY' ? 'pre-play.php?from=game' : ($type === 'GAME' ? ($routes[$key] ?? 'game.php') : null);
     return array_merge($row, [
         'title'=>$title,'activity_type'=>$type,'score'=>$score,
         'accuracy'=>activity_number($attr['accuracy'] ?? $row['accuracy'] ?? $summary['accuracy'] ?? null),
         'duration_seconds'=>activity_number($attr['duration_seconds'] ?? $row['duration_seconds'] ?? null),
         'summary_json'=>$summary,'detail_json'=>$details,'shortcut_url'=>$route,
+        'game_key'=>$type === 'PIANO_PLAY' ? 'song_rhythm' : ($type === 'GAME' && isset($routes[$key]) ? $key : ''),
+        'normalized_score'=>activity_number($attr['score'] ?? $row['score'] ?? $summary['score'] ?? null),
         'created_at'=>$row['created_at'] ?? '',
     ]);
 }

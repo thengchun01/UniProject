@@ -2594,3 +2594,17 @@ html[data-theme="dark"] .ranking-place[data-place="3"] { color:#e5a77d; }
 #piano-app .piano-history-pagination .btn .psm-icon{width:16px;height:16px;flex:none}
 .history-page-gap{color:var(--studio-muted);font-size:12px;padding:0 2px}
 @media(max-width:480px){#piano-app .piano-history-pagination{gap:5px}#piano-app .piano-history-pagination>button span{display:none}#piano-app .piano-history-pagination>button{min-width:36px}}
+
+/* Archived game results reuse the live game result components without a game canvas. */
+.saved-game-result .game-end-card { width:min(100%,600px); box-sizing:border-box; }
+.saved-game-result .game-end-card .round-report { margin-bottom:18px; }
+.saved-game-result .game-end-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.saved-game-result .saved-race-overlay { position:relative; inset:auto; transform:none; width:min(100%,520px); margin:0 auto; box-sizing:border-box; padding:24px; }
+.saved-game-result .saved-race-overlay .overlay-result { width:100%; box-sizing:border-box; padding:16px; }
+.saved-game-result .saved-race-overlay .round-report { margin-bottom:18px; }
+.saved-game-result .saved-race-overlay .btn-race-restart { text-decoration:none; }
+.saved-result-actions { margin-top:16px; }
+.saved-result-note { text-align:center; }
+.saved-result-details { margin-top:18px; overflow-x:auto; }
+.saved-result-details summary { cursor:pointer; font-weight:700; }
+.saved-result-details td { overflow-wrap:anywhere; white-space:normal; }
