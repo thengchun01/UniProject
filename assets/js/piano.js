@@ -389,6 +389,7 @@
                 key.appendChild(label);
             }
 
+            if (options.readOnly) { wrapper.appendChild(key); continue; }
             key.addEventListener("mousedown", async event => {
                 if (event.button !== 0) return;
                 event.preventDefault();
@@ -419,7 +420,7 @@
 
         container.appendChild(wrapper);
 
-        if (IS_TOUCH && !container.dataset.touchBound) {
+        if (!options.readOnly && IS_TOUCH && !container.dataset.touchBound) {
             container.dataset.touchBound = "1";
             container.addEventListener("contextmenu", event => event.preventDefault());
             container.addEventListener("touchstart", async event => {
@@ -549,6 +550,57 @@
 
             currentX += staveWidth;
         });
+    }
+
+    function paintSharedFallingNotes(canvas, notes, time, options) {
+        const {keyboard,lookAhead=4,fold=false,includeNote=()=>true,getEntry=()=>undefined,isExpected=()=>true}=options;
+        const fallingColors=["#8b5cf6","#6366f1","#8b5cf6","#6366f1","#a855f7","#4f46e5"];
+        const gradeColors={perfect:"#16a34a",great:"#0891b2",good:"#65a30d",poor:"#d97706",miss:"#dc2626",extra:"#dc2626"};
+        const field=canvas.getBoundingClientRect(),width=field.width,height=field.height;
+        if(width<1||height<1)return;
+        const dpr=Math.min(2,window.devicePixelRatio||1);
+        if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+            canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+        }
+        const ctx=canvas.getContext("2d");if(!ctx)return;
+        ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+        const keys=new Map(),keyboardRect=keyboard?.getBoundingClientRect();
+        const keyLeft=keyboardRect?Math.max(0,keyboardRect.left-field.left+44):0;
+        const keyRight=keyboardRect?Math.min(width,keyboardRect.right-field.left-44):width;
+        const hitY=height-3,pps=(height-12)/lookAhead;
+        const dark=document.documentElement.dataset.theme==="dark";
+        // Measure the actual DOM keys, including scroll, black-key widths and octave fold.
+        for(const key of keyboard?.querySelectorAll(".key[data-midi]")||[]){
+            const r=key.getBoundingClientRect(),x=r.left-field.left;
+            if(x+r.width<=keyLeft||x>=keyRight)continue;
+            keys.set(Number(key.dataset.midi),{x,w:r.width,black:key.classList.contains("key-black")});
+        }
+        ctx.save();ctx.beginPath();ctx.rect(keyLeft,0,Math.max(0,keyRight-keyLeft),height);ctx.clip();
+        keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
+        // Notes fall toward the strike line. Duration is the length of each bar.
+        {
+            for(const n of notes){
+                if(n.time>time+lookAhead+.1)break;
+                if(n.time+n.duration<time-.04)continue;
+                if(!includeNote(n))continue;
+                const midi=fold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
+                const entry=getEntry(n);
+                const expected=time>=n.time-.25&&time<n.time+n.duration&&isExpected(entry);
+                const pressed=entry?.status==="held"||entry?.result?.correct;
+                const y=hitY-(n.time-time)*pps;
+                const bottom=Math.min(hitY,y),top=y-Math.max(10,n.duration*pps);
+                if(bottom<0||top>height)continue;
+                const drawTop=Math.max(0,top),h=Math.max(2,bottom-drawTop);
+                const w=Math.max(4,k.w*(k.black?.76:.69)),x=k.x+(k.w-w)/2;
+                ctx.fillStyle=gradeColors[entry?.result?.grade||entry?.grade]||(expected?"#eab308":fallingColors[(n.trackIndex||0)%fallingColors.length]);
+                ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,drawTop,w,h,Math.min(4,h/2,w/2));else ctx.rect(x,drawTop,w,h);ctx.fill();
+                if(pressed){ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.5;ctx.stroke();}
+                if(h>=18&&w>=19){ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(midiName(n.midi),x+w/2,drawTop+13,w-2);
+                    if(h>=34&&w>=28&&entry?.grade)ctx.fillText(entry.grade.charAt(0).toUpperCase()+entry.grade.slice(1),x+w/2,drawTop+25,w-2);
+                }
+            }
+        }
+        ctx.strokeStyle="#eab308";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(keyLeft,hitY);ctx.lineTo(keyRight,hitY);ctx.stroke();ctx.restore();
     }
 
     function initPianoPage() {
@@ -738,51 +790,12 @@
             paintFallingNotes(fallingCanvas, falling.notes, time, false);
         }
         function paintFallingNotes(canvas, notes, time, replay) {
-            const field=canvas.getBoundingClientRect(),width=field.width,height=field.height;
-            if(width<1||height<1)return;
-            const dpr=Math.min(2,window.devicePixelRatio||1);
-            if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
-                canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-            }
-            const ctx=canvas.getContext("2d");if(!ctx)return;
-            ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
-            const keys=new Map(),keyboardRect=ui.keyboard?.getBoundingClientRect();
-            const keyLeft=keyboardRect?Math.max(0,keyboardRect.left-field.left+44):0;
-            const keyRight=keyboardRect?Math.min(width,keyboardRect.right-field.left-44):width;
-            const hitY=height-3,pps=(height-12)/falling.lookAhead;
-            const dark=document.documentElement.dataset.theme==="dark";
-            // Measure the actual DOM keys, including scroll, black-key widths and octave fold.
-            for(const key of ui.keyboard?.querySelectorAll(".key[data-midi]")||[]){
-                const r=key.getBoundingClientRect(),x=r.left-field.left;
-                if(x+r.width<=keyLeft||x>=keyRight)continue;
-                keys.set(Number(key.dataset.midi),{x,w:r.width,black:key.classList.contains("key-black")});
-            }
-            ctx.save();ctx.beginPath();ctx.rect(keyLeft,0,Math.max(0,keyRight-keyLeft),height);ctx.clip();
-            keys.forEach(k=>{if(k.black)return;ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(k.x,0,k.w,height);ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(17,24,39,.10)";ctx.beginPath();ctx.moveTo(k.x,0);ctx.lineTo(k.x,height);ctx.stroke();});
-            // Notes fall toward the strike line. Duration is the length of each bar.
-            {
-                for(const n of notes){
-                    if(n.time>time+falling.lookAhead+.1)break;
-                    if(n.time+n.duration<time-.04)continue;
-                    if(isPracticeMode()&&practiceLoop.enabled&&!isInPracticeLoop(n))continue;
-                    const midi=state.octaveFold?60+n.midi%12:n.midi,k=keys.get(midi);if(!k)continue;
-                    const entry=replay ? undefined : rhythm.judge?.bySource.get(n);
-                    const expected=time>=n.time-.25&&time<n.time+n.duration&&(!rhythm.waitClock||rhythm.waitClock.currentGroup()?.entries.has(entry));
-                    const pressed=entry?.status==="held"||entry?.result?.correct;
-                    const y=hitY-(n.time-time)*pps;
-                    const bottom=Math.min(hitY,y),top=y-Math.max(10,n.duration*pps);
-                    if(bottom<0||top>height)continue;
-                    const drawTop=Math.max(0,top),h=Math.max(2,bottom-drawTop);
-                    const w=Math.max(4,k.w*(k.black?.76:.69)),x=k.x+(k.w-w)/2;
-                    ctx.fillStyle=gradeColor(entry,expected?"#eab308":fallingColors[(n.trackIndex||0)%fallingColors.length]);
-                    ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,drawTop,w,h,Math.min(4,h/2,w/2));else ctx.rect(x,drawTop,w,h);ctx.fill();
-                    if(pressed){ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.5;ctx.stroke();}
-                    if(h>=18&&w>=19){ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(midiName(n.midi),x+w/2,drawTop+13,w-2);
-                        if(h>=34&&w>=28&&entry?.grade)ctx.fillText(gradeLabel(entry.grade),x+w/2,drawTop+25,w-2);
-                    }
-                }
-            }
-            ctx.strokeStyle="#eab308";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(keyLeft,hitY);ctx.lineTo(keyRight,hitY);ctx.stroke();ctx.restore();
+            paintSharedFallingNotes(canvas,notes,time,{
+                keyboard:ui.keyboard,lookAhead:falling.lookAhead,fold:state.octaveFold,
+                includeNote:n=>!(isPracticeMode()&&practiceLoop.enabled&&!isInPracticeLoop(n)),
+                getEntry:n=>replay?undefined:rhythm.judge?.bySource.get(n),
+                isExpected:entry=>!rhythm.waitClock||rhythm.waitClock.currentGroup()?.entries.has(entry)
+            });
         }
 
         function isPracticeMode() {
@@ -3646,23 +3659,37 @@
             playhead=$("saved-replay-playhead"), status=$("saved-replay-status");
         let time=0, playing=false, starting=false, frame=0, generation=0, origin=0, next=0, renderedSheet=false;
         const active=new Map(), sheetMap=[];
-        const white = midi => ![1,3,6,8,10].includes(midi%12);
-        const low=Math.max(0,Math.min(60,Math.floor(notes.reduce((n,x)=>Math.min(n,x.midi),127)/12)*12));
-        const high=Math.min(127,Math.max(71,Math.floor(notes.reduce((n,x)=>Math.max(n,x.midi),0)/12)*12+11));
-        const whiteKeys=[],blackKeys=[];
-        for(let m=low;m<=high;m++) {
-            if(white(m))whiteKeys.push({midi:m,slot:whiteKeys.length});
-            else blackKeys.push({midi:m,slot:whiteKeys.length});
+        const keyboard=$("saved-replay-keyboard"), left=$("saved-replay-left"), right=$("saved-replay-right");
+        syncKeySizing();
+        createPianoKeys(keyboard,{start:START_NOTE,end:END_NOTE,showLabels:true,readOnly:true});
+        const keys=new Map(Array.from(keyboard.querySelectorAll(".key[data-midi]"),k=>[Number(k.dataset.midi),k]));
+        function centerKey(midi) {
+            const key=keys.get(midi);if(!key)return;
+            keyboard.scrollLeft=Math.max(0,key.offsetLeft-keyboard.clientWidth/2);
         }
+        function updateScrollLimits() {
+            left.classList.toggle("at-limit",keyboard.scrollLeft<=2);
+            right.classList.toggle("at-limit",keyboard.scrollLeft>=keyboard.scrollWidth-keyboard.clientWidth-2);
+        }
+        function scrollKeyboard(direction) {
+            keyboard.scrollBy({left:direction*Math.max(120,keyboard.clientWidth*.65),behavior:"smooth"});
+        }
+        left.addEventListener("click",()=>scrollKeyboard(-1));
+        right.addEventListener("click",()=>scrollKeyboard(1));
+        keyboard.addEventListener("scroll",()=>{updateScrollLimits();draw();},{passive:true});
+        centerKey(notes[0].midi);
+        updateScrollLimits();
         function stopSound(midi) {
             if(synth)try{synth.triggerRelease(midiName(midi),Tone.now());}catch{}
             active.delete(midi);
+            keys.get(midi)?.classList.remove("active-key");
         }
         function release() { for(const midi of [...active.keys()])stopSound(midi); }
         function sound(n) {
             if(active.has(n.midi))stopSound(n.midi);
             if(synth)try{synth.triggerAttack(n.name,Tone.now(),n.velocity/127);}catch{}
             active.set(n.midi,n.time+n.duration);
+            keys.get(n.midi)?.classList.add("active-key");
         }
         function resetCursor(restore=false) {
             next=0;
@@ -3673,34 +3700,7 @@
         }
         function draw() {
             if(canvas.parentElement.hidden)return;
-            const rect=canvas.getBoundingClientRect(), w=rect.width,h=rect.height;
-            if(w<1||h<1)return;
-            const dpr=Math.min(2,window.devicePixelRatio||1);
-            if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
-            const ctx=canvas.getContext("2d");if(!ctx)return;
-            ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-            const keyH=Math.min(48,h*.2),strike=h-keyH,kw=w/Math.max(1,whiteKeys.length),pps=Math.max(1,(strike-8)/3);
-            const dark=document.documentElement.dataset.theme==="dark", geometry=new Map();
-            for(const k of whiteKeys) {
-                const x=k.slot*kw;geometry.set(k.midi,{x,w:kw,black:false});
-                ctx.fillStyle=dark?"rgba(255,255,255,.035)":"rgba(17,24,39,.025)";ctx.fillRect(x,0,kw,strike);
-                ctx.strokeStyle=dark?"rgba(255,255,255,.12)":"rgba(17,24,39,.12)";ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,strike);ctx.stroke();
-            }
-            for(const k of blackKeys)geometry.set(k.midi,{x:k.slot*kw-kw*.31,w:kw*.62,black:true});
-            ctx.save();ctx.beginPath();ctx.rect(0,0,w,strike);ctx.clip();
-            for(const n of notes) {
-                if(n.time>time+3.1)break;
-                if(n.time+n.duration<time)continue;
-                const k=geometry.get(n.midi);if(!k)continue;
-                const y=strike-(n.time-time)*pps,top=y-Math.max(4,n.duration*pps),bottom=Math.min(strike,y);
-                if(bottom<=0||top>=strike)continue;
-                ctx.fillStyle=n.time<=time&&time<n.time+n.duration?"#eab308":"#8b5cf6";
-                ctx.fillRect(k.x+k.w*.15,Math.max(0,top),k.w*.7,Math.max(1,bottom-Math.max(0,top)));
-            }
-            ctx.restore();
-            const held = new Set(notes.filter(n=>n.time<=time&&time<n.time+n.duration).map(n=>n.midi));
-            for(const k of whiteKeys){ctx.fillStyle=held.has(k.midi)?"#eab308":"#f8fafc";ctx.fillRect(k.slot*kw,strike,Math.max(1,kw-1),keyH);ctx.strokeStyle="#64748b";ctx.strokeRect(k.slot*kw,strike,Math.max(1,kw-1),keyH);}
-            for(const k of blackKeys){const g=geometry.get(k.midi);ctx.fillStyle=held.has(k.midi)?"#eab308":"#111827";ctx.fillRect(g.x,strike,g.w,keyH*.62);}
+            paintSharedFallingNotes(canvas,notes,time,{keyboard,lookAhead:4});
         }
         function update() {
             progress.value=String(duration?100*time/duration:0);
@@ -3764,7 +3764,8 @@
         }
         window.addEventListener("pagehide",pause);
         document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
-        if(window.ResizeObserver)new ResizeObserver(draw).observe(canvas.parentElement);
+        if(window.ResizeObserver){const observer=new ResizeObserver(()=>{updateScrollLimits();draw();});observer.observe(canvas.parentElement);observer.observe(keyboard);}
+        requestAnimationFrame(()=>{centerKey(notes[0].midi);updateScrollLimits();draw();});
         update();
     }
 

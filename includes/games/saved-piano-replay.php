@@ -32,11 +32,18 @@ $replayPayload = ['events'=>$replayEvents,'analysis'=>$replayAnalysis,'duration_
             </div>
         </div>
         <label>Replay view <select id="saved-replay-view"><option value="falling">Falling notes</option><option value="sheet">Sheet music</option></select></label>
-        <div class="falling-note-field replay-note-field saved-replay-field"><canvas id="saved-replay-falling" aria-label="Recorded falling notes and piano keys"></canvas></div>
+        <div class="falling-note-field replay-note-field"><canvas id="saved-replay-falling" aria-label="Recorded falling notes"></canvas></div>
         <div class="history-replay-sheet" id="saved-replay-sheet" hidden>
             <div class="history-replay-sheet-scroll" id="saved-replay-sheet-scroll">
                 <div class="playhead history-replay-playhead" id="saved-replay-playhead" hidden></div>
                 <div id="saved-replay-staff"></div>
+            </div>
+        </div>
+        <div class="piano-wrapper saved-replay-piano">
+            <div class="piano-keys-area">
+                <button class="scroll-zone scroll-zone-left" id="saved-replay-left" type="button" aria-label="Scroll piano left">&lt;</button>
+                <div class="piano-container" id="saved-replay-keyboard" aria-label="Recorded piano keys"></div>
+                <button class="scroll-zone scroll-zone-right" id="saved-replay-right" type="button" aria-label="Scroll piano right">&gt;</button>
             </div>
         </div>
         <p class="history-note">Hear the notes you actually played, including wrong and extra notes. The sheet view shows the recorded input as approximate notation.</p>

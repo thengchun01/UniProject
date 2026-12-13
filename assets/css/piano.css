@@ -2611,7 +2611,9 @@ html[data-theme="dark"] .ranking-place[data-place="3"] { color:#e5a77d; }
 
 /* Archived Song Rhythm replay: same transport and notation styling as Piano. */
 .saved-piano-replay { margin-top:16px; }
-.saved-piano-replay .saved-replay-field { min-height:clamp(220px,35vh,420px); border:1px solid var(--studio-border); border-radius:8px; overflow:hidden; }
+.saved-piano-replay .saved-replay-piano { height:calc(var(--piano-h) - 48px); min-height:120px; }
+.saved-piano-replay .piano-container { touch-action:pan-x; }
+.saved-piano-replay .key { cursor:default; pointer-events:none; }
 .saved-piano-replay .history-replay-sheet-scroll { position:relative; }
 #saved-replay-staff { min-width:max-content; }
 .saved-piano-replay [hidden] { display:none !important; }
