@@ -132,13 +132,16 @@ const ctx    = canvas.getContext('2d');
 
 function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
-    const W   = canvas.parentElement.clientWidth;
-    const H   = 160;
-    canvas.width  = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width  = W + 'px';
+    const W   = Math.max(1, canvas.parentElement.clientWidth);
+    const H   = Math.max(160, canvas.parentElement.clientHeight);
+    const pixelsWide = Math.round(W * dpr), pixelsHigh = Math.round(H * dpr);
+    if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+        canvas.width = pixelsWide;
+        canvas.height = pixelsHigh;
+    }
+    canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return [W, H];
 }
 
@@ -671,7 +674,7 @@ function beginRace() {
 
     gamePaused = false;
     gameRunning = true;
-    StudioRound.centerPane(document.querySelector('.race-page'));
+    StudioRound.focusPiano(document.querySelector('.race-page'));
     document.getElementById("race-pause").disabled = false;
     lastTs = performance.now();
     animId = requestAnimationFrame(frame);
@@ -724,7 +727,9 @@ function pause() {
     StudioRound.pause({
         resume() {
             raceStartedAt += Date.now() - pausedAt;
-            gamePaused = false; gameRunning = true; lastTs = performance.now();
+            gamePaused = false; gameRunning = true;
+            StudioRound.focusPiano(document.querySelector('.race-page'));
+            lastTs = performance.now();
             animId = requestAnimationFrame(frame);
         },
         restart,

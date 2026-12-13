@@ -1606,6 +1606,7 @@
         function resumeScoredPlay(){
             if (resumeFrame) { cancelResumeCountdown(); return; }
             if (rhythm.pausedAt === null || !state.playSessionActive) return;
+            if (root.dataset.standalonePlay === "1") window.StudioRound?.focusPiano(root);
             const deadline = performance.now() + 3000;
             const display = $("round-countdown");
             function count() {
@@ -2152,6 +2153,7 @@
             updateTrainSeekLock();
             updateLivePlayStats();
             setElementText(ui.dispMode, "Play Session");
+            if (root.dataset.standalonePlay === "1") window.StudioRound?.focusPiano(root);
             startRhythm(0,true);
         }
 
@@ -2233,6 +2235,7 @@
             setElementText(ui.dispMode, "Play Complete");
             switchTab("analysis");
             if (session) openHistoryReplay(session);
+            if (root.dataset.standalonePlay === "1") $("view-analysis")?.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
         }
 
         function buildAnalysis(){
@@ -3558,7 +3561,7 @@
             index = solved = misses = 0; attempts = [];
             active = true; paused = false; started = Date.now();
             show(el("settings"), false); show(el("end"), false); show(el("active"), true);
-            showCard(); StudioRound.centerPane(el("active")); timer = setInterval(updateTimer, 200);
+            showCard(); StudioRound.focusPiano(el("active")); timer = setInterval(updateTimer, 200);
         }
         function start() {
             initAudio().catch(() => {});
@@ -3574,6 +3577,7 @@
                 resume() {
                     const delay = Date.now()-pausedAt;
                     started += delay; cardStarted += delay; paused = false;
+                    StudioRound.focusPiano(el("active"));
                     if (answered) advance = setTimeout(nextCard, 120);
                     else updateTimer();
                 },
@@ -3596,6 +3600,7 @@
                 setElementText($("gie-acc"), accuracy+"%");
             }
             show(el("active"), false); show(el("end"), true);
+            el("end").scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
             syncActivityToDatabase({
                 activity_type:"GAME", title:"Game: "+(staffMode?"Note Recognition":"Key and Note"),
                 session_id:sessionId, mode_key:staffMode?"game:recognition":"game:identify:key",

@@ -56,9 +56,17 @@
             actions.firstElementChild.focus();
         },
         timerTick(seconds) { tone(seconds <= 3 ? 950 : 560, .025, .045, 'triangle'); },
-        centerPane(pane) {
+        focusPiano(pane) {
             if (!pane) return;
-            pane.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'});
+            // Align the keyboard before the timer starts; never lock scrolling.
+            const keyboard = pane.matches('.piano-wrapper,.mini-piano-wrap')
+                ? pane : pane.querySelector('.piano-wrapper,.mini-piano-wrap');
+            const target = keyboard || pane;
+            if (!target.getClientRects().length) return;
+            target.scrollIntoView({block:'end', inline:'nearest', behavior:'instant'});
+        },
+        centerPane(pane) {
+            this.focusPiano(pane);
         },
         hitSound(hit) { tone(hit ? 784 : 196); },
         createScore(prefix) {
@@ -156,7 +164,7 @@
             dialog.setAttribute('aria-label', 'Round countdown');
             const number = document.createElement('output');
             dialog.append(number);
-            this.centerPane(pane);
+            this.focusPiano(pane);
             document.body.append(dialog);
             dialog.showModal();
             let seconds = 3;
