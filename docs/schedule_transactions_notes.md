@@ -13,6 +13,10 @@
   totals, payment/commission status, proof upload/delete with audit log,
   commission defaults.
 
+## Timezone
+
+Schedule dates and lesson times are Malaysian wall-clock values (Asia/Kuala_Lumpur, UTC+08:00). The shared PHP configuration sets this timezone explicitly, so current-day selection, lesson countdowns and scheduling requests do not depend on the EC2 server's operating-system timezone. Lesson auto-completion compares against an explicit Malaysian local timestamp. The MariaDB session timezone and existing stored dates are not changed by this update.
+
 ## Database (import after `psm_schema.sql`)
 
 `database/psm_lessons.sql` creates, without touching existing tables:

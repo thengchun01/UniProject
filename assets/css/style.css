@@ -2322,7 +2322,12 @@ dialog :is(a,button,input,select,textarea,summary):focus-visible {
 /* Shared list pagination. Separate visibility from each page's search filter. */
 [data-psm-page-hidden]{display:none!important}
 .psm-list-pagination[hidden],.psm-page-controls[hidden]{display:none!important}
-.psm-list-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0;padding:12px 0;margin-top:8px;grid-column:1/-1;flex:none;color:var(--text-color)}
+.psm-list-pagination{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;min-width:0;width:100%;box-sizing:border-box;padding:12px 0;margin-top:8px;grid-column:1/-1;flex:none;color:var(--text-color)}
+.psm-list-pagination>.psm-page-count{grid-column:1;grid-row:1;justify-self:start;min-width:0;overflow-wrap:anywhere}
+.psm-list-pagination>.psm-page-size-label{grid-column:2;grid-row:1;justify-self:center}
+.psm-list-pagination>.psm-page-controls{grid-column:3;grid-row:1;justify-self:stretch;justify-content:flex-end;flex-wrap:wrap}
+.psm-list-pagination .psm-page-numbers{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:900px){.psm-list-pagination{grid-template-columns:minmax(0,1fr);justify-items:center}.psm-list-pagination>.psm-page-count,.psm-list-pagination>.psm-page-size-label,.psm-list-pagination>.psm-page-controls{grid-column:1;grid-row:auto;justify-self:center}.psm-list-pagination>.psm-page-controls,.psm-list-pagination .psm-page-numbers{justify-content:center}}
 .psm-page-count,.psm-page-position{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .psm-page-controls,.psm-page-numbers{display:flex;align-items:center;gap:4px;min-width:0}
 .psm-page-size-label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);white-space:nowrap}

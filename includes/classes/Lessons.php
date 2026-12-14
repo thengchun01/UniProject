@@ -270,9 +270,12 @@ class Lessons
         try {
             $stmt = $this->db->prepare(
                 "UPDATE lessons SET status = 'COMPLETED'
-                 WHERE status = 'SCHEDULED' AND TIMESTAMP(lesson_date, end_time) < NOW()"
+                 WHERE status = 'SCHEDULED' AND TIMESTAMP(lesson_date, end_time) < :local_now"
             );
-            $stmt->execute();
+            // lesson_date and end_time are Malaysian wall-clock values, not UTC.
+            // Do not compare them against the database server's default timezone.
+            $localNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Kuala_Lumpur'));
+            $stmt->execute(['local_now' => $localNow->format('Y-m-d H:i:s')]);
             return (int) $stmt->rowCount();
         } catch (Throwable $e) {
             return 0;

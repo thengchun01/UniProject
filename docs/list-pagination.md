@@ -43,3 +43,5 @@ it does not add database LIMIT/OFFSET to client-paginated collections.
 Verification: check each role, filtering, sorting, selection dialogs, long class
 lists, direct schedule links, commission links, purchases and both themes on a
 live installation. No database migration is required.
+
+The shared desktop pagination bars reserve equal-width left and right columns around the page-size selector. The selector stays centered even if there is only one page and the navigation controls are hidden. Narrow-screen bars stack their sections centrally.

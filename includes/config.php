@@ -5,6 +5,10 @@ if (session_status() === PHP_SESSION_NONE && PHP_SAPI === 'cli') {
     session_start();
 }
 
+// Lessons are entered as Malaysian local calendar dates and wall-clock times.
+define('PSM_TIMEZONE', 'Asia/Kuala_Lumpur');
+date_default_timezone_set(PSM_TIMEZONE);
+
 define('SITE_NAME', 'Tasto');
 define('DB_HOST', getenv('PSM_DB_HOST') ?: 'localhost');
 define('DB_NAME', getenv('PSM_DB_NAME') ?: 'psm_2');

@@ -2520,8 +2520,16 @@ include __DIR__ . '/includes/header.php';
             b.addEventListener('click', function () {
                 var target = parseInt(b.getAttribute('data-dow'), 10);
                 var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.value || '');
-                var base = m ? new Date(input.value + 'T12:00:00') : new Date();
-                if (isNaN(base)) base = new Date();
+                // Date-only inputs must follow the academy's calendar even when
+                // the browser runs in another timezone. Use a local-noon date
+                // object solely for calendar arithmetic.
+                function malaysiaToday() {
+                    var parts = {};
+                    new Intl.DateTimeFormat('en-GB', {timeZone: <?= json_encode(PSM_TIMEZONE) ?>, year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date()).forEach(function(part){parts[part.type]=part.value;});
+                    return new Date(parts.year+'-'+parts.month+'-'+parts.day+'T12:00:00');
+                }
+                var base = m ? new Date(input.value + 'T12:00:00') : malaysiaToday();
+                if (isNaN(base)) base = malaysiaToday();
                 var cur = base.getDay();
                 cur = cur === 0 ? 7 : cur;
                 var dayShift = target - cur;
