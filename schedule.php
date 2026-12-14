@@ -133,6 +133,7 @@ $coursePresets = [];
 $teacherStudents = [];
 $lessonStudents = [];
 $lessons = [];
+$monthLessons = [];
 $selectedLesson = null;
 $selectedEnrollments = [];
 $groupSummary = [];
@@ -183,6 +184,14 @@ if ($lessonsAvailable && is_database_connected()) {
             $filters['course_id'] = $courseFilter;
         }
         $lessons = $lessonsManager->listLessons($filters, 'lesson_date', 'ASC', 500, 0);
+
+        // The monthly Classes table must use exactly the same role and
+        // status/teacher/student/course filters as the timetable.
+        $monthFilters = array_replace($filters, [
+            'from' => $month . '-01',
+            'to' => date('Y-m-t', strtotime($month . '-01T12:00:00')),
+        ]);
+        $monthLessons = $lessonsManager->listLessons($monthFilters, 'lesson_date', 'ASC', 2000, 0);
 
         // Issue 41: student names per lesson for timetable chips.
         $lessonStudents = [];
@@ -317,13 +326,13 @@ foreach ($hDays as $day) {
     }
 }
 $weekGroupIds = array_keys($weekStats['groups']);
-// Series display name: most common non-empty title in the loaded range,
-// falling back to the existing #hash convention.
+// Series display name: most common non-empty title among matching lessons
+// in the selected month, falling back to the existing #hash convention.
 $seriesNames = [];
 $allGroupIds = [];
 $titleVotes = [];
 $seriesFirst = [];
-foreach ($lessons as $l) {
+foreach ($monthLessons as $l) {
     $g = (string) ($l['recurrence_group'] ?? '');
     if ($g === '') {
         continue;
@@ -404,22 +413,8 @@ if ($allGroupIds !== [] && $lessonsAvailable && is_database_connected()) {
         $seriesDetails = [];
     }
 }
-// Frequency source: month lessons independent of grid filters (still
-// role-scoped). Defined before the series loops that consume it.
-$freqLessons = [];
-if ($lessonsAvailable && is_database_connected()) {
-    try {
-        $ff = ['from' => $month . '-01', 'to' => date('Y-m-t', strtotime($month . '-01T12:00:00'))];
-        if ($role === 'TEACHER') {
-            $ff['teacher_id'] = (int) $user['user_id'];
-        } elseif ($role === 'STUDENT') {
-            $ff['student_id'] = (int) $user['user_id'];
-        }
-        $freqLessons = $lessonsManager->listLessons($ff, 'lesson_date', 'ASC', 2000, 0);
-    } catch (Throwable $e) {
-        $freqLessons = [];
-    }
-}
+// Use the matching monthly lessons for weekday ranges and class membership.
+$freqLessons = $monthLessons;
 // Per-series month stats: class count + frequency in the calendar month,
 // typical slot, and jump target. One-off month lessons counted separately.
 $seriesMeta = [];
@@ -432,7 +427,7 @@ foreach ($allGroupIds as $g) {
     $slotVotes = [];
     $nextDate = null;
     $lastDate = null;
-    foreach ($lessons as $l) {
+    foreach ($monthLessons as $l) {
         if ((string) ($l['recurrence_group'] ?? '') !== $g) {
             continue;
         }
@@ -492,23 +487,14 @@ foreach ($allGroupIds as $g) {
         'monthCount' => $monthCount, 'cadence' => $cadence,
     ];
 }
-// Groups active in the month regardless of grid filters (frequency + table
-// stay truthful when a status/teacher filter hides rows).
-foreach ($freqLessons as $l) {
-    $g = (string) ($l['recurrence_group'] ?? '');
-    if ($g !== '' && substr((string) ($l['lesson_date'] ?? ''), 0, 7) === $month && !in_array($g, $monthGroupIds, true)) {
-        $monthGroupIds[] = $g;
-    }
-}
-foreach ($lessons as $l) {
+foreach ($monthLessons as $l) {
     if ((string) ($l['recurrence_group'] ?? '') === '' && substr((string) ($l['lesson_date'] ?? ''), 0, 7) === $month) {
         $monthOneOffs++;
     }
 }
 $monthLabel = date('F Y', strtotime($month . '-01T12:00:00'));
 
-// Frequency squares use month lessons independent of grid filters (still
-// role-scoped), so filtering never fakes empty weekdays.
+// Frequency squares show the matching occurrences in the selected month.
 
 // Frequency map: per-series weekday meeting ranges + clash flags.
 // A weekday square is green when the series meets that day with no overlap,
@@ -993,7 +979,7 @@ include __DIR__ . '/includes/header.php';
             </form>
         </div>
         <?php if ($monthGroupIds === []): ?>
-            <p class="sched-empty" style="text-align:left;">No classes this month.</p>
+            <p class="sched-empty" style="text-align:left;"><?= ($statusFilter !== '' || $teacherFilter > 0 || $studentFilter > 0 || $courseFilter > 0) ? 'No classes match the selected filters.' : 'No classes this month.' ?></p>
         <?php else: ?>
             <p class="sched-empty" id="class-search-empty" hidden>No classes match your search. <button type="button" id="clear-class-search">Clear search</button></p>
             <div class="sched-table-scroll">

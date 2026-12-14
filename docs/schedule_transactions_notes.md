@@ -86,3 +86,7 @@ or fixed amount.
   design (edit per-student fees instead); payment status on the schedule page
   is read-only (set it in Transactions); empty lessons are flagged, never
   auto-deleted.
+
+## Schedule filtering
+
+The timetable and monthly Classes table share the same role, teacher, student, course and status predicates; the monthly query only changes the date range. Series identifiers, names, edit targets and frequency ranges originate from matching monthly lessons. Whole-series editing/financial metadata retain their existing semantics for matching classes. Next/current class and today's navigator remain independently role-scoped (not affected by browsing filters). Clearing filters restores all role-visible classes, including genuinely unassigned classes for administrators.
