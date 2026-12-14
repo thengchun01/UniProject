@@ -82,36 +82,13 @@ if ($db) {
                 $key=$r['month'].'|'.(int)$r['teacher_id'].'|'.($r['recurrence_group']?'G'.$r['recurrence_group']:'L'.$r['lesson_id']);
                 $commissionGroups[$key][]=$r;
             }
-            // Allocate the monthly fee once across the lessons it covers, as on Transactions.
-            $bases=[];$feeRows=[];
-            $q=$db->query("SELECT l.lesson_id,mf.fee_id,mf.amount FROM lessons l
-                JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id
-                JOIN monthly_fees mf ON mf.student_id=e.student_id AND mf.month=LEFT(l.lesson_date,7)
-                AND COALESCE(mf.recurrence_group,'')=COALESCE(l.recurrence_group,'')");
-            foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
-                $feeRows[(int)$r['fee_id']]['amount']=(float)$r['amount'];
-                $feeRows[(int)$r['fee_id']]['lessons'][(int)$r['lesson_id']]=true;
-            }
-            foreach($feeRows as $fee){
-                $part=max(0,$fee['amount'])/max(1,count($fee['lessons']));
-                foreach($fee['lessons'] as $lessonId=>$unused)$bases[$lessonId]=($bases[$lessonId]??0)+$part;
-            }
+            $payouts=$lessonsManager?monthly_commission_fetch($db,$lessonsManager->getDefaultCommission()):[];
             $comm=['UNPAID'=>['count'=>0,'months'=>[],'amount'=>0.0],'PENDING'=>['count'=>0,'months'=>[],'amount'=>0.0],'MIXED'=>['count'=>0,'months'=>[],'amount'=>0.0]];
-            foreach($commissionGroups as $group){
+            foreach($commissionGroups as $groupKey=>$group){
                 if(!array_filter($group,static fn($r)=>!empty($r['billed'])))continue;
                 $state=monthly_commission_state($group)['state'];
                 if(!isset($comm[$state]))continue;
-                $amount=0.0;$percentBases=[];
-                foreach($group as $lesson){
-                    $basis=$bases[(int)$lesson['lesson_id']]??0.0;
-                    if($basis<=0)continue;
-                    [$type,$value]=$lessonsManager->resolveCommission((int)$lesson['teacher_id'],$lesson['commission_type'],$lesson['commission_value'],$basis);
-                    if($type==='PERCENT'){
-                        $rate=number_format((float)$value,2,'.','');
-                        $percentBases[$rate]=($percentBases[$rate]??0)+$basis;
-                    }else $amount+=$lessonsManager->commissionPayout($type,(float)$value,$basis);
-                }
-                foreach($percentBases as $rate=>$basis)$amount+=$lessonsManager->commissionPayout('PERCENT',(float)$rate,$basis);
+                $amount=(float)($payouts[$groupKey]['total']??0);
                 $comm[$state]['count']++;$comm[$state]['months'][]=$group[0]['month'];$comm[$state]['amount']+=$amount;
             }
             $stats=[
@@ -130,12 +107,12 @@ if ($db) {
             $commissionTotal = 0.0;
             $commissionPendingGroups = [];
             if ($lessonsManager) {
-                $stmt = $db->prepare("SELECT l.lesson_id,l.lesson_date,l.recurrence_group,l.commission_type,l.commission_value,l.commission_status,COALESCE(SUM(e.fee_amount),0) AS fees FROM lessons l LEFT JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.teacher_id=? GROUP BY l.lesson_id,l.commission_type,l.commission_value,l.commission_status");
+                $payouts=monthly_commission_fetch($db,$lessonsManager->getDefaultCommission());
+                foreach($payouts as $payout)if($payout['teacher']===$id)$commissionTotal+=$payout['total'];
+                $stmt=$db->prepare("SELECT lesson_id,lesson_date,recurrence_group,commission_status FROM lessons WHERE teacher_id=?");
                 $stmt->execute([$id]);
-                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                    [$type, $value] = $lessonsManager->resolveCommission($id, $row['commission_type'] ?? null, $row['commission_value'] ?? null);
-                    $commissionTotal += $lessonsManager->commissionPayout($type, (float) $value, (float) $row['fees']);
-                    if (strtoupper((string) ($row['commission_status'] ?? '')) !== 'PAID') $commissionPendingGroups[substr($row['lesson_date'],0,7).'|'.($row['recurrence_group']?'G'.$row['recurrence_group']:'L'.$row['lesson_id'])]=true;
+                foreach($stmt->fetchAll(PDO::FETCH_ASSOC) as $row){
+                    if(strtoupper((string)($row['commission_status']??''))!=='PAID')$commissionPendingGroups[substr($row['lesson_date'],0,7).'|'.($row['recurrence_group']?'G'.$row['recurrence_group']:'L'.$row['lesson_id'])]=true;
                 }
             }
             $stats = [

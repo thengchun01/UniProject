@@ -282,105 +282,7 @@ if ($txAvailable && is_database_connected()) {
             // Orphan visibility is best-effort; enrollment combos already loaded.
         }
 
-        // Calculate commission per lesson using each student's saved monthly fee,
-        // regardless of whether the student's transaction is PAID or UNPAID.
-        // Commission due is separate from the student's payment status.
-        // Distribute the monthly amount across lessons according to each lesson fee.
-        $commissionByMonthGroup = [];
-        $commissionMonths = array_values(array_unique($months));
-        if ($commissionMonths !== []) {
-            $commissionHolders = [];
-            $commissionParams = [];
-            foreach ($commissionMonths as $i => $commissionMonth) {
-                $commissionHolders[] = ':commission_month_' . $i;
-                $commissionParams['commission_month_' . $i] = $commissionMonth;
-            }
-            $commissionSql = "SELECT l.lesson_id, l.lesson_date, l.recurrence_group AS g, l.teacher_id,
-                                     l.commission_type, l.commission_value,
-                                     e.student_id, mf.amount AS fee_amount,
-                                     mf.amount AS monthly_amount, mf.status AS monthly_status
-                              FROM lessons l
-                              INNER JOIN lesson_enrollments e ON e.lesson_id = l.lesson_id
-                              INNER JOIN monthly_fees mf ON mf.student_id = e.student_id
-                                  AND mf.month = SUBSTR(l.lesson_date, 1, 7)
-                                  AND COALESCE(mf.recurrence_group, '') = COALESCE(l.recurrence_group, '')
-                              WHERE SUBSTR(l.lesson_date, 1, 7) IN (" . implode(',', $commissionHolders) . ")";
-            if ($role === 'TEACHER') {
-                $commissionSql .= ' AND l.teacher_id = :commission_teacher';
-                $commissionParams['commission_teacher'] = (int) $user['user_id'];
-            }
-            $commissionStmt = $db->prepare($commissionSql);
-            $commissionStmt->execute($commissionParams);
-            $commissionRows = $commissionStmt->fetchAll(PDO::FETCH_ASSOC);
-
-            $studentFeeTotals = [];
-            $lessonCounts = [];
-            $commissionLessons = [];
-            foreach ($commissionRows as $commissionRow) {
-                $commissionMonth = substr((string) $commissionRow['lesson_date'], 0, 7);
-                $commissionGroup = (string) ($commissionRow['g'] ?? '');
-                $groupKey = $commissionMonth . '|' . $commissionGroup;
-                $studentKey = $groupKey . '|' . (int) $commissionRow['student_id'];
-                $lessonKey = $groupKey . '|' . (int) $commissionRow['lesson_id'];
-                $studentFeeTotals[$studentKey] = ($studentFeeTotals[$studentKey] ?? 0.0) + max(0.0, (float) $commissionRow['fee_amount']);
-                $commissionLessons[$lessonKey] = $commissionRow;
-                $lessonCounts[$groupKey][$lessonKey] = true;
-            }
-            $lessonPaidBases = [];
-            $commissionRateSets = [];
-            foreach ($commissionRows as $commissionRow) {
-                $commissionMonth = substr((string) $commissionRow['lesson_date'], 0, 7);
-                $commissionGroup = (string) ($commissionRow['g'] ?? '');
-                $groupKey = $commissionMonth . '|' . $commissionGroup;
-                $studentKey = $groupKey . '|' . (int) $commissionRow['student_id'];
-                $lessonKey = $groupKey . '|' . (int) $commissionRow['lesson_id'];
-                $studentBase = (float) ($studentFeeTotals[$studentKey] ?? 0.0);
-                $monthlyAmount = max(0.0, (float) $commissionRow['monthly_amount']);
-                $basis = $studentBase > 0
-                    ? $monthlyAmount * max(0.0, (float) $commissionRow['fee_amount']) / $studentBase
-                    : $monthlyAmount / max(1, count($lessonCounts[$groupKey] ?? []));
-                $lessonPaidBases[$lessonKey] = ($lessonPaidBases[$lessonKey] ?? 0.0) + $basis;
-            }
-            $percentBasesByRate = [];
-            foreach ($commissionLessons as $lessonKey => $commissionRow) {
-                $paidBasis = (float) ($lessonPaidBases[$lessonKey] ?? 0.0);
-                if ($paidBasis <= 0) continue;
-                [$commissionType, $commissionValue] = $lessonsManager->resolveCommission(
-                    $commissionRow['teacher_id'] !== null ? (int) $commissionRow['teacher_id'] : null,
-                    $commissionRow['commission_type'],
-                    $commissionRow['commission_value'], $paidBasis
-                );
-                $commissionMonth = substr((string) $commissionRow['lesson_date'], 0, 7);
-                $commissionGroup = (string) ($commissionRow['g'] ?? '');
-                $groupKey = $commissionMonth . '|' . $commissionGroup;
-                $rateKey = $commissionType . '|' . number_format((float) $commissionValue, 2, '.', '');
-                $commissionRateSets[$groupKey][$rateKey] = [$commissionType, (float) $commissionValue];
-                if ($commissionType === 'PERCENT') {
-                    // Sum the fee bases first, then round the percentage once per rate/month/group.
-                    $percentBasesByRate[$groupKey][$rateKey] = ($percentBasesByRate[$groupKey][$rateKey] ?? 0.0) + $paidBasis;
-                } else {
-                    // Fixed commission is charged per lesson, so keep each lesson payout separate.
-                    $commissionByMonthGroup[$groupKey] = ($commissionByMonthGroup[$groupKey] ?? 0.0)
-                        + $lessonsManager->commissionPayout($commissionType, (float) $commissionValue, $paidBasis);
-                }
-            }
-            foreach ($percentBasesByRate as $groupKey => $rates) {
-                foreach ($rates as $rateKey => $totalBasis) {
-                    [$commissionType, $commissionValue] = $commissionRateSets[$groupKey][$rateKey];
-                    $commissionByMonthGroup[$groupKey] = ($commissionByMonthGroup[$groupKey] ?? 0.0)
-                        + $lessonsManager->commissionPayout($commissionType, (float) $commissionValue, (float) $totalBasis);
-                }
-            }
-            foreach ($combos as $comboKey => $combo) {
-                $comboGroupKey = $combo['month'] . '|' . $combo['g'];
-                $rates = array_values($commissionRateSets[$comboGroupKey] ?? []);
-                if (count($rates) === 1) {
-                    $combos[$comboKey]['rate'] = $rates[0];
-                } elseif (count($rates) > 1) {
-                    $combos[$comboKey]['rate_label'] = 'Mixed rates';
-                }
-            }
-        }
+        $commissionPayouts = $role === 'STUDENT' ? [] : monthly_commission_fetch($db,$defaultCommission,array_values(array_unique($months)));
 
         // Finalize display fields + header totals from monthly records.
         $seenFee = [];
@@ -428,7 +330,10 @@ if ($txAvailable && is_database_connected()) {
             $combos[$key]['cvalue'] = $cvalue;
             [$rct, $rcv] = $lessonsManager->resolveCommission($tid > 0 ? $tid : null, $ctype !== '' ? $ctype : null, $cvalue !== '' ? $cvalue : null);
             $combos[$key]['rate'] = [$rct, (float) $rcv];
-            $combos[$key]['commission_type_label'] = strtoupper((string) $rct) === 'FIXED' ? 'Fixed' : 'Percentage';
+            $summary=monthly_commission_summary($commissionPayouts,$c['month'],$c['g'],$role==='TEACHER'?(int)$user['user_id']:null);
+            $combos[$key]['commission_summary']=$summary;
+            $combos[$key]['commission_type_label']=monthly_commission_label($summary,[$rct,$rcv]);
+            $combos[$key]['rate_label']=$combos[$key]['commission_type_label'].(count($summary['rates'])===1?' — '.implode(' ',reset($summary['rates'])):'');
             if ($c['fee_id'] !== null && !isset($seenFee[$c['fee_id']])) {
                 $seenFee[$c['fee_id']] = true;
                 $totals['fee'] += (float) $c['amount'];
@@ -440,7 +345,7 @@ if ($txAvailable && is_database_connected()) {
         }
         foreach ($combos as $key => $c) {
             $skey = $c['month'] . '|' . $c['g'];
-            $due = (float) ($commissionByMonthGroup[$skey] ?? 0.0);
+            $due = (float) ($c['commission_summary']['total'] ?? 0.0);
             $combos[$key]['due'] = $due;
             if (!isset($seriesDue[$skey])) {
                 $seriesDue[$skey] = $due;
@@ -860,7 +765,7 @@ include __DIR__ . '/includes/header.php';
                                 <?php else: ?>
                                     <span class="txn-commission-value">RM <?= e(number_format((float) $c['due'], 2)) ?></span>
                                 <?php endif; ?>
-                                <?php if(!$commissionAlreadyShown): ?><span class="txn-commission-note <?= ($c['commission_type_label'] ?? 'Percentage') === 'Fixed' ? 'is-fixed' : 'is-percentage' ?>"><?= e($c['commission_type_label'] ?? 'Percentage') ?></span><?php endif; ?>
+                                <?php if(!$commissionAlreadyShown): ?><span class="txn-commission-note <?= str_starts_with($c['commission_type_label'] ?? '', 'Fixed') ? 'is-fixed' : 'is-percentage' ?>"><?= e($c['commission_type_label'] ?? 'Percentage') ?></span><?php endif; ?>
                             </div></td>
                             <td data-label="Commission proof"><div class="txn-cell-content">
                                 <?php
@@ -929,7 +834,7 @@ include __DIR__ . '/includes/header.php';
     <div class="txn-commission" style="grid-template-columns:minmax(0,1fr);">
         <div class="txn-panel">
             <h2>Commission defaults</h2>
-            <p style="color:#666;font-size:13px;">This default applies to all lessons unless a custom commission is set for the lesson or series in Schedule.</p>
+            <p style="color:#666;font-size:13px;">Default is the minimum monthly payout. Fixed RM is per billed lesson; percentage is based on monthly student fees. A custom rate below the default payout uses the default instead.</p>
             <form id="txnDefaultForm">
                 <select name="commission_type">
                     <option value="PERCENT" <?= $defaultCommission[0] === 'PERCENT' ? 'selected' : '' ?>>Percent %</option>
@@ -949,6 +854,7 @@ include __DIR__ . '/includes/header.php';
             <button type="button" class="sched-x-btn" data-txn-comm-close aria-label="Close">×</button>
         </div>
         <p class="sched-dialog-sub" id="txnCommSub"></p>
+        <p class="sched-dialog-sub">Fixed RM is per billed lesson. The monthly payout cannot be lower than the default.</p>
         <div class="form-field"><label>Type<select id="txnCommType">
             <option value="">Default</option>
             <option value="PERCENT">Percent %</option>

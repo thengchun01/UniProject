@@ -94,3 +94,7 @@ The timetable and monthly Classes table share the same role, teacher, student, c
 ## Transaction proof display
 
 All transaction detail and ledger proof links use the authenticated api/view_proof.php endpoint. Direct access to uploads/proofs remains blocked. PHP-only configuration must not emit trailing whitespace: this corrupts binary image responses. The viewer discards bootstrap output, validates the authorized stored file and sends exactly its bytes with the detected MIME type and matching Content-Length. Missing or unreadable files return a diagnostic only after the account's access is checked. Migrating SQL records alone does not transfer uploads/proofs; restore missing files from the corresponding upload backup.
+
+## Monthly commission calculation
+
+Fixed RM remains per billed lesson; percentage uses the monthly student fee allocated once across enrolled occurrences. The shared calculator compares the configured payout to the universal minimum over a class/month/teacher payout, separately for genuinely distinct configured rate buckets. It selects the entire custom or default payout for each bucket, never switching modes occurrence by occurrence within a uniform rate. If the default wins, the UI labels it as the default minimum. Schedule displays the selected month only; Transactions, transaction details and both Manage finance views use the same calculator. No payment statuses or proof records are changed. Existing paid totals are still calculated from current rates, not immutable historic payout snapshots.

@@ -4,6 +4,7 @@
 // Display-only; edits happen on transactions.php and schedule.php.
 
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/monthly-commission.php';
 
 $user = current_user();
 if (!$user) {
@@ -186,9 +187,12 @@ if (!is_database_connected()) {
                     'lproofs' => $lproofs,
                 ];
             }
-            $series['comm_due'] = $lessonsManager !== null
-                ? $lessonsManager->commissionPayout($series['rate'][0], $series['rate'][1], $feePaid)
-                : 0.0;
+            if($lessonsManager !== null){
+                $payouts=monthly_commission_fetch($db,$lessonsManager->getDefaultCommission(),[$month],[$group]);
+                $summary=monthly_commission_summary($payouts,$month,$group,$role==='TEACHER'?(int)$user['user_id']:null);
+                $series['comm_due']=$summary['total'];
+                $series['rate_label']=monthly_commission_label($summary,$series['rate']);
+            }
             if ($role === 'STUDENT' && $students === []) {
                 $loadError = 'No records for you in this class and month.';
             }
@@ -230,7 +234,7 @@ include __DIR__ . '/includes/header.php';
             <div class="txn-panel">
                 <h2>Teacher</h2>
                 <p style="margin:0 0 6px;font-size:14px;"><strong><?= e($series['teacher'] ?? 'Unassigned') ?></strong></p>
-                <p style="margin:0 0 6px;font-size:13px;color:#666;">Commission: <?= e($series['rate'][0]) ?> <?= e(number_format((float) $series['rate'][1], 2)) ?> → RM <?= e(number_format((float) $series['comm_due'], 2)) ?> due (<?= $series['comm_open'] ? 'open' : 'paid' ?>)</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#666;">Commission: <?= e($series['rate_label'] ?? $series['rate'][0]) ?> → RM <?= e(number_format((float) $series['comm_due'], 2)) ?> due (<?= $series['comm_open'] ? 'open' : 'paid' ?>)</p>
                 <?php if (empty($series['cproofs'])): ?>
                     <p style="color:#999;font-size:12px;">No commission proofs.</p>
                 <?php else: ?>
