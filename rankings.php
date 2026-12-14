@@ -11,9 +11,12 @@ $level=is_string($_GET['difficulty']??null)?$_GET['difficulty']:'';
 if(!isset($levels[$level]))$level='';
 $full=isset($games[$game])&&$level!=='';
 $songMode=$game==='song_rhythm';
-$page=max(1,min(10000,(int)($_GET['page']??1)));
-$limit=10;$offset=($page-1)*$limit;
-$boards=[];$error=false;$more=false;
+$perPageChoice=strtolower(trim((string)($_GET['per_page']??'10')));
+if(!in_array($perPageChoice,['5','10','all'],true))$perPageChoice='10';
+$limit=$perPageChoice==='all'?null:(int)$perPageChoice;
+$page=$limit===null?1:max(1,min(10000,(int)($_GET['page']??1)));
+$offset=$limit===null?0:($page-1)*$limit;
+$boards=[];$error=false;$more=false;$resultTotal=0;
 $pieceId=max(0,(int)($_GET['piece_id']??0));
 $trackKey=is_string($_GET['tracks']??null)?$_GET['tracks']:'';
 $search=trim(is_string($_GET['q']??null)?$_GET['q']:'');
@@ -24,6 +27,32 @@ function ranking_url(array $params=[]): string {
 }
 function ranking_track_label(string $key): string {
     return 'Track'.(str_contains($key,',')?'s ':' ').implode(', ',array_map(static fn($v)=>(int)$v+1,explode(',',$key)));
+}
+
+function ranking_pagination_controls(array $params,string $choice,int $page,?int $limit,int $total,bool $more): void {
+    $start=$total?($page-1)*($limit??$total)+1:0;
+    $end=$total?min($total,$limit===null?$total:($page*$limit)):0;
+    $pages=$limit===null?1:max(1,(int)ceil($total/$limit));
+    $paramsWithSize=$params+['per_page'=>$choice];
+    ?>
+    <div class="history-pagination">
+        <span class="history-page-count">Showing <?= $start ?>–<?= $end ?> of <?= $total ?> results</span>
+        <form class="history-page-size-form" method="get" action="<?= e(url_path('rankings.php')) ?>">
+            <?php foreach($params as $name=>$value): ?><input type="hidden" name="<?= e((string)$name) ?>" value="<?= e((string)$value) ?>"><?php endforeach; ?>
+            <label for="ranking-per-page">Show</label>
+            <select id="ranking-per-page" name="per_page" onchange="this.form.submit()">
+                <option value="5" <?= $choice==='5'?'selected':'' ?>>5</option>
+                <option value="10" <?= $choice==='10'?'selected':'' ?>>10</option>
+                <option value="all" <?= $choice==='all'?'selected':'' ?>>All</option>
+            </select>
+        </form>
+        <?php if($limit!==null&&$pages>1): ?>
+            <?php if($page>1): ?><a class="btn secondary" href="<?= e(ranking_url($paramsWithSize+['page'=>$page-1])) ?>">Previous</a><?php endif; ?>
+            <span>Page <?= $page ?> of <?= $pages ?></span>
+            <?php if($more): ?><a class="btn secondary" href="<?= e(ranking_url($paramsWithSize+['page'=>$page+1])) ?>">Next</a><?php endif; ?>
+        <?php endif; ?>
+    </div>
+    <?php
 }
 try {
     $db=db();
@@ -37,6 +66,7 @@ try {
         $params=[];
         if(isset($games[$game])){$where.=" AND JSON_VALUE(a.attribute,'$.game_key')=?";$params[]=$game;}
         if($full){$where.=" AND JSON_VALUE(a.attribute,'$.summary_json.difficulty')=?";$params[]=$level;}
+        $rankLimitClause=$full?($limit===null?'':' AND display_row<='.($offset+$limit+1)):' AND display_row<=5';
         $sql="WITH attempts AS (
             SELECT a.activity_id,a.user_id,u.username,
                 JSON_VALUE(a.attribute,'$.game_key') AS game_key,
@@ -48,13 +78,17 @@ try {
             SELECT attempts.*,ROW_NUMBER() OVER(PARTITION BY game_key,difficulty,user_id ORDER BY points DESC,grade_score DESC,activity_id ASC) AS personal_row FROM attempts
         ), ranked AS (
             SELECT personal.*,RANK() OVER(PARTITION BY game_key,difficulty ORDER BY points DESC,grade_score DESC) AS place,
-                ROW_NUMBER() OVER(PARTITION BY game_key,difficulty ORDER BY points DESC,grade_score DESC,user_id ASC) AS display_row
+                ROW_NUMBER() OVER(PARTITION BY game_key,difficulty ORDER BY points DESC,grade_score DESC,user_id ASC) AS display_row,
+                COUNT(*) OVER(PARTITION BY game_key,difficulty) AS total_rows
             FROM personal WHERE personal_row=1
         )
-        SELECT * FROM ranked WHERE display_row>".($full?$offset:0)." AND display_row<=".($full?$offset+$limit+1:5)." ORDER BY game_key,difficulty,display_row";
+        SELECT * FROM ranked WHERE display_row>".($full?$offset:0).$rankLimitClause." ORDER BY game_key,difficulty,display_row";
         $q=$db->prepare($sql);$q->execute($params);
         foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row)$boards[$row['game_key']][$row['difficulty']][]=$row;
-        if($full&&count($boards[$game][$level]??[])>$limit){array_pop($boards[$game][$level]);$more=true;}
+        if($full){
+            $resultTotal=(int)($boards[$game][$level][0]['total_rows']??0);
+            if($limit!==null&&count($boards[$game][$level]??[])>$limit){array_pop($boards[$game][$level]);$more=true;}
+        }
     } else {
         // Only shared library versions appear in public rankings.
         $q=$db->prepare("SELECT m.midi_id,m.file_name,m.difficulty,s.song_name FROM midi_file m JOIN song s ON s.song_id=m.song_id
@@ -79,6 +113,7 @@ try {
             $q->execute([$pieceId]);$trackOptions=$q->fetchAll(PDO::FETCH_ASSOC);
             if(!preg_match('/^[0-9]+(?:,[0-9]+)*$/D',$trackKey) || strlen($trackKey)>512)$trackKey=$trackOptions[0]['tracks']??'';
             if($trackKey!==''){
+                $songLimitClause=$limit===null?'':' AND display_row<='.($offset+$limit+1);
                 $q=$db->prepare("WITH attempts AS (
                     SELECT a.activity_id,a.user_id,u.username,
                         CAST(JSON_VALUE(a.attribute,'$.summary_json.raw_score') AS SIGNED) AS points,
@@ -88,10 +123,12 @@ try {
                     SELECT attempts.*,ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY points DESC,grade_score DESC,activity_id ASC) AS personal_row FROM attempts
                 ), ranked AS (
                     SELECT personal.*,RANK() OVER(ORDER BY points DESC,grade_score DESC) AS place,
-                    ROW_NUMBER() OVER(ORDER BY points DESC,grade_score DESC,user_id ASC) AS display_row FROM personal WHERE personal_row=1
-                ) SELECT * FROM ranked WHERE display_row>$offset AND display_row<=".($offset+$limit+1)." ORDER BY display_row");
+                    ROW_NUMBER() OVER(ORDER BY points DESC,grade_score DESC,user_id ASC) AS display_row,
+                    COUNT(*) OVER() AS total_rows FROM personal WHERE personal_row=1
+                ) SELECT * FROM ranked WHERE display_row>$offset".$songLimitClause." ORDER BY display_row");
                 $q->execute([$pieceId,$trackKey]);$songRows=$q->fetchAll(PDO::FETCH_ASSOC);
-                if(count($songRows)>$limit){array_pop($songRows);$more=true;}
+                $resultTotal=(int)($songRows[0]['total_rows']??0);
+                if($limit!==null&&count($songRows)>$limit){array_pop($songRows);$more=true;}
             }
         }
     }
@@ -122,10 +159,10 @@ include __DIR__.'/includes/header.php';
         <div class="ranking-song-split" id="ranking-song-split">
         <section class="ranking-song-picker">
             <h2>Song Rhythm</h2><p>Choose a shared song version, then a track combination. Scores are compared only within the same arrangement and selection.</p>
-            <form method="get" class="ranking-search"><input type="hidden" name="game" value="song_rhythm"><label for="ranking-song-search">Search songs or versions</label><input id="ranking-song-search" type="search" name="q" value="<?= e($search) ?>" placeholder="Search the song collection"><button class="btn secondary" type="submit"><?= psm_icon('search') ?> Search</button></form>
+            <form method="get" class="ranking-search"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="per_page" value="<?= e($perPageChoice) ?>"><label for="ranking-song-search">Search songs or versions</label><input id="ranking-song-search" type="search" name="q" value="<?= e($search) ?>" placeholder="Search the song collection"><button class="btn secondary" type="submit"><?= psm_icon('search') ?> Search</button></form>
             <?php if($pieces): ?>
                 <div class="ranking-song-list" id="ranking-song-list">
-                    <?php foreach($pieces as $p): ?><a class="ranking-song-option<?= (int)$p['midi_id']===$pieceId?' active':'' ?>" href="<?= e(ranking_url(['game'=>'song_rhythm','piece_id'=>(int)$p['midi_id'],'q'=>$search])) ?>"><span><?= e($p['song_name']) ?><small><?= e($p['file_name']) ?></small></span><span class="diff-badge"><?= e($p['difficulty']?:'Standard') ?></span><span class="ranking-song-open">View <?= psm_icon('external') ?></span></a><?php endforeach; ?>
+                    <?php foreach($pieces as $p): ?><a class="ranking-song-option<?= (int)$p['midi_id']===$pieceId?' active':'' ?>" href="<?= e(ranking_url(['game'=>'song_rhythm','piece_id'=>(int)$p['midi_id'],'q'=>$search,'per_page'=>$perPageChoice])) ?>"><span><?= e($p['song_name']) ?><small><?= e($p['file_name']) ?></small></span><span class="diff-badge"><?= e($p['difficulty']?:'Standard') ?></span><span class="ranking-song-open">View <?= psm_icon('external') ?></span></a><?php endforeach; ?>
                 </div>
                 <?php if($catalogMore): ?><p class="history-note">Showing the first 50 matching versions. Refine your search to find another version.</p><?php endif; ?>
             <?php else: ?><p class="ranking-empty">No matching song versions.</p><?php endif; ?>
@@ -133,15 +170,15 @@ include __DIR__.'/includes/header.php';
         <div class="ranking-song-detail" id="ranking-song-detail" aria-live="polite">
         <?php if($piece): ?>
             <section class="ranking-board ranking-song-board">
-                <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>'song_rhythm','q'=>$search])) ?>" data-ranking-clear>Clear</a></div>
+                <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>'song_rhythm','q'=>$search,'per_page'=>$perPageChoice])) ?>" data-ranking-clear>Clear</a></div>
                 <?php if($trackOptions||$trackKey!==''): ?>
-                    <form method="get" class="ranking-track-form"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="piece_id" value="<?= $pieceId ?>"><input type="hidden" name="q" value="<?= e($search) ?>"><label for="ranking-tracks">Track combination</label><select id="ranking-tracks" name="tracks"><?php if($trackKey!==''&&!in_array($trackKey,array_column($trackOptions,'tracks'),true)): ?><option value="<?= e($trackKey) ?>"><?= e(ranking_track_label($trackKey)) ?> · 0 players</option><?php endif; ?><?php foreach($trackOptions as $t): ?><option value="<?= e($t['tracks']) ?>" <?= $trackKey===$t['tracks']?'selected':'' ?>><?= e(ranking_track_label($t['tracks'])) ?> · <?= (int)$t['players'] ?> players</option><?php endforeach; ?></select><button class="btn secondary" type="submit">View rankings</button></form>
+                    <form method="get" class="ranking-track-form"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="piece_id" value="<?= $pieceId ?>"><input type="hidden" name="q" value="<?= e($search) ?>"><input type="hidden" name="per_page" value="<?= e($perPageChoice) ?>"><label for="ranking-tracks">Track combination</label><select id="ranking-tracks" name="tracks"><?php if($trackKey!==''&&!in_array($trackKey,array_column($trackOptions,'tracks'),true)): ?><option value="<?= e($trackKey) ?>"><?= e(ranking_track_label($trackKey)) ?> · 0 players</option><?php endif; ?><?php foreach($trackOptions as $t): ?><option value="<?= e($t['tracks']) ?>" <?= $trackKey===$t['tracks']?'selected':'' ?>><?= e(ranking_track_label($t['tracks'])) ?> · <?= (int)$t['players'] ?> players</option><?php endforeach; ?></select><button class="btn secondary" type="submit">View rankings</button></form>
                     <?php ranking_rows($songRows,$uid); ?>
                 <?php else: ?><p class="ranking-empty">No comparable scores yet. Complete this version to enter its leaderboard.</p><?php endif; ?>
                 <p class="history-note">Older sessions without saved track selections and private MIDI uploads remain in personal History, not the public rankings.</p>
             </section>
             <?php if($trackKey!==''): $params=['game'=>'song_rhythm','piece_id'=>$pieceId,'tracks'=>$trackKey,'q'=>$search]; ?>
-            <div class="history-pagination"><?php if($page>1): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page-1])) ?>">Previous</a><?php endif; ?><span>Page <?= $page ?></span><?php if($more): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page+1])) ?>">Next</a><?php endif; ?></div>
+            <?php ranking_pagination_controls($params,$perPageChoice,$page,$limit,$resultTotal,$more); ?>
             <?php endif; ?>
         <?php else: ?>
             <section class="ranking-board ranking-empty-detail"><div class="ranking-board-head"><h2>Song leaderboard</h2></div><p class="ranking-empty">Select a song version from the list to view its rankings here.</p></section>
@@ -208,8 +245,8 @@ include __DIR__.'/includes/header.php';
         <?php endforeach; ?>
         <p class="history-note">Ranked by score, then grade score (accuracy for mini-games). Older rounds without a recorded difficulty are excluded.</p>
     <?php endif; ?>
-    <?php if(!$error&&$full): $params=$songMode?['game'=>'song_rhythm','piece_id'=>$pieceId,'tracks'=>$trackKey,'q'=>$search]:['game'=>$game,'difficulty'=>$level]; ?>
-        <div class="history-pagination"><?php if($page>1): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page-1])) ?>">Previous</a><?php endif; ?><span>Page <?= $page ?></span><?php if($more): ?><a class="btn secondary" href="<?= e(ranking_url($params+['page'=>$page+1])) ?>">Next</a><?php endif; ?></div>
+    <?php if(!$error&&$full): ?>
+        <?php ranking_pagination_controls(['game'=>$game,'difficulty'=>$level],$perPageChoice,$page,$limit,$resultTotal,$more); ?>
     <?php endif; ?>
 </section>
 <?php include __DIR__.'/includes/footer.php'; ?>
