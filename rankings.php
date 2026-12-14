@@ -151,7 +151,7 @@ include __DIR__.'/includes/header.php';
     </div></header>
     <nav class="history-game-filters" aria-label="Choose leaderboard">
         <?php foreach([''=>'All mini-games','recognition'=>'Note Recognition','identify'=>'Key and Note','car_race'=>'Car Race','song_rhythm'=>'Song Rhythm'] as $key=>$label): ?>
-            <a class="<?= $game===$key?'active':'' ?>" <?= $game===$key?'aria-current="page"':'' ?> href="<?= e(ranking_url($key?['game'=>$key]:[])) ?>"><?= e($label) ?></a>
+            <a class="<?= $game===$key?'active':'' ?>" <?= $game===$key?'aria-current="page"':'' ?> href="<?= e(ranking_url($key?['game'=>$key,'per_page'=>$perPageChoice]:['per_page'=>$perPageChoice])) ?>"><?= e($label) ?></a>
         <?php endforeach; ?>
     </nav>
     <?php if($error): ?><p class="empty-state-block">Rankings are currently unavailable. Please try again.</p>
@@ -225,7 +225,7 @@ include __DIR__.'/includes/header.php';
         </script>
     <?php elseif($full): ?>
         <section class="ranking-board">
-            <div class="ranking-board-head"><div><p class="eyebrow"><?= e($levels[$level]) ?></p><h2><?= psm_icon($games[$game][1]) ?> <?= e($games[$game][0]) ?></h2></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>$game])) ?>">All difficulties</a></div>
+            <div class="ranking-board-head"><div><p class="eyebrow"><?= e($levels[$level]) ?></p><h2><?= psm_icon($games[$game][1]) ?> <?= e($games[$game][0]) ?></h2></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>$game,'per_page'=>$perPageChoice])) ?>">All difficulties</a></div>
             <?php ranking_rows($boards[$game][$level]??[],$uid); ?>
         </section>
     <?php else: ?>
@@ -237,7 +237,7 @@ include __DIR__.'/includes/header.php';
                     <article class="ranking-board">
                         <div class="ranking-board-head"><h3><?= e($difficulty) ?></h3><small><?= ['easy'=>8,'medium'=>5,'hard'=>3][$d] ?>s / note</small></div>
                         <?php ranking_rows($boards[$key][$d]??[],$uid); ?>
-                        <a class="ranking-view-all" href="<?= e(ranking_url(['game'=>$key,'difficulty'=>$d])) ?>">View all rankings <?= psm_icon('external') ?></a>
+                        <a class="ranking-view-all" href="<?= e(ranking_url(['game'=>$key,'difficulty'=>$d,'per_page'=>$perPageChoice])) ?>">View all rankings <?= psm_icon('external') ?></a>
                     </article>
                 <?php endforeach; ?>
             </div>
