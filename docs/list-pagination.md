@@ -1,13 +1,15 @@
 # Shared list pagination
 
-The shared assets/js/list-pagination.js component limits the explicitly registered
-record collections in Manage, Studio and Discover. Primary data tables and song
-libraries show 10 rows; Manage course and tutorial card grids show 9, Discover
-course cards show 6, and busy/secondary lists (schedule table, request cards,
-availability, matching/selection lists, profile, shop and song-version lists)
-show 5 records per page.
-Controls are hidden for short or empty collections. Mobile shows the current
-page and total with arrow navigation; larger screens also show numbered pages.
+The shared assets/js/list-pagination.js component covers the 19 registered
+collection rules across Manage, Studio and Discover. Each paginated collection
+offers 5, 10 and All items per page. Existing compact-list defaults are retained:
+primary tables and song libraries use 10; Manage course and tutorial grids use
+9; Discover course cards use 6; busy/secondary lists use 5.
+
+The selector remains visible when a collection has more than five matching
+records, even if the current 10 or All selection fits on one page. Numbered
+navigation is hidden when the selected size produces only one page. Collections
+with five or fewer matching records do not show pagination controls.
 
 The original search, filter and sort implementations remain authoritative.
 Pagination marks off-page records with data-psm-page-hidden rather than changing
@@ -24,12 +26,12 @@ form editing grids, required lesson widgets, notation, keyboards, or instrument
 and other select options. Do not apply it to tables containing rowspans across
 records or lists whose existing code counts visible nodes via computed display.
 
-Existing server-side account activity, game history and ranking result pagers
-remain separate; game history and full ranking pages now return 10 records.
-Piano local history retains its existing 10-per-page and 50-session cache.
-The ranking song picker still loads at most the first 50 matching versions;
-use its existing search to locate other versions. Shared pagination is a display
-improvement, not database LIMIT/OFFSET for the other collections.
+Separate server-side pagers for account activity, Game History and full Rankings
+also offer 5, 10 and All. Piano local Session History offers the same choices,
+but All is bounded by its existing 50-session local cache. The Song Rhythm
+ranking picker displays its first 50 matching shared versions and can be searched
+to find other versions. The shared client-side component changes presentation;
+it does not add database LIMIT/OFFSET to client-paginated collections.
 
 Verification: check each role, filtering, sorting, selection dialogs, long class
 lists, direct schedule links, commission links, purchases and both themes on a
