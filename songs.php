@@ -32,6 +32,7 @@ if ($rhythmSelect && (!$studio['ready'] || empty($studio['gates']['game']['allow
 $songGate=$studio['gates']['song'];$songBlocked=!$studio['ready']||!$songGate['allowed'];
 $canUpload = !$rhythmSelect && in_array($role, ['ADMIN', 'TEACHER'], true);
 $canDelete = !$rhythmSelect && $role === 'ADMIN';
+$libraryBlocked = $songBlocked && !$canDelete;
 if ($canDelete) { if (empty($_SESSION['song_delete_csrf'])) $_SESSION['song_delete_csrf'] = bin2hex(random_bytes(32)); }
 $songOptions = [];
 if ($canUpload && is_database_connected()) {
@@ -81,8 +82,8 @@ include __DIR__ . '/includes/header.php';
 <section class="songs-page" id="songs-page">
 
     <!-- ── Hero ──────────────────────────────────────── -->
-    <header class="songs-hero studio-page-hero<?= $songBlocked?' studio-hero-gated':'' ?>">
-        <?php if($songBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($songGate,'Songs locked') ?></div><?php endif; ?>
+    <header class="songs-hero studio-page-hero<?= $libraryBlocked?' studio-hero-gated':'' ?>">
+        <?php if($libraryBlocked): ?><div class="studio-hero-cover"><?= studio_gate_overlay($songGate,'Songs locked') ?></div><?php endif; ?>
         <div class="studio-hero-main">
             <div class="studio-hero-copy">
                 <p class="eyebrow"><?= $rhythmSelect?'Song Rhythm · Step 1 of 2':'Practice Library' ?></p>
@@ -183,9 +184,9 @@ include __DIR__ . '/includes/header.php';
         </div>
 
         <!-- ── List ───────────────────────────────────── -->
-        <div class="studio-gated-region<?= $songBlocked?' is-gated':'' ?>">
-        <?php if($songBlocked): ?><?= studio_gate_overlay($songGate,'Song library locked') ?><?php endif; ?>
-        <div class="songs-list" id="songs-list" <?= $songBlocked?'inert':'' ?>>
+        <div class="studio-gated-region<?= $libraryBlocked?' is-gated':'' ?>">
+        <?php if($libraryBlocked): ?><?= studio_gate_overlay($songGate,'Song library locked') ?><?php endif; ?>
+        <div class="songs-list" id="songs-list" <?= $libraryBlocked?'inert':'' ?>>
             <div class="songs-list-header">
                 <span class="col-song">Song</span>
                 <span class="col-diff">Difficulty</span>
@@ -213,7 +214,11 @@ include __DIR__ . '/includes/header.php';
             </div>
             <button type="button" class="songs-picker-close" id="songs-picker-close" aria-label="Close">×</button>
         </div>
-        <p class="songs-picker-sub" id="songs-picker-sub"></p>
+        <div class="songs-picker-summary">
+            <p class="songs-picker-sub" id="songs-picker-sub"></p>
+            <?php if ($canDelete): ?><button type="button" class="song-delete-btn" id="songs-delete-all">Delete song</button><?php endif; ?>
+        </div>
+        <div id="songs-picker-access" class="songs-picker-access" hidden></div>
         <div class="songs-piece-cards" id="songs-piece-cards"></div>
     </div>
 </div>
@@ -330,9 +335,9 @@ include __DIR__ . '/includes/header.php';
         bySong.forEach(song => {
             const playable = song.pieces.some(p => p.has_data);
             const unlocked=song.pieces[0].unlocked;
-            const progressionLocked=<?= $songBlocked?'true':'false' ?>;
+            const progressionLocked=<?= $libraryBlocked?'true':'false' ?>;
             const tr = document.createElement('div');
-            tr.className = 'songs-row'+(progressionLocked?' studio-locked':(!unlocked&&playable?' studio-token-locked':''));
+            tr.className = 'songs-row'+(progressionLocked?' studio-locked':(!CAN_DELETE&&!unlocked&&playable?' studio-token-locked':''));
             if(progressionLocked){
                 tr.dataset.studioLock='';
                 tr.dataset.lockTitle='Songs locked';
@@ -347,7 +352,9 @@ include __DIR__ . '/includes/header.php';
                     return `<span class="diff-badge" style="color:${c};border-color:${c};">${escHtml(d)}</span>`;
                 }).join('')}</span>
                 <span class="col-action">
-                    ${progressionLocked
+                    ${CAN_DELETE
+                        ? '<button type="button" class="btn-play-row">Select</button>'
+                        : progressionLocked
                         ? `<button type="button" class="btn-play-row studio-lock-label" aria-label="Locked — view requirements"><?= psm_icon('lock') ?> Locked</button>`
                         : playable
                         ? `<button type="button" class="btn-play-row" title="Select or unlock song">${unlocked ? "Select" : `Unlock · <?= StudioProgress::SONG_COST ?> tokens`}</button>`
@@ -355,22 +362,13 @@ include __DIR__ . '/includes/header.php';
                 </span>
             `;
 
-            if(CAN_DELETE){
-                const actions=tr.querySelector('.col-action');
-                const remove=document.createElement('button');
-                remove.type='button';remove.className='song-delete-btn';remove.textContent='Delete song';
-                remove.setAttribute('aria-label','Delete '+song.name+' and all versions');
-                remove.addEventListener('click',event=>{event.stopPropagation();deletePublic('song',song.id,song.name,remove);});
-                actions.append(remove);
-                const manage=document.createElement('button');
-                manage.type='button';manage.className='song-manage-btn';manage.textContent='Versions';
-                manage.addEventListener('click',event=>{event.stopPropagation();openPicker(song.id,song.name,manage);});
-                actions.append(manage);
-            }
-
-            // Row click opens the version picker (except dead rows).
-            if (playable && !progressionLocked) {
-                tr.addEventListener('click', async () => { if(unlocked) openPicker(song.id,song.name,tr.querySelector('.btn-play-row')); else await unlockSong(song.pieces[0].song_id,song.name); });
+            // A single Select button opens the same version picker for admins.
+            // Management permission never grants playback permission.
+            if (CAN_DELETE || (playable && !progressionLocked)) {
+                tr.addEventListener('click', async () => {
+                    if(CAN_DELETE || unlocked) openPicker(song.id,song.name,tr.querySelector('.btn-play-row'));
+                    else await unlockSong(song.id,song.name);
+                });
                 tr.style.cursor = 'pointer';
             }
 
@@ -395,6 +393,8 @@ include __DIR__ . '/includes/header.php';
     const pickerSub  = document.getElementById('songs-picker-sub');
     const pickerCards = document.getElementById('songs-piece-cards');
     const pickerClose = document.getElementById('songs-picker-close');
+    const pickerDeleteAll = document.getElementById('songs-delete-all');
+    const pickerAccess = document.getElementById('songs-picker-access');
     let pickerOpener = null;
 
     function openPicker(songId, songName, opener) {
@@ -407,7 +407,27 @@ include __DIR__ . '/includes/header.php';
         }
         pickerOpener = opener || null;
         pickerTitle.textContent = songName;
-        pickerSub.textContent = pieces.length + ' version' + (pieces.length === 1 ? '' : 's') + ' — pick one to play';
+        const unlocked=pieces[0].unlocked;
+        pickerSub.textContent = pieces.length + ' version' + (pieces.length === 1 ? '' : 's') + (CAN_DELETE?' — choose a version or manage the song':' — pick one to play');
+        if(pickerDeleteAll){
+            pickerDeleteAll.disabled=false;
+            pickerDeleteAll.setAttribute('aria-label','Delete '+songName+' and all versions');
+            pickerDeleteAll.onclick=()=>deletePublic('song',songId,songName,pickerDeleteAll);
+        }
+        if(pickerAccess){
+            pickerAccess.replaceChildren();
+            pickerAccess.hidden=!(CAN_DELETE&&!unlocked);
+            if(!pickerAccess.hidden){
+                const blocked=<?= $songBlocked?'true':'false' ?>;
+                pickerAccess.textContent=blocked?'Playback is locked until the required tutorials are completed. You can still manage this song.':'Unlock this song to practise or play it. ';
+                if(!blocked&&pieces.some(p=>p.has_data)){
+                    const unlock=document.createElement('button');
+                    unlock.type='button';unlock.className='btn-play-row';unlock.textContent='Unlock song';
+                    unlock.addEventListener('click',()=>unlockSong(songId,songName));
+                    pickerAccess.append(unlock);
+                }
+            }
+        }
         pickerCards.innerHTML = '';
         pieces.forEach(p => {
             const color = DIFF_COLOR[p.difficulty] || '#888';
@@ -428,11 +448,17 @@ include __DIR__ . '/includes/header.php';
             practice.href = BASE_URL + 'piano.php?piece_id=' + p.midi_id + '&mode=practice';
             practice.innerHTML = `<?= psm_icon('book') ?> Practice`;
             const actions=document.createElement('div');actions.className='songs-piece-actions';
-            if (!RHYTHM_SELECT) actions.append(practice); actions.append(a);
+            if (p.has_data && p.unlocked) {
+                if (!RHYTHM_SELECT) actions.append(practice);
+                actions.append(a);
+            } else if (!p.has_data) {
+                const note=document.createElement('span');note.className='songs-piece-meta';note.textContent='No playable data';
+                actions.append(note);
+            }
             if(CAN_DELETE){
                 const remove=document.createElement('button');
-                remove.type='button';remove.className='song-delete-btn';remove.textContent='Delete version';
-                remove.setAttribute('aria-label','Delete '+p.piece_name);
+                remove.type='button';remove.className='song-delete-btn';remove.textContent='Delete';
+                remove.setAttribute('aria-label','Delete version '+p.piece_name);remove.title='Delete version';
                 remove.addEventListener('click',()=>deletePublic('version',p.midi_id,p.piece_name,remove));
                 actions.append(remove);
             }
