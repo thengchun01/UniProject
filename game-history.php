@@ -72,7 +72,7 @@ include __DIR__.'/includes/header.php';
     </header>
     <nav class="history-game-filters" aria-label="Filter game history">
         <?php foreach([''=>'All games']+$games as $key=>$label): ?>
-            <a class="<?= $filter===$key?'active':'' ?>" <?= $filter===$key?'aria-current="page"':'' ?> href="<?= e(url_path('game-history.php'.($key!==''?'?game='.rawurlencode($key):''))) ?>"><?= e($label) ?></a>
+            <a class="<?= $filter===$key?'active':'' ?>" <?= $filter===$key?'aria-current="page"':'' ?> href="<?= e(url_path('game-history.php?'.http_build_query(array_filter(['game'=>$key,'per_page'=>$perPageChoice],static fn($v)=>$v!=='')))) ?>"><?= e($label) ?></a>
         <?php endforeach; ?>
     </nav>
     <?php if($error): ?><p class="empty-state-block">History is currently unavailable. Check that the Studio progression database is installed.</p>
