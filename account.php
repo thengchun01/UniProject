@@ -266,11 +266,14 @@ if ($user && is_database_connected()) {
         }
 
 
-        $activityAllowedPerPage = [5, 10, 20];
-        $activityPerPage = (int) ($_GET['per_page'] ?? 5);
-        if (!in_array($activityPerPage, $activityAllowedPerPage, true)) {
-            $activityPerPage = 5;
+        $activityAllowedPerPage = ['5', '10', 'all'];
+        $activityPerPageChoice = strtolower(trim((string) ($_GET['per_page'] ?? '5')));
+        if (!in_array($activityPerPageChoice, $activityAllowedPerPage, true)) {
+            $activityPerPageChoice = '5';
         }
+        $activityPerPage = $activityPerPageChoice === 'all'
+            ? max(1, (int) $summary['activity_count'])
+            : (int) $activityPerPageChoice;
         $activityPage = max(1, (int) ($_GET['activity_page'] ?? 1));
         $totalActivityPages = max(1, (int) ceil($summary['activity_count'] / $activityPerPage));
         if ($activityPage > $totalActivityPages) {
@@ -530,38 +533,40 @@ include __DIR__ . '/includes/header.php';
                     <?php endforeach; ?>
                 </tbody>
             </table>
-            <?php if ($totalActivityPages > 1): ?>
+            <?php if ((int) $summary['activity_count'] > 5): ?>
                 <?php
                 $pageStart = max(1, $activityPage - 2);
                 $pageEnd = min($totalActivityPages, $activityPage + 2);
                 ?>
                 <nav class="pagination" aria-label="Activity pages">
-                    <span class="pagination-count">Showing <?php echo e($activityOffset + 1); ?>–<?php echo e($activityOffset + count($recentActivities)); ?> of <?php echo e($summary['activity_count']); ?> items</span>
+                    <span class="pagination-count">Showing <?php echo e($summary['activity_count'] ? $activityOffset + 1 : 0); ?>–<?php echo e($activityOffset + count($recentActivities)); ?> of <?php echo e($summary['activity_count']); ?> items</span>
                     <form class="per-page-form" method="get" action="<?php echo e(url_path('account.php')); ?>">
                         <?php if ($viewingOtherProfile): ?><input type="hidden" name="profile_id" value="<?= (int) $profileUserId ?>"><?php endif; ?>
-                        <label for="per-page-select">Per page</label>
+                        <label for="per-page-select">Show</label>
                         <select id="per-page-select" name="per_page" onchange="this.form.submit()">
                             <?php foreach ($activityAllowedPerPage as $perPageOption): ?>
-                                <option value="<?php echo $perPageOption; ?>" <?php echo $perPageOption === $activityPerPage ? 'selected' : ''; ?>><?php echo $perPageOption; ?></option>
+                                <option value="<?php echo e($perPageOption); ?>" <?php echo $perPageOption === $activityPerPageChoice ? 'selected' : ''; ?>><?php echo $perPageOption === 'all' ? 'All' : e($perPageOption); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </form>
-                    <?php if ($activityPage > 1): ?>
-                        <a href="<?php echo e(url_path('account.php?activity_page=' . ($activityPage - 1) . '&per_page=' . $activityPerPage . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">&larr; Prev</a>
-                    <?php endif; ?>
-                    <?php if ($pageStart > 1): ?>
-                        <a href="<?php echo e(url_path('account.php?activity_page=1&per_page=' . $activityPerPage . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">1</a>
-                        <?php if ($pageStart > 2): ?><span class="pagination-gap">…</span><?php endif; ?>
-                    <?php endif; ?>
-                    <?php for ($p = $pageStart; $p <= $pageEnd; $p++): ?>
-                        <a href="<?php echo e(url_path('account.php?activity_page=' . $p . '&per_page=' . $activityPerPage . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>" class="<?php echo $p === $activityPage ? 'active' : ''; ?>" <?php echo $p === $activityPage ? 'aria-current="page"' : ''; ?>><?php echo $p; ?></a>
-                    <?php endfor; ?>
-                    <?php if ($pageEnd < $totalActivityPages): ?>
-                        <?php if ($pageEnd < $totalActivityPages - 1): ?><span class="pagination-gap">…</span><?php endif; ?>
-                        <a href="<?php echo e(url_path('account.php?activity_page=' . $totalActivityPages . '&per_page=' . $activityPerPage . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>"><?php echo $totalActivityPages; ?></a>
-                    <?php endif; ?>
-                    <?php if ($activityPage < $totalActivityPages): ?>
-                        <a href="<?php echo e(url_path('account.php?activity_page=' . ($activityPage + 1) . '&per_page=' . $activityPerPage . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">Next &rarr;</a>
+                    <?php if ($totalActivityPages > 1): ?>
+                        <?php if ($activityPage > 1): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . ($activityPage - 1) . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">&larr; Prev</a>
+                        <?php endif; ?>
+                        <?php if ($pageStart > 1): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=1&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">1</a>
+                            <?php if ($pageStart > 2): ?><span class="pagination-gap">…</span><?php endif; ?>
+                        <?php endif; ?>
+                        <?php for ($p = $pageStart; $p <= $pageEnd; $p++): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . $p . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>" class="<?php echo $p === $activityPage ? 'active' : ''; ?>" <?php echo $p === $activityPage ? 'aria-current="page"' : ''; ?>><?php echo $p; ?></a>
+                        <?php endfor; ?>
+                        <?php if ($pageEnd < $totalActivityPages): ?>
+                            <?php if ($pageEnd < $totalActivityPages - 1): ?><span class="pagination-gap">…</span><?php endif; ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . $totalActivityPages . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>"><?php echo $totalActivityPages; ?></a>
+                        <?php endif; ?>
+                        <?php if ($activityPage < $totalActivityPages): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . ($activityPage + 1) . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">Next &rarr;</a>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </nav>
             <?php endif; ?>
