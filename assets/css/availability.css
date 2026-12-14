@@ -153,3 +153,53 @@ html:has(.availability-drawer:modal) { overflow:hidden; }
     .availability-drawer .teacher-availability-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(prefers-reduced-motion:reduce) { .availability-drawer[open] { animation:none; } }
+
+
+/* Keep the full weekly overview visible while editing availability.
+   This summary includes Monday–Saturday plus the intentionally closed Sunday. */
+.availability-drawer .teacher-week-summary {
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    gap:6px;
+    min-width:0;
+}
+.availability-drawer .teacher-week-summary > div {
+    min-width:0;
+    box-sizing:border-box;
+}
+.availability-drawer .teacher-week-summary small {
+    max-width:100%;
+    text-align:center;
+    overflow-wrap:anywhere;
+}
+.availability-drawer .teacher-availability-row {
+    grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) auto;
+    min-width:0;
+    box-sizing:border-box;
+}
+.availability-drawer .teacher-availability-row label,
+.availability-drawer .teacher-availability-row :is(select,input) {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+}
+@media(max-width:620px) {
+    .availability-drawer .teacher-week-summary {
+        grid-template-columns:repeat(4,minmax(0,1fr));
+    }
+    .availability-drawer .teacher-availability-row {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+    .availability-drawer .teacher-availability-row label:first-child {
+        grid-column:1/-1;
+    }
+    .availability-drawer .teacher-availability-row [data-remove-availability] {
+        grid-column:2;
+        justify-self:end;
+    }
+}
+@media(max-width:380px) {
+    .availability-drawer .teacher-week-summary {
+        grid-template-columns:repeat(3,minmax(0,1fr));
+    }
+}
