@@ -332,10 +332,20 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     <h2>Session History</h2>
                     <p id="history-range" role="status" aria-live="polite"></p>
                 </div>
+                <nav class="piano-history-pagination psm-pagination-top" id="history-pagination-top" aria-label="Session history pages, top" hidden>
+                    <label class="piano-history-page-size-top" for="history-page-size-top">Show
+                        <select id="history-page-size-top" aria-label="Session history items per page">
+                            <option value="5">5</option><option value="10" selected>10</option><option value="all">All</option>
+                        </select>
+                    </label>
+                    <button type="button" class="btn secondary" id="history-prev-top" aria-label="Previous page"><?= psm_icon('chevron-left') ?><span>Previous</span></button>
+                    <div class="piano-history-pages-top" id="history-pages-top"></div>
+                    <button type="button" class="btn secondary" id="history-next-top" aria-label="Next page"><span>Next</span><?= psm_icon('chevron-right') ?></button>
+                </nav>
                 <div class="history-list" id="history-list">
                     <p class="empty-state">No sessions saved yet.</p>
                 </div>
-                <nav class="piano-history-pagination" id="history-pagination" aria-label="Session history pages" hidden>
+                <nav class="piano-history-pagination" id="history-pagination" aria-label="Session history pages, bottom" hidden>
                     <label class="piano-history-page-size" for="history-page-size">Show
                         <select id="history-page-size" aria-label="Session history items per page">
                             <option value="5">5</option><option value="10" selected>10</option><option value="all">All</option>

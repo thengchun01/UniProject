@@ -83,6 +83,23 @@ include __DIR__.'/includes/header.php';
         <a class="btn secondary" href="<?= e(url_path('game-history.php')) ?>">Show all history</a></div>
     <?php elseif(!$rows): ?><div class="empty-state-block"><h2>No completed games yet</h2><p>Finish a game to see your results here.</p><a class="btn primary" href="<?= e(url_path('game.php')) ?>">Play a game</a></div>
     <?php else: ?>
+    <div class="history-pagination psm-pagination-top" role="navigation" aria-label="Game history pages, top">
+        <span class="history-page-count">Showing <?= $totalRows?($offset+1):0 ?>–<?= $offset+count($rows) ?> of <?= $totalRows ?> results</span>
+        <form class="history-page-size-form" method="get" action="<?= e(url_path('game-history.php')) ?>">
+            <input type="hidden" name="game" value="<?= e($filter) ?>">
+            <label for="game-history-per-page-top">Show</label>
+            <select id="game-history-per-page-top" name="per_page" onchange="this.form.submit()">
+                <option value="5" <?= $perPageChoice==='5'?'selected':'' ?>>5</option>
+                <option value="10" <?= $perPageChoice==='10'?'selected':'' ?>>10</option>
+                <option value="all" <?= $perPageChoice==='all'?'selected':'' ?>>All</option>
+            </select>
+        </form>
+        <?php if($limit!==null&&$totalPages>1): ?>
+            <?php if($page>1): ?><a class="btn secondary" href="<?= e(url_path('game-history.php?'.http_build_query(['game'=>$filter,'per_page'=>$perPageChoice,'page'=>$page-1]))) ?>">Previous</a><?php endif; ?>
+            <span>Page <?= $page ?> of <?= $totalPages ?></span>
+            <?php if($hasMore): ?><a class="btn secondary" href="<?= e(url_path('game-history.php?'.http_build_query(['game'=>$filter,'per_page'=>$perPageChoice,'page'=>$page+1]))) ?>">Next</a><?php endif; ?>
+        <?php endif; ?>
+    </div>
     <div class="history-results">
         <?php foreach($rows as $row):
             $song=$row['activity_type']==='PIANO_PLAY';
@@ -109,7 +126,7 @@ include __DIR__.'/includes/header.php';
         <?php endforeach; ?>
     </div>
     <p class="history-note">Tokens are read from your reward ledger. A dash indicates missing or invalid information in an older session. Unrecognizable game records are skipped without deleting them.</p>
-    <div class="history-pagination">
+    <div class="history-pagination" role="navigation" aria-label="Game history pages, bottom">
         <span class="history-page-count">Showing <?= $totalRows?($offset+1):0 ?>–<?= $offset+count($rows) ?> of <?= $totalRows ?> results</span>
         <form class="history-page-size-form" method="get" action="<?= e(url_path('game-history.php')) ?>">
             <input type="hidden" name="game" value="<?= e($filter) ?>">

@@ -1,19 +1,19 @@
 # Shared list pagination
 
-The shared assets/js/list-pagination.js component covers the 19 registered
-collection rules across Manage, Studio and Discover. Each paginated collection
+The shared assets/js/list-pagination.js component covers the 18 registered
+collection rules across Manage and Studio. Each paginated collection
 offers 5, 10 and All items per page. Existing compact-list defaults are retained:
 primary tables and song libraries use 10; Manage course and tutorial grids use
-9; Discover course cards use 6; busy/secondary lists use 5.
+9; busy/secondary lists use 5. Discover Courses shows every active course without pagination.
 
 The Discover Home (index.php), Manage Overview (manage.php), and Studio
-Overview (studio.php) do not load the shared paginator. Their existing
+Overview (studio.php), and Discover Courses (discover-courses.php) do not load the shared paginator. Their existing
 overview collections are displayed in full, without page-size or navigation
 controls. Deliberately limited previews, such as the four most recent Studio
 sessions, retain their original query limits. Dedicated course, schedule,
 transaction, history and other record pages keep their pagination.
 
-The selector remains visible when a collection has more than five matching
+Controls are rendered above and below each paginated collection with synchronized page and size state. The selector remains visible when a collection has more than five matching
 records, even if the current 10 or All selection fits on one page. Numbered
 navigation is hidden when the selected size produces only one page. Collections
 with five or fewer matching records do not show pagination controls.

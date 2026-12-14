@@ -2634,27 +2634,30 @@
             const sessions = getSessions();
             const {page,pages,start,end}=historyPageWindow(sessions.length,requested);
             historyPage=page;
-            const range=$("history-range"),pager=$("history-pagination"),numbers=$("history-pages");
+            const range=$("history-range");
             if(range)range.textContent=sessions.length?"Showing "+(start+1)+"–"+end+" of "+sessions.length+" sessions":"0 sessions";
-            if(pager)pager.hidden=sessions.length<=5;
-            const pageControlsVisible=pages>1;
-            if($("history-prev")){$("history-prev").hidden=!pageControlsVisible;$("history-prev").disabled=page<=1;}
-            if($("history-next")){$("history-next").hidden=!pageControlsVisible;$("history-next").disabled=page>=pages;}
-            if(numbers)numbers.hidden=!pageControlsVisible;
-            const sizeSelect=$("history-page-size");
-            if(sizeSelect)sizeSelect.value=historyPageSizeChoice;
-            if(numbers){
-                numbers.replaceChildren();
-                // Keep first/last and neighboring pages visible if the cache grows.
-                let last=0;
-                for(let n=1;n<=pages;n++){
-                    if(n!==1&&n!==pages&&Math.abs(n-page)>1)continue;
-                    if(last&&n-last>1){const gap=document.createElement("span");gap.className="history-page-gap";gap.textContent="…";numbers.append(gap);}
-                    const button=document.createElement("button");button.type="button";button.className="btn secondary history-page-number";button.textContent=String(n);
-                    button.setAttribute("aria-label","Page "+n);
-                    if(n===page)button.setAttribute("aria-current","page");
-                    button.addEventListener("click",()=>{loadHistory(n);numbers.querySelector('[aria-current="page"]')?.focus({preventScroll:true});});
-                    numbers.append(button);last=n;
+            for(const suffix of ["-top",""]){
+                const pager=$("history-pagination"+suffix),numbers=$("history-pages"+suffix);
+                if(pager)pager.hidden=sessions.length<=5;
+                const pageControlsVisible=pages>1;
+                if($("history-prev"+suffix)){$("history-prev"+suffix).hidden=!pageControlsVisible;$("history-prev"+suffix).disabled=page<=1;}
+                if($("history-next"+suffix)){$("history-next"+suffix).hidden=!pageControlsVisible;$("history-next"+suffix).disabled=page>=pages;}
+                if(numbers)numbers.hidden=!pageControlsVisible;
+                const sizeSelect=$("history-page-size"+suffix);
+                if(sizeSelect)sizeSelect.value=historyPageSizeChoice;
+                if(numbers){
+                    numbers.replaceChildren();
+                    // Keep first/last and neighboring pages visible if the cache grows.
+                    let last=0;
+                    for(let n=1;n<=pages;n++){
+                        if(n!==1&&n!==pages&&Math.abs(n-page)>1)continue;
+                        if(last&&n-last>1){const gap=document.createElement("span");gap.className="history-page-gap";gap.textContent="…";numbers.append(gap);}
+                        const button=document.createElement("button");button.type="button";button.className="btn secondary history-page-number";button.textContent=String(n);
+                        button.setAttribute("aria-label","Page "+n);
+                        if(n===page)button.setAttribute("aria-current","page");
+                        button.addEventListener("click",()=>{loadHistory(n);numbers.querySelector('[aria-current="page"]')?.focus({preventScroll:true});});
+                        numbers.append(button);last=n;
+                    }
                 }
             }
             ui.historyList.innerHTML = "";
@@ -3360,9 +3363,11 @@
         });
 
         if(root.dataset.prePlay==="1"&&$("practice-guide"))$("practice-guide").checked=true;
-        $("history-prev")?.addEventListener("click",()=>loadHistory(historyPage-1));
-        $("history-next")?.addEventListener("click",()=>loadHistory(historyPage+1));
-        $("history-page-size")?.addEventListener("change",event=>{historyPageSizeChoice=event.target.value;loadHistory(1);});
+        for(const suffix of ["-top",""]){
+            $("history-prev"+suffix)?.addEventListener("click",()=>loadHistory(historyPage-1));
+            $("history-next"+suffix)?.addEventListener("click",()=>loadHistory(historyPage+1));
+            $("history-page-size"+suffix)?.addEventListener("change",event=>{historyPageSizeChoice=event.target.value;loadHistory(1);});
+        }
         buildMainPiano();
         renderStaff();
         loadHistory();

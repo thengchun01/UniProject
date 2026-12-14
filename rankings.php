@@ -29,18 +29,18 @@ function ranking_track_label(string $key): string {
     return 'Track'.(str_contains($key,',')?'s ':' ').implode(', ',array_map(static fn($v)=>(int)$v+1,explode(',',$key)));
 }
 
-function ranking_pagination_controls(array $params,string $choice,int $page,?int $limit,int $total,bool $more): void {
+function ranking_pagination_controls(array $params,string $choice,int $page,?int $limit,int $total,bool $more,string $placement='bottom'): void {
     $start=$total?($page-1)*($limit??$total)+1:0;
     $end=$total?min($total,$limit===null?$total:($page*$limit)):0;
     $pages=$limit===null?1:max(1,(int)ceil($total/$limit));
     $paramsWithSize=$params+['per_page'=>$choice];
     ?>
-    <div class="history-pagination">
+    <div class="history-pagination<?= $placement==='top'?' psm-pagination-top':'' ?>" role="navigation" aria-label="<?= e('Ranking pages, '.$placement) ?>">
         <span class="history-page-count">Showing <?= $start ?>–<?= $end ?> of <?= $total ?> results</span>
         <form class="history-page-size-form" method="get" action="<?= e(url_path('rankings.php')) ?>">
             <?php foreach($params as $name=>$value): ?><input type="hidden" name="<?= e((string)$name) ?>" value="<?= e((string)$value) ?>"><?php endforeach; ?>
-            <label for="ranking-per-page">Show</label>
-            <select id="ranking-per-page" name="per_page" onchange="this.form.submit()">
+            <label for="ranking-per-page-<?= e($placement) ?>">Show</label>
+            <select id="ranking-per-page-<?= e($placement) ?>" name="per_page" onchange="this.form.submit()">
                 <option value="5" <?= $choice==='5'?'selected':'' ?>>5</option>
                 <option value="10" <?= $choice==='10'?'selected':'' ?>>10</option>
                 <option value="all" <?= $choice==='all'?'selected':'' ?>>All</option>
@@ -173,6 +173,7 @@ include __DIR__.'/includes/header.php';
                 <div class="ranking-board-head"><div><p class="eyebrow">Selected version</p><h2><?= e($piece['song_name']) ?></h2><p><?= e($piece['file_name']) ?> · <?= e($piece['difficulty']?:'Standard') ?></p></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>'song_rhythm','q'=>$search,'per_page'=>$perPageChoice])) ?>" data-ranking-clear>Clear</a></div>
                 <?php if($trackOptions||$trackKey!==''): ?>
                     <form method="get" class="ranking-track-form"><input type="hidden" name="game" value="song_rhythm"><input type="hidden" name="piece_id" value="<?= $pieceId ?>"><input type="hidden" name="q" value="<?= e($search) ?>"><input type="hidden" name="per_page" value="<?= e($perPageChoice) ?>"><label for="ranking-tracks">Track combination</label><select id="ranking-tracks" name="tracks"><?php if($trackKey!==''&&!in_array($trackKey,array_column($trackOptions,'tracks'),true)): ?><option value="<?= e($trackKey) ?>"><?= e(ranking_track_label($trackKey)) ?> · 0 players</option><?php endif; ?><?php foreach($trackOptions as $t): ?><option value="<?= e($t['tracks']) ?>" <?= $trackKey===$t['tracks']?'selected':'' ?>><?= e(ranking_track_label($t['tracks'])) ?> · <?= (int)$t['players'] ?> players</option><?php endforeach; ?></select><button class="btn secondary" type="submit">View rankings</button></form>
+                    <?php if($trackKey!==''): ranking_pagination_controls(['game'=>'song_rhythm','piece_id'=>$pieceId,'tracks'=>$trackKey,'q'=>$search],$perPageChoice,$page,$limit,$resultTotal,$more,'top'); endif; ?>
                     <?php ranking_rows($songRows,$uid); ?>
                 <?php else: ?><p class="ranking-empty">No comparable scores yet. Complete this version to enter its leaderboard.</p><?php endif; ?>
                 <p class="history-note">Older sessions without saved track selections and private MIDI uploads remain in personal History, not the public rankings.</p>
@@ -226,6 +227,7 @@ include __DIR__.'/includes/header.php';
     <?php elseif($full): ?>
         <section class="ranking-board">
             <div class="ranking-board-head"><div><p class="eyebrow"><?= e($levels[$level]) ?></p><h2><?= psm_icon($games[$game][1]) ?> <?= e($games[$game][0]) ?></h2></div><a class="btn secondary" href="<?= e(ranking_url(['game'=>$game,'per_page'=>$perPageChoice])) ?>">All difficulties</a></div>
+            <?php ranking_pagination_controls(['game'=>$game,'difficulty'=>$level],$perPageChoice,$page,$limit,$resultTotal,$more,'top'); ?>
             <?php ranking_rows($boards[$game][$level]??[],$uid); ?>
         </section>
     <?php else: ?>

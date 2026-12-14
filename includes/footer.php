@@ -39,8 +39,8 @@
 <script src="<?php echo e(url_path('assets/js/password-toggle.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/password-toggle.js')); ?>"></script>
 <script src="<?php echo e(url_path('assets/js/dropdown.js') . '?v=' . filemtime(__DIR__ . '/../assets/js/dropdown.js')); ?>"></script>
 
-<?php // Workspace landing pages show their entire existing overview collections. ?>
-<?php if (!in_array(basename($_SERVER['PHP_SELF'] ?? ''), ['index.php', 'manage.php', 'studio.php'], true)): ?>
+<?php // Workspace landing pages and Discover courses show their entire existing collections. ?>
+<?php if (!in_array(basename($_SERVER['PHP_SELF'] ?? ''), ['index.php', 'manage.php', 'studio.php', 'discover-courses.php'], true)): ?>
 <script src="<?= e(url_path('assets/js/list-pagination.js').'?v='.filemtime(__DIR__.'/../assets/js/list-pagination.js')) ?>"></script>
 <?php endif; ?>
 

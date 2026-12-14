@@ -22,8 +22,7 @@
         ["#songs-piece-cards",":not(template)","Song versions",5],
         [".shop-tracks",".shop-track","Shop songs",5],
         [".ranking-song-list",".ranking-song-option","Song versions",5],
-        [".tutorial-list",".tutorial-card","Lessons",9],
-        [".offered-course-grid",".offered-course-card","Available courses",6]
+        [".tutorial-list",".tutorial-card","Lessons",9]
     ];
     const states=new WeakMap(),registered=new Set();
     const hidden="data-psm-page-hidden";
@@ -70,62 +69,69 @@
         visible.forEach((row,i)=>row.toggleAttribute(hidden,i<start||i>=end));
         // Keep the size selector available whenever choosing 5 could split the
         // collection, even if the current 10/All selection fits on one page.
-        state.nav.hidden=visible.length<=5;
-        state.controls.hidden=pages<=1;
-        state.sizeSelect.value=state.sizeValue;
-        state.count.textContent=visible.length?"Showing "+(start+1)+"–"+end+" of "+visible.length:"0 items";
-        state.prev.disabled=page===1;state.next.disabled=page===pages;
-        const key=page+":"+pages;
-        if(state.pageKey!==key){
-            state.pageKey=key;state.numbers.replaceChildren();
-            for(const number of pageNumbers(page,pages)){
-                if(number===null){const gap=el("span","psm-page-gap","…");gap.setAttribute("aria-hidden","true");state.numbers.append(gap);continue;}
-                const b=button(String(number),()=>{
-                    render(state,number);
-                    state.numbers.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
-                });
-                b.setAttribute("aria-label","Page "+number+(number===pages?", last page":""));
-                if(number===page)b.setAttribute("aria-current","page");
-                state.numbers.append(b);
+        for(const bar of state.bars){
+            bar.nav.hidden=visible.length<=5;
+            bar.controls.hidden=pages<=1;
+            bar.sizeSelect.value=state.sizeValue;
+            bar.count.textContent=visible.length?"Showing "+(start+1)+"–"+end+" of "+visible.length:"0 items";
+            bar.prev.disabled=page===1;bar.next.disabled=page===pages;
+            const key=page+":"+pages;
+            if(bar.pageKey!==key){
+                bar.pageKey=key;bar.numbers.replaceChildren();
+                for(const number of pageNumbers(page,pages)){
+                    if(number===null){const gap=el("span","psm-page-gap","…");gap.setAttribute("aria-hidden","true");bar.numbers.append(gap);continue;}
+                    const b=button(String(number),()=>{
+                        render(state,number);
+                        bar.numbers.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+                    });
+                    b.setAttribute("aria-label","Page "+number+(number===pages?", last page":""));
+                    if(number===page)b.setAttribute("aria-current","page");
+                    bar.numbers.append(b);
+                }
             }
+            bar.position.textContent="Page "+page+" of "+pages;
         }
-        state.position.textContent="Page "+page+" of "+pages;
     }
     function attach(list,selector,label,size){
         if(states.has(list))return states.get(list);
-        const state={list,selector,defaultSize:size,size,sizeValue:String(size),page:1,pages:1,visible:[],pageKey:"",queued:false};
+        const state={list,selector,defaultSize:size,size,sizeValue:String(size),page:1,pages:1,visible:[],bars:[],queued:false};
         states.set(list,state);registered.add(state);
         if(!list.id)list.id="psm-paged-list-"+(++serial);
-        const nav=el("nav","psm-list-pagination");nav.hidden=true;nav.setAttribute("aria-label",label+" pages");
-        const count=el("span","psm-page-count");count.setAttribute("role","status");count.setAttribute("aria-live","polite");
-        const sizeLabel=el("label","psm-page-size-label");
-        sizeLabel.append(document.createTextNode("Show "));
-        const sizeSelect=el("select","psm-page-size-select");sizeSelect.setAttribute("aria-label",label+" items per page");
-        const sizeOptions=[5,10];
-        if(!sizeOptions.includes(size))sizeOptions.splice(1,0,size);
-        sizeOptions.forEach(value=>{
-            const option=el("option","",String(value)+(value===size&&!([5,10].includes(size))?" (default)":""));
-            option.value=String(value);sizeSelect.append(option);
-        });
-        const allOption=el("option","","All");allOption.value="all";sizeSelect.append(allOption);
-        sizeSelect.value=String(size);
-        sizeSelect.addEventListener("change",()=>{
-            state.sizeValue=sizeSelect.value;
-            state.size=state.sizeValue==="all"?Infinity:Number(state.sizeValue);
-            render(state,1);
-        });
-        sizeLabel.append(sizeSelect,document.createTextNode(" items"));
-        const controls=el("div","psm-page-controls");
-        const prev=button("Previous page",()=>render(state,state.page-1),"chevron-left");
-        const next=button("Next page",()=>render(state,state.page+1),"chevron-right");
-        const numbers=el("div","psm-page-numbers"),position=el("span","psm-page-position");
-        for(const b of [prev,next])b.setAttribute("aria-controls",list.id);
-        controls.append(prev,numbers,position,next);nav.append(count,sizeLabel,controls);
-        Object.assign(state,{nav,count,sizeLabel,sizeSelect,controls,prev,next,numbers,position});
+        function makeBar(placement){
+            const nav=el("nav","psm-list-pagination");nav.hidden=true;nav.setAttribute("aria-label",label+" pages, "+placement);nav.classList.add("psm-pagination-"+placement);
+            const count=el("span","psm-page-count");if(placement==="top"){count.setAttribute("role","status");count.setAttribute("aria-live","polite");}
+            const sizeLabel=el("label","psm-page-size-label");
+            sizeLabel.append(document.createTextNode("Show "));
+            const sizeSelect=el("select","psm-page-size-select");sizeSelect.setAttribute("aria-label",label+" items per page");
+            const sizeOptions=[5,10];
+            if(!sizeOptions.includes(size))sizeOptions.splice(1,0,size);
+            sizeOptions.forEach(value=>{
+                const option=el("option","",String(value)+(value===size&&!([5,10].includes(size))?" (default)":""));
+                option.value=String(value);sizeSelect.append(option);
+            });
+            const allOption=el("option","","All");allOption.value="all";sizeSelect.append(allOption);
+            sizeSelect.value=String(size);
+            sizeSelect.addEventListener("change",()=>{
+                state.sizeValue=sizeSelect.value;
+                state.size=state.sizeValue==="all"?Infinity:Number(state.sizeValue);
+                render(state,1);
+            });
+            sizeLabel.append(sizeSelect,document.createTextNode(" items"));
+            const controls=el("div","psm-page-controls");
+            const prev=button("Previous page",()=>render(state,state.page-1),"chevron-left");
+            const next=button("Next page",()=>render(state,state.page+1),"chevron-right");
+            const numbers=el("div","psm-page-numbers"),position=el("span","psm-page-position");
+            for(const b of [prev,next])b.setAttribute("aria-controls",list.id);
+            controls.append(prev,numbers,position,next);nav.append(count,sizeLabel,controls);
+            return {nav,count,sizeLabel,sizeSelect,controls,prev,next,numbers,position,pageKey:""};
+        }
+        const top=makeBar("top"),bottom=makeBar("bottom");
+        state.bars=[top,bottom];
         // Put the pager outside the table / horizontal scrolling wrapper.
         let anchor=list.tagName==="TBODY"?list.closest("table"):list;
-        if(anchor?.parentElement?.matches(".directory-table-scroll,.sched-table-scroll,.table-wrapper,.teacher-match-table,.ranking-table-wrap"))anchor=anchor.parentElement;
-        anchor.after(nav);
+        while(anchor?.parentElement?.matches(".directory-table-scroll,.sched-table-scroll,.table-wrapper,.teacher-match-table,.ranking-table-wrap,.responsive-table-scroll"))anchor=anchor.parentElement;
+        anchor.before(top.nav);
+        anchor.after(bottom.nav);
         list.setAttribute("data-psm-paged","");
         render(state,1);
         // Watch only changes to direct children or direct-child filters.

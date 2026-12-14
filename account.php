@@ -505,6 +505,43 @@ include __DIR__ . '/includes/header.php';
         <?php if (!$recentActivities): ?>
             <p class="empty-state">Game rounds and piano Play sessions will appear here after they are completed while logged in.</p>
         <?php else: ?>
+            <?php if ((int) $summary['activity_count'] > 5): ?>
+                <?php
+                $pageStart = max(1, $activityPage - 2);
+                $pageEnd = min($totalActivityPages, $activityPage + 2);
+                ?>
+                <nav class="pagination psm-pagination-top" aria-label="Activity pages, top">
+                    <span class="pagination-count">Showing <?php echo e($summary['activity_count'] ? $activityOffset + 1 : 0); ?>–<?php echo e($activityOffset + count($recentActivities)); ?> of <?php echo e($summary['activity_count']); ?> items</span>
+                    <form class="per-page-form" method="get" action="<?php echo e(url_path('account.php')); ?>">
+                        <?php if ($viewingOtherProfile): ?><input type="hidden" name="profile_id" value="<?= (int) $profileUserId ?>"><?php endif; ?>
+                        <label for="per-page-select-top">Show</label>
+                        <select id="per-page-select-top" name="per_page" onchange="this.form.submit()">
+                            <?php foreach ($activityAllowedPerPage as $perPageOption): ?>
+                                <option value="<?php echo e($perPageOption); ?>" <?php echo $perPageOption === $activityPerPageChoice ? 'selected' : ''; ?>><?php echo $perPageOption === 'all' ? 'All' : e($perPageOption); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </form>
+                    <?php if ($totalActivityPages > 1): ?>
+                        <?php if ($activityPage > 1): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . ($activityPage - 1) . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">&larr; Prev</a>
+                        <?php endif; ?>
+                        <?php if ($pageStart > 1): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=1&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">1</a>
+                            <?php if ($pageStart > 2): ?><span class="pagination-gap">…</span><?php endif; ?>
+                        <?php endif; ?>
+                        <?php for ($p = $pageStart; $p <= $pageEnd; $p++): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . $p . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>" class="<?php echo $p === $activityPage ? 'active' : ''; ?>" <?php echo $p === $activityPage ? 'aria-current="page"' : ''; ?>><?php echo $p; ?></a>
+                        <?php endfor; ?>
+                        <?php if ($pageEnd < $totalActivityPages): ?>
+                            <?php if ($pageEnd < $totalActivityPages - 1): ?><span class="pagination-gap">…</span><?php endif; ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . $totalActivityPages . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>"><?php echo $totalActivityPages; ?></a>
+                        <?php endif; ?>
+                        <?php if ($activityPage < $totalActivityPages): ?>
+                            <a href="<?php echo e(url_path('account.php?activity_page=' . ($activityPage + 1) . '&per_page=' . $activityPerPageChoice . ($viewingOtherProfile ? '&profile_id=' . $profileUserId : ''))); ?>">Next &rarr;</a>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
             <table class="data-table">
                 <thead>
                     <tr>
@@ -538,7 +575,7 @@ include __DIR__ . '/includes/header.php';
                 $pageStart = max(1, $activityPage - 2);
                 $pageEnd = min($totalActivityPages, $activityPage + 2);
                 ?>
-                <nav class="pagination" aria-label="Activity pages">
+                <nav class="pagination" aria-label="Activity pages, bottom">
                     <span class="pagination-count">Showing <?php echo e($summary['activity_count'] ? $activityOffset + 1 : 0); ?>–<?php echo e($activityOffset + count($recentActivities)); ?> of <?php echo e($summary['activity_count']); ?> items</span>
                     <form class="per-page-form" method="get" action="<?php echo e(url_path('account.php')); ?>">
                         <?php if ($viewingOtherProfile): ?><input type="hidden" name="profile_id" value="<?= (int) $profileUserId ?>"><?php endif; ?>
