@@ -2337,3 +2337,7 @@ dialog :is(a,button,input,select,textarea,summary):focus-visible {
 .psm-page-position{display:none}
 .txn-commission-jump{display:inline-block;margin-top:4px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:520px){.psm-list-pagination{justify-content:center}.psm-page-controls{gap:8px}.psm-page-numbers{display:none}.psm-page-position{display:block;white-space:nowrap}.psm-list-pagination .psm-page-btn{min-width:40px;min-height:40px}}
+.history-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.history-page-count{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.history-page-size-form{display:inline-flex;align-items:center;gap:6px;color:var(--text-muted);font-size:12px;white-space:nowrap}
+.history-page-size-form select{min-height:36px;min-width:72px;padding:6px 28px 6px 9px;background:var(--surface-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:8px;font:600 12px Inter,sans-serif}
