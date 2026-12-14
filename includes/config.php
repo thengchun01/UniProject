@@ -321,5 +321,3 @@ if (is_database_connected()) {
         $lessonsManager = null;
     }
 }
-?>
-

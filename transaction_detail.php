@@ -235,7 +235,7 @@ include __DIR__ . '/includes/header.php';
                     <p style="color:#999;font-size:12px;">No commission proofs.</p>
                 <?php else: ?>
                     <?php foreach ($series['cproofs'] as $p => $d): ?>
-                        <a class="txn-proof-link" href="<?= e(url_path($p)) ?>" target="_blank" rel="noopener">Commission proof (<?= e($d) ?>)</a><br>
+                        <a class="txn-proof-link" href="<?= e(url_path('api/view_proof.php?file='.rawurlencode(basename($p)))) ?>" target="_blank" rel="noopener">Commission proof (<?= e($d) ?>)</a><br>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </div>
@@ -253,9 +253,9 @@ include __DIR__ . '/includes/header.php';
                                     <td><?= $s['amount'] !== null ? 'RM ' . e(number_format((float) $s['amount'], 2)) : '—' ?></td>
                                     <td><?= $s['status'] !== null ? e($s['status']) : '—' ?></td>
                                     <td>
-                                        <?= $s['proof'] !== null ? '<a class="txn-proof-link" href="' . e(url_path($s['proof'])) . '" target="_blank" rel="noopener">Receipt</a>' : '—' ?>
+                                        <?= $s['proof'] !== null ? '<a class="txn-proof-link" href="' . e(url_path('api/view_proof.php?file='.rawurlencode(basename($s['proof'])))) . '" target="_blank" rel="noopener">Receipt</a>' : '—' ?>
                                         <?php foreach ($s['lproofs'] as $lp): ?>
-                                            <br><a class="txn-proof-link" href="<?= e(url_path($lp['proof_path'])) ?>" target="_blank" rel="noopener">Lesson <?= e(substr((string) $lp['lesson_date'], 0, 10)) ?></a>
+                                            <br><a class="txn-proof-link" href="<?= e(url_path('api/view_proof.php?file='.rawurlencode(basename($lp['proof_path'])))) ?>" target="_blank" rel="noopener">Lesson <?= e(substr((string) $lp['lesson_date'], 0, 10)) ?></a>
                                         <?php endforeach; ?>
                                     </td>
                                 </tr>

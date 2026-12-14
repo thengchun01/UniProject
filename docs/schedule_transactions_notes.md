@@ -90,3 +90,7 @@ or fixed amount.
 ## Schedule filtering
 
 The timetable and monthly Classes table share the same role, teacher, student, course and status predicates; the monthly query only changes the date range. Series identifiers, names, edit targets and frequency ranges originate from matching monthly lessons. Whole-series editing/financial metadata retain their existing semantics for matching classes. Next/current class and today's navigator remain independently role-scoped (not affected by browsing filters). Clearing filters restores all role-visible classes, including genuinely unassigned classes for administrators.
+
+## Transaction proof display
+
+All transaction detail and ledger proof links use the authenticated api/view_proof.php endpoint. Direct access to uploads/proofs remains blocked. PHP-only configuration must not emit trailing whitespace: this corrupts binary image responses. The viewer discards bootstrap output, validates the authorized stored file and sends exactly its bytes with the detected MIME type and matching Content-Length. Missing or unreadable files return a diagnostic only after the account's access is checked. Migrating SQL records alone does not transfer uploads/proofs; restore missing files from the corresponding upload backup.
