@@ -336,6 +336,11 @@ if($studio['ready']&&$studio['gates']['song']['allowed']){
                     <p class="empty-state">No sessions saved yet.</p>
                 </div>
                 <nav class="piano-history-pagination" id="history-pagination" aria-label="Session history pages" hidden>
+                    <label class="piano-history-page-size" for="history-page-size">Show
+                        <select id="history-page-size" aria-label="Session history items per page">
+                            <option value="5">5</option><option value="10" selected>10</option><option value="all">All</option>
+                        </select>
+                    </label>
                     <button type="button" class="btn secondary" id="history-prev" aria-label="Previous page"><?= psm_icon('chevron-left') ?><span>Previous</span></button>
                     <div class="piano-history-pages" id="history-pages"></div>
                     <button type="button" class="btn secondary" id="history-next" aria-label="Next page"><span>Next</span><?= psm_icon('chevron-right') ?></button>
