@@ -48,8 +48,8 @@ try {
         $delete->execute([$file['midi_id']]);
     }
     if ($songId!==null) {
-        $q=$db->prepare('SELECT COUNT(*) FROM midi_file WHERE song_id=?');$q->execute([$songId]);
-        if (!(int)$q->fetchColumn()) {
+        $q=$db->prepare('SELECT midi_id FROM midi_file WHERE song_id=? LIMIT 1 FOR UPDATE');$q->execute([$songId]);
+        if ($q->fetchColumn()===false) {
             $q=$db->prepare('DELETE FROM song WHERE song_id=?');$q->execute([$songId]);
         }
     }
