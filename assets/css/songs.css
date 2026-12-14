@@ -570,3 +570,14 @@ html:not([data-theme="dark"]) .songs-piece-actions .songs-practice-link:is(:hove
 #personal-midi-upload-form { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(8rem,.7fr) auto; }
 @media(max-width:960px) { #personal-midi-upload-form { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px) { #personal-midi-upload-form { grid-template-columns:minmax(0,1fr); } }
+
+/* Song management actions: separate destructive controls from playback. */
+.songs-row .col-action,.songs-piece-actions {flex-wrap:wrap;gap:6px;}
+.songs-page .song-delete-btn,.songs-picker .song-delete-btn,
+.songs-page .song-manage-btn {display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 10px;border:1px solid #b91c1c;border-radius:7px;background:#fff1f2;color:#9f1239;font:600 12px Inter,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:none;transform:none;}
+.songs-page .song-manage-btn {background:var(--surface-color);color:var(--text-color);border-color:var(--border-color);}
+html[data-theme="dark"] :is(.songs-page,.songs-picker) .song-delete-btn {background:#4b252d!important;color:#fecaca!important;border-color:#f87171!important;}
+:is(.songs-page,.songs-picker) .song-delete-btn:hover {filter:brightness(.95);}
+:is(.songs-page,.songs-picker) .song-delete-btn:disabled {opacity:.65;cursor:wait;}
+:is(.songs-page,.songs-picker) :is(.song-delete-btn,.song-manage-btn):focus-visible {outline:2px solid var(--primary-color);outline-offset:2px;}
+@media(max-width:600px){.songs-page .songs-row .col-action{grid-column:1/-1;justify-content:flex-start;}}

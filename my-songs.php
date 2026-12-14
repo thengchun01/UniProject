@@ -2,6 +2,7 @@
 require_once __DIR__.'/includes/config.php';
 $user = current_user();
 if (!$user) redirect_to('account.php');
+if (empty($_SESSION['song_delete_csrf'])) $_SESSION['song_delete_csrf'] = bin2hex(random_bytes(32));
 $studio = StudioProgress::snapshot();
 $rhythmSelect = ($_GET['mode'] ?? '') === 'rhythm';
 $canPlay = $studio['ready'] && !empty($studio['gates']['game']['allowed']);
@@ -100,6 +101,7 @@ include __DIR__.'/includes/header.php';
                             <?php if (!$rhythmSelect): ?><a class="btn-play-row songs-practice-link" href="<?= e(url_path('piano.php?mode=practice&piece_id='.(int)$piece['midi_id'])) ?>">Practice</a><?php endif; ?>
                             <?php if ($canPlay): ?><a class="btn-play-row" href="<?= e($preview) ?>"><?= $rhythmSelect?'Select':'Play' ?></a>
                             <?php else: ?><a class="btn-play-row" href="<?= e(url_path('tutorial.php')) ?>">Unlock Play</a><?php endif; ?>
+                            <?php if (!$rhythmSelect): ?><button type="button" class="song-delete-btn" data-delete-personal="<?= (int)$piece['midi_id'] ?>" aria-label="<?= e('Delete '.$piece['file_name']) ?>">Delete</button><?php endif; ?>
                         </span>
                     </div>
                 <?php endforeach; ?>
@@ -129,6 +131,19 @@ include __DIR__.'/includes/header.php';
         document.getElementById('personal-count').textContent=count+' song'+(count===1?'':'s');
         document.getElementById('personal-no-results').hidden=count!==0;
     }
+    list.addEventListener('click',async event=>{
+        const button=event.target.closest('[data-delete-personal]');
+        if(!button||button.disabled)return;
+        const name=button.closest('.songs-row').dataset.name;
+        if(!await PSMModal.confirm({title:'Delete '+name+'?',message:'This permanently removes the uploaded MIDI and frees one personal slot. Saved performance results remain, but the song cannot be played again unless uploaded again.',danger:true}))return;
+        button.disabled=true;
+        try{
+            const response=await fetch(<?= json_encode(url_path('api/midi_delete.php')) ?>,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'personal',id:Number(button.dataset.deletePersonal),csrf:<?= json_encode($_SESSION['song_delete_csrf']) ?>})});
+            const result=await response.json();
+            if(!response.ok||!result.success)throw Error(result.message||'Unable to delete song.');
+            location.reload();
+        }catch(error){PSMModal.alert(error.message);button.disabled=false;}
+    });
     search.addEventListener('input',refresh);sort.addEventListener('change',refresh);diff.addEventListener('change',refresh);
     refresh();
 })();

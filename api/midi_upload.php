@@ -99,6 +99,11 @@ if ($songId > 0) {
 
 try {
     $db->beginTransaction();
+    if ($songId > 0) {
+        $lockSong = $db->prepare('SELECT song_id FROM song WHERE song_id=? FOR UPDATE');
+        $lockSong->execute([$songId]);
+        if (!$lockSong->fetchColumn()) throw new RuntimeException('This song was removed. Refresh the library.');
+    }
     if ($songId <= 0) {
         $stmt = $db->prepare('INSERT INTO song (song_name) VALUES (:name)');
         $stmt->execute(['name' => $newSong]);

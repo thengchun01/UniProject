@@ -1,0 +1,3 @@
+# Song deletion
+
+My Songs: the owner can permanently delete a private MIDI from the normal library view. This frees a slot. Public collection: administrators can delete a whole song or an individual version; deleting the last version removes the song. The POST endpoint checks session CSRF and ownership/role. Past performance sessions are detached, not deleted; activity JSON and reward ledger remain. Removed versions no longer have a public leaderboard. No automatic refund is issued. Application-generated public MIDI files are cleaned up after the database transaction, if no other MIDI references them. Existing custom paths are intentionally not unlinked. A file cleanup error does not roll back a successful database deletion. No schema migration is needed.

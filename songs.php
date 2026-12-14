@@ -31,6 +31,8 @@ $rhythmSelect = ($_GET['mode'] ?? '') === 'rhythm';
 if ($rhythmSelect && (!$studio['ready'] || empty($studio['gates']['game']['allowed']))) redirect_to('game.php');
 $songGate=$studio['gates']['song'];$songBlocked=!$studio['ready']||!$songGate['allowed'];
 $canUpload = !$rhythmSelect && in_array($role, ['ADMIN', 'TEACHER'], true);
+$canDelete = !$rhythmSelect && $role === 'ADMIN';
+if ($canDelete) { if (empty($_SESSION['song_delete_csrf'])) $_SESSION['song_delete_csrf'] = bin2hex(random_bytes(32)); }
 $songOptions = [];
 if ($canUpload && is_database_connected()) {
     try {
@@ -105,49 +107,6 @@ include __DIR__ . '/includes/header.php';
         <p class="songs-selection-hint">Choose a song and version to preview its arrangement before starting the game.</p>
     <?php endif; ?>
 
-    <?php if ($dbError): ?>
-        <div class="songs-alert songs-alert--error">
-            <strong>Database error:</strong> <?= e($dbError) ?><br>
-            <small>Make sure <code>psm_schema.sql</code> is imported and the database is connected.</small>
-        </div>
-    <?php elseif (empty($songList)): ?>
-        <div class="songs-empty">
-            <div class="songs-empty-icon"><?= psm_icon('music') ?></div>
-            <h2>No songs yet</h2>
-            <p>Run the setup script to seed the built-in song library.</p>
-            <a href="<?= BASE_URL ?>setup_songs.php" class="btn primary-btn">Run Setup Songs</a>
-        </div>
-    <?php else: ?>
-
-        <!-- ── Toolbar ────────────────────────────────── -->
-        <div class="songs-toolbar">
-            <div class="songs-search-wrap">
-                <span class="songs-search-icon"><?= psm_icon('search') ?></span>
-                <input type="text" id="songs-search" class="songs-search" placeholder="Search songs or pieces…" autocomplete="off">
-                <button class="songs-search-clear" id="songs-search-clear" title="Clear" hidden>✕</button>
-            </div>
-
-            <div class="songs-filters">
-                <select id="songs-sort" class="songs-select">
-                    <option value="default">Sort: Default</option>
-                    <option value="name-asc">Name A → Z</option>
-                    <option value="name-desc">Name Z → A</option>
-                    <option value="diff-asc">Difficulty ↑</option>
-                    <option value="diff-desc">Difficulty ↓</option>
-                </select>
-
-                <select id="songs-filter-diff" class="songs-select">
-                    <option value="">All Difficulties</option>
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced">Advanced</option>
-                </select>
-            </div>
-
-            <span class="songs-count" id="songs-count"><?= count($songList) ?> pieces</span>
-        </div>
-
-        <!-- ── List ───────────────────────────────────── -->
         <?php if ($canUpload): ?>
         <!-- ── Teacher upload: pieces appear here for every student ── -->
         <section class="songs-upload" aria-label="Upload a library piece">
@@ -181,6 +140,49 @@ include __DIR__ . '/includes/header.php';
             </form>
         </section>
         <?php endif; ?>
+
+    <?php if ($dbError): ?>
+        <div class="songs-alert songs-alert--error">
+            <strong>Database error:</strong> <?= e($dbError) ?><br>
+            <small>Make sure <code>psm_schema.sql</code> is imported and the database is connected.</small>
+        </div>
+    <?php elseif (empty($songList)): ?>
+        <div class="songs-empty">
+            <div class="songs-empty-icon"><?= psm_icon('music') ?></div>
+            <h2>No songs yet</h2>
+            <p><?= $canUpload?'Upload a MIDI piece above to add a song to the library.':'No public songs are currently available.' ?></p>
+        </div>
+    <?php else: ?>
+
+        <!-- ── Toolbar ────────────────────────────────── -->
+        <div class="songs-toolbar">
+            <div class="songs-search-wrap">
+                <span class="songs-search-icon"><?= psm_icon('search') ?></span>
+                <input type="text" id="songs-search" class="songs-search" placeholder="Search songs or pieces…" autocomplete="off">
+                <button class="songs-search-clear" id="songs-search-clear" title="Clear" hidden>✕</button>
+            </div>
+
+            <div class="songs-filters">
+                <select id="songs-sort" class="songs-select">
+                    <option value="default">Sort: Default</option>
+                    <option value="name-asc">Name A → Z</option>
+                    <option value="name-desc">Name Z → A</option>
+                    <option value="diff-asc">Difficulty ↑</option>
+                    <option value="diff-desc">Difficulty ↓</option>
+                </select>
+
+                <select id="songs-filter-diff" class="songs-select">
+                    <option value="">All Difficulties</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                </select>
+            </div>
+
+            <span class="songs-count" id="songs-count"><?= count($songList) ?> pieces</span>
+        </div>
+
+        <!-- ── List ───────────────────────────────────── -->
         <div class="studio-gated-region<?= $songBlocked?' is-gated':'' ?>">
         <?php if($songBlocked): ?><?= studio_gate_overlay($songGate,'Song library locked') ?><?php endif; ?>
         <div class="songs-list" id="songs-list" <?= $songBlocked?'inert':'' ?>>
@@ -223,6 +225,23 @@ include __DIR__ . '/includes/header.php';
     const DIFF_COLOR = { 'Beginner': '#4caf50', 'Intermediate': '#ff9800', 'Advanced': '#f44336' };
     const ALL_SONGS  = <?= $songListJson ?>;
     const RHYTHM_SELECT = <?= $rhythmSelect?'true':'false' ?>;
+    const CAN_DELETE = <?= $canDelete?'true':'false' ?>;
+    const DELETE_CSRF = <?= json_encode($canDelete?$_SESSION['song_delete_csrf']:'') ?>;
+    async function deletePublic(scope,id,name,button) {
+        if(!CAN_DELETE||button.disabled)return;
+        const message=scope==='song'
+            ? 'Permanently delete this public song and all its versions? Existing users lose access to this song and its public rankings. Past activity results and token ledger records remain; tokens are not refunded.'
+            : 'Permanently delete this version? Its public rankings will be removed. If it is the final version, the song will also be removed. Past activity results remain; tokens are not refunded.';
+        if(!await PSMModal.confirm({title:'Delete '+name+'?',message,danger:true}))return;
+        button.disabled=true;
+        try{
+            const response=await fetch(BASE_URL+'api/midi_delete.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope,id,csrf:DELETE_CSRF})});
+            const result=await response.json();
+            if(!response.ok||!result.success)throw Error(result.message||'Unable to delete song.');
+            if(result.warning)await PSMModal.alert(result.warning);
+            location.reload();
+        }catch(error){PSMModal.alert(error.message);button.disabled=false;}
+    }
 
     let filtered = [...ALL_SONGS];
     let sortVal = 'default';
@@ -336,6 +355,19 @@ include __DIR__ . '/includes/header.php';
                 </span>
             `;
 
+            if(CAN_DELETE){
+                const actions=tr.querySelector('.col-action');
+                const remove=document.createElement('button');
+                remove.type='button';remove.className='song-delete-btn';remove.textContent='Delete song';
+                remove.setAttribute('aria-label','Delete '+song.name+' and all versions');
+                remove.addEventListener('click',event=>{event.stopPropagation();deletePublic('song',song.id,song.name,remove);});
+                actions.append(remove);
+                const manage=document.createElement('button');
+                manage.type='button';manage.className='song-manage-btn';manage.textContent='Versions';
+                manage.addEventListener('click',event=>{event.stopPropagation();openPicker(song.id,song.name,manage);});
+                actions.append(manage);
+            }
+
             // Row click opens the version picker (except dead rows).
             if (playable && !progressionLocked) {
                 tr.addEventListener('click', async () => { if(unlocked) openPicker(song.id,song.name,tr.querySelector('.btn-play-row')); else await unlockSong(song.pieces[0].song_id,song.name); });
@@ -367,7 +399,7 @@ include __DIR__ . '/includes/header.php';
 
     function openPicker(songId, songName, opener) {
         if (!picker) return;
-        const pieces = ALL_SONGS.filter(r => r.song_id === songId && r.has_data);
+        const pieces = ALL_SONGS.filter(r => r.song_id === songId && (r.has_data || CAN_DELETE));
         if (!pieces.length) return;
         if (RHYTHM_SELECT && pieces.length === 1) {
             location.href = BASE_URL + 'pre-play.php?piece_id=' + pieces[0].midi_id + '&from=game';
@@ -396,7 +428,15 @@ include __DIR__ . '/includes/header.php';
             practice.href = BASE_URL + 'piano.php?piece_id=' + p.midi_id + '&mode=practice';
             practice.innerHTML = `<?= psm_icon('book') ?> Practice`;
             const actions=document.createElement('div');actions.className='songs-piece-actions';
-            if (!RHYTHM_SELECT) actions.append(practice); actions.append(a);card.appendChild(actions);
+            if (!RHYTHM_SELECT) actions.append(practice); actions.append(a);
+            if(CAN_DELETE){
+                const remove=document.createElement('button');
+                remove.type='button';remove.className='song-delete-btn';remove.textContent='Delete version';
+                remove.setAttribute('aria-label','Delete '+p.piece_name);
+                remove.addEventListener('click',()=>deletePublic('version',p.midi_id,p.piece_name,remove));
+                actions.append(remove);
+            }
+            card.appendChild(actions);
             pickerCards.appendChild(card);
         });
         picker.hidden = false;
