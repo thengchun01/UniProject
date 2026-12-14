@@ -2321,10 +2321,12 @@ dialog :is(a,button,input,select,textarea,summary):focus-visible {
 
 /* Shared list pagination. Separate visibility from each page's search filter. */
 [data-psm-page-hidden]{display:none!important}
-.psm-list-pagination[hidden]{display:none!important}
+.psm-list-pagination[hidden],.psm-page-controls[hidden]{display:none!important}
 .psm-list-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0;padding:12px 0;margin-top:8px;grid-column:1/-1;flex:none;color:var(--text-color)}
 .psm-page-count,.psm-page-position{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .psm-page-controls,.psm-page-numbers{display:flex;align-items:center;gap:4px;min-width:0}
+.psm-page-size-label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);white-space:nowrap}
+.psm-list-pagination .psm-page-size-select{min-height:34px;min-width:70px;padding:5px 28px 5px 9px;border:1px solid var(--border-color);border-radius:8px;background-color:var(--surface-color);color:var(--text-color);font:600 12px Inter,sans-serif}
 .psm-list-pagination .psm-page-btn,html[data-theme="dark"] .psm-list-pagination .psm-page-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:36px;min-height:36px;padding:6px 9px;margin:0;border:1px solid var(--border-color);border-radius:8px;background:var(--surface-color);color:var(--text-color);font:600 12px Inter,sans-serif;cursor:pointer;box-shadow:none;transform:none}
 .psm-list-pagination .psm-page-btn:is(:hover,:focus-visible):not(:disabled),html[data-theme="dark"] .psm-list-pagination .psm-page-btn:is(:hover,:focus-visible):not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);color:var(--color-on-primary);box-shadow:none;transform:none}
 .psm-list-pagination .psm-page-btn[aria-current="page"],html[data-theme="dark"] .psm-list-pagination .psm-page-btn[aria-current="page"]{background:var(--primary-hover);border-color:var(--primary-hover);color:var(--color-on-primary)}
