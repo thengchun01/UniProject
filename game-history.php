@@ -8,9 +8,11 @@ $studio=StudioProgress::snapshot();
 $games=['song_rhythm'=>'Song Rhythm','recognition'=>'Note Recognition','identify'=>'Key and Note','car_race'=>'Car Race'];
 $filter=is_string($_GET['game']??null)?$_GET['game']:'';
 if(!isset($games[$filter]))$filter='';
-$page=max(1,min(10000,(int)($_GET['page']??1)));
-$limit=10;
-$rows=[];$hasMore=false;$error=false;
+$perPageChoice=strtolower(trim((string)($_GET['per_page']??'10')));
+if(!in_array($perPageChoice,['5','10','all'],true))$perPageChoice='10';
+$limit=$perPageChoice==='all'?null:(int)$perPageChoice;
+$page=$limit===null?1:max(1,min(10000,(int)($_GET['page']??1)));
+$rows=[];$hasMore=false;$error=false;$totalRows=0;$totalPages=1;
 try {
     // Older clients saved the mode or title rather than game_key. Recover only
     // known identifiers; unknown/malformed game rows are omitted, not deleted.
@@ -29,8 +31,14 @@ try {
     $params=[$uid];
     if($filter==='song_rhythm')$where.=" AND a.activity_type='PIANO_PLAY'";
     elseif($filter!==''){$where.=" AND a.activity_type='GAME' AND ($gameKeySql)=?";$params[]=$filter;}
-    $offset=($page-1)*$limit;
-    $query=db()->prepare("SELECT a.activity_id,a.activity_type,a.activity_title,a.created_at,
+    $countQuery=db()->prepare("SELECT COUNT(DISTINCT a.activity_id) FROM user_activity_log a WHERE $where");
+    $countQuery->execute($params);$totalRows=(int)$countQuery->fetchColumn();
+    if($limit!==null){
+        $totalPages=max(1,(int)ceil($totalRows/$limit));
+        $page=min($page,$totalPages);
+    }
+    $offset=$limit===null?0:($page-1)*$limit;
+    $sql="SELECT a.activity_id,a.activity_type,a.activity_title,a.created_at,
         ($gameKeySql) AS game_key,
         JSON_VALUE(a.attribute,'$.summary_json.difficulty') AS difficulty,
         JSON_VALUE(a.attribute,'$.score') AS score,
@@ -47,9 +55,11 @@ try {
         LEFT JOIN studio_token_ledger t ON t.user_id=a.user_id AND t.event_key=CASE
           WHEN a.activity_type='GAME' THEN CONCAT('game:',($gameKeySql),':',JSON_VALUE(a.attribute,'$.client_session_id'))
           WHEN a.activity_type='PIANO_PLAY' THEN CONCAT('song:',ps.midi_id,':',JSON_VALUE(a.attribute,'$.client_session_id')) END
-        WHERE $where ORDER BY a.created_at DESC,a.activity_id DESC LIMIT ".($limit+1)." OFFSET ".$offset);
+        WHERE $where ORDER BY a.created_at DESC,a.activity_id DESC";
+    if($limit!==null)$sql.=" LIMIT ".($limit+1)." OFFSET ".$offset;
+    $query=db()->prepare($sql);
     $query->execute($params);$rows=$query->fetchAll(PDO::FETCH_ASSOC);
-    $hasMore=count($rows)>$limit;if($hasMore)array_pop($rows);
+    $hasMore=$limit!==null&&count($rows)>$limit;if($hasMore)array_pop($rows);
 } catch(Throwable $e){$error=true;}
 include __DIR__.'/includes/header.php';
 ?>
@@ -94,15 +104,27 @@ include __DIR__.'/includes/header.php';
             <div class="history-game-stat"><small>Max combo</small><strong><?= $row['combo']===null?'—':(int)$row['combo'].'×' ?></strong></div>
             <div class="history-game-stat"><small>Time</small><strong><?= $row['duration_seconds']===null?'—':sprintf('%02d:%02d',intdiv((int)$row['duration_seconds'],60),(int)$row['duration_seconds']%60) ?></strong></div>
             <div class="history-game-stat history-game-tokens"><small>Tokens earned</small><strong><?= $row['tokens']===null?'—':'+'.max(0,(int)$row['tokens']) ?></strong></div>
-            <a class="text-button small history-view-detail" href="<?= e(url_path('activity.php?'.http_build_query(['id'=>(int)$row['activity_id'],'from'=>'history','game'=>$filter,'page'=>$page]))) ?>" aria-label="<?= e('View '.$name.' activity details') ?>">View</a>
+            <a class="text-button small history-view-detail" href="<?= e(url_path('activity.php?'.http_build_query(['id'=>(int)$row['activity_id'],'from'=>'history','game'=>$filter,'page'=>$page,'per_page'=>$perPageChoice]))) ?>" aria-label="<?= e('View '.$name.' activity details') ?>">View</a>
         </article>
         <?php endforeach; ?>
     </div>
     <p class="history-note">Tokens are read from your reward ledger. A dash indicates missing or invalid information in an older session. Unrecognizable game records are skipped without deleting them.</p>
     <div class="history-pagination">
-        <?php if($page>1): ?><a class="btn secondary" href="<?= e(url_path('game-history.php?'.http_build_query(['game'=>$filter,'page'=>$page-1]))) ?>">Previous</a><?php endif; ?>
-        <span>Page <?= $page ?></span>
-        <?php if($hasMore): ?><a class="btn secondary" href="<?= e(url_path('game-history.php?'.http_build_query(['game'=>$filter,'page'=>$page+1]))) ?>">Next</a><?php endif; ?>
+        <span class="history-page-count">Showing <?= $totalRows?($offset+1):0 ?>–<?= $offset+count($rows) ?> of <?= $totalRows ?> results</span>
+        <form class="history-page-size-form" method="get" action="<?= e(url_path('game-history.php')) ?>">
+            <input type="hidden" name="game" value="<?= e($filter) ?>">
+            <label for="game-history-per-page">Show</label>
+            <select id="game-history-per-page" name="per_page" onchange="this.form.submit()">
+                <option value="5" <?= $perPageChoice==='5'?'selected':'' ?>>5</option>
+                <option value="10" <?= $perPageChoice==='10'?'selected':'' ?>>10</option>
+                <option value="all" <?= $perPageChoice==='all'?'selected':'' ?>>All</option>
+            </select>
+        </form>
+        <?php if($limit!==null&&$totalPages>1): ?>
+            <?php if($page>1): ?><a class="btn secondary" href="<?= e(url_path('game-history.php?'.http_build_query(['game'=>$filter,'per_page'=>$perPageChoice,'page'=>$page-1]))) ?>">Previous</a><?php endif; ?>
+            <span>Page <?= $page ?> of <?= $totalPages ?></span>
+            <?php if($hasMore): ?><a class="btn secondary" href="<?= e(url_path('game-history.php?'.http_build_query(['game'=>$filter,'per_page'=>$perPageChoice,'page'=>$page+1]))) ?>">Next</a><?php endif; ?>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 </section>
