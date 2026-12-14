@@ -2620,9 +2620,10 @@
             loadHistory();
         }
 
-        const historyPageSize=10;
+        let historyPageSizeChoice="10";
         let historyPage=1;
         function historyPageWindow(total,requested){
+            const historyPageSize=historyPageSizeChoice==="all"?Math.max(1,total):Number(historyPageSizeChoice);
             const pages=Math.max(1,Math.ceil(total/historyPageSize));
             const page=Math.max(1,Math.min(pages,Number.isInteger(requested)?requested:1));
             const start=(page-1)*historyPageSize;
@@ -2635,9 +2636,13 @@
             historyPage=page;
             const range=$("history-range"),pager=$("history-pagination"),numbers=$("history-pages");
             if(range)range.textContent=sessions.length?"Showing "+(start+1)+"–"+end+" of "+sessions.length+" sessions":"0 sessions";
-            if(pager)pager.hidden=pages<=1;
-            if($("history-prev"))$("history-prev").disabled=page<=1;
-            if($("history-next"))$("history-next").disabled=page>=pages;
+            if(pager)pager.hidden=sessions.length<=5;
+            const pageControlsVisible=pages>1;
+            if($("history-prev")){$("history-prev").hidden=!pageControlsVisible;$("history-prev").disabled=page<=1;}
+            if($("history-next")){$("history-next").hidden=!pageControlsVisible;$("history-next").disabled=page>=pages;}
+            if(numbers)numbers.hidden=!pageControlsVisible;
+            const sizeSelect=$("history-page-size");
+            if(sizeSelect)sizeSelect.value=historyPageSizeChoice;
             if(numbers){
                 numbers.replaceChildren();
                 // Keep first/last and neighboring pages visible if the cache grows.
@@ -3357,6 +3362,7 @@
         if(root.dataset.prePlay==="1"&&$("practice-guide"))$("practice-guide").checked=true;
         $("history-prev")?.addEventListener("click",()=>loadHistory(historyPage-1));
         $("history-next")?.addEventListener("click",()=>loadHistory(historyPage+1));
+        $("history-page-size")?.addEventListener("change",event=>{historyPageSizeChoice=event.target.value;loadHistory(1);});
         buildMainPiano();
         renderStaff();
         loadHistory();
