@@ -59,8 +59,7 @@ try {
         UPDATE users
         SET username = :username,
             email = :email,
-            role = :role,
-            updated_at = CURRENT_TIMESTAMP
+            role = :role
         WHERE user_id = :id
     ");
 
