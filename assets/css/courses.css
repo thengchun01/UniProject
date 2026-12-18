@@ -300,3 +300,22 @@ html[data-theme="dark"] .courses-alert.error { background:rgba(239,68,68,.15); c
     .course-primary-btn,.course-secondary-btn { min-height:44px; white-space:normal; text-align:center; }
     .teacher-permission-row .course-primary-btn,.teacher-permission-row .course-secondary-btn { min-height:40px; }
 }
+
+/* Course request teacher comparison: keep actions and conflict details readable. */
+.course-match-page #choose-teacher { scroll-margin-top:100px; }
+.course-match-page .teacher-match-table table { min-width:880px; }
+.course-match-page .teacher-match-table td { vertical-align:top; }
+.course-match-page .teacher-match-table td:last-child { vertical-align:middle; }
+.course-match-page .teacher-match-permission,
+.course-match-page .teacher-match-slot { display:grid; justify-items:start; gap:6px; min-width:110px; }
+.course-match-page .teacher-match-slot small { margin-top:0; }
+.course-match-page .teacher-match-action { min-height:40px; padding:8px 12px; font-size:12px; white-space:normal; text-align:center; }
+.course-match-page .teacher-match-conflicts { list-style:none; margin:6px 0; padding:0; display:grid; gap:8px; }
+.course-match-page .teacher-match-conflicts li { min-width:0; overflow-wrap:anywhere; }
+.course-match-page .teacher-match-conflicts a { color:var(--course-accent-text); font-size:12px; font-weight:700; text-decoration:underline; }
+.course-match-page .teacher-match-conflicts small { display:block; margin-top:3px; font-size:11px; line-height:1.45; }
+.course-match-page .courses-alert .teacher-match-conflicts a { color:inherit; }
+.course-match-page .teacher-match-table td:first-child { overflow-wrap:anywhere; }
+@media(max-width:600px) {
+    .course-match-page .teacher-match-action { min-height:44px; }
+}

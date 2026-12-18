@@ -45,32 +45,97 @@ final class TeacherEligibility
         return false;
     }
 
-    public static function matching(PDO $db,$manager,int $courseId,int $studentId,array $dates,string $start,string $end): array
+    public const NEXT_SLOT_DAYS = 28;
+
+    // Return every overlapping, non-cancelled lesson (already filtered by the query).
+    // Adjacent lessons are not a clash.
+    public static function conflicts(array $lessonsByDate, array $dates, string $start, string $end): array
     {
-        if (self::permissionReady($db)) {
+        $conflicts=[];
+        foreach($dates as $date){
+            foreach($lessonsByDate[$date]??[] as $lesson){
+                $lessonStart=str_pad($lesson['start_time'],8,':00');
+                $lessonEnd=str_pad($lesson['end_time'],8,':00');
+                if($lessonStart<($end.':00') && $lessonEnd>($start.':00')){
+                    $conflicts[]=$lesson;
+                }
+            }
+        }
+        return $conflicts;
+    }
+
+    // Search on preferred weekdays only, from the chosen start through the next
+    // 28 days. A suggestion must fit the whole initial monthly recurrence, not
+    // just the first lesson. No declared hours = timetable-free, not confirmed availability.
+    public static function nextSlot($manager,array $availability,array $teacherLessons,array $studentLessons,array $preferredDays,string $firstDate,string $start,int $duration,?DateTimeImmutable $now=null): ?array
+    {
+        if($duration<=0||$duration>480||$duration%15!==0)return null;
+        $now=$now??new DateTimeImmutable();
+        $first=new DateTimeImmutable($firstDate,$now->getTimezone());
+        $limit=$first->modify('+'.self::NEXT_SLOT_DAYS.' days');
+        $startMinute=(int)substr($start,0,2)*60+(int)substr($start,3,2);
+        for($day=$first;$day<=$limit;$day=$day->modify('+1 day')){
+            $date=$day->format('Y-m-d');$weekday=$day->format('l');
+            if(!in_array($weekday,$preferredDays,true)||$weekday==='Sunday')continue;
+            $last=$day->format('Y-m-t');$dates=[];
+            for($d=$day;$d->format('Y-m-d')<=$last;$d=$d->modify('+7 days'))$dates[]=$d->format('Y-m-d');
+            $opening=$date===$firstDate?max(9*60,$startMinute+15):9*60;
+            $closing=$weekday==='Saturday'?18*60+30:22*60;
+            for($minute=$opening;$minute+$duration<=$closing;$minute+=15){
+                $from=sprintf('%02d:%02d',intdiv($minute,60),$minute%60);
+                $to=sprintf('%02d:%02d',intdiv($minute+$duration,60),($minute+$duration)%60);
+                if(new DateTimeImmutable($date.' '.$from,$now->getTimezone())<=$now)continue;
+                if($availability&&!self::covers($availability,$date,$from,$to))continue;
+                if(self::conflicts($teacherLessons,$dates,$from,$to)||self::conflicts($studentLessons,$dates,$from,$to))continue;
+                foreach($dates as $occurrence){
+                    [$ok]=$manager->checkSlot($occurrence,$from,$to);
+                    if(!$ok)continue 2;
+                }
+                return ['date'=>$date,'day'=>$weekday,'start'=>$from,'end'=>$to,'lesson_count'=>count($dates),'confirmed_hours'=>(bool)$availability];
+            }
+        }
+        return null;
+    }
+
+    public static function matching(PDO $db,$manager,int $courseId,int $studentId,array $dates,string $start,string $end,array $preferredDays=[]): array
+    {
+        $permissionReady=self::permissionReady($db);
+        if ($permissionReady) {
             $q=$db->prepare("SELECT u.user_id,u.username,ct.status AS permission FROM users u LEFT JOIN course_teachers ct ON ct.teacher_id=u.user_id AND ct.course_id=? WHERE UPPER(TRIM(u.role))='TEACHER' ORDER BY u.username,u.user_id");
             $q->execute([$courseId]);
         } else {
             $q=$db->query("SELECT user_id,username,NULL AS permission FROM users WHERE UPPER(TRIM(role))='TEACHER' ORDER BY username,user_id");
         }
         $teachers=$q->fetchAll(PDO::FETCH_ASSOC);
-        $teacherClash=$db->prepare("SELECT 1 FROM lessons WHERE teacher_id=? AND lesson_date=? AND status<>'CANCELLED' AND start_time<? AND end_time>? LIMIT 1");
-        $studentClash=$db->prepare("SELECT 1 FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE e.student_id=? AND l.lesson_date=? AND l.status<>'CANCELLED' AND l.start_time<? AND l.end_time>? LIMIT 1");
-        $studentConflicts=[];
-        foreach($dates as $date){$studentClash->execute([$studentId,$date,$end,$start]);if($studentClash->fetchColumn())$studentConflicts[]=$date;}
+        if(!$dates)return ['teachers'=>[],'student_conflicts'=>[],'student_conflict_details'=>[],'permission_ready'=>$permissionReady];
+        $first=min($dates);
+        // Include the end of the furthest suggested start month for recurrence checks.
+        $last=$preferredDays?date('Y-m-t',strtotime($first.' +'.self::NEXT_SLOT_DAYS.' days')):max($dates);
+        $q=$db->prepare("SELECT l.lesson_id,l.title,l.lesson_date,l.start_time,l.end_time FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE e.student_id=? AND l.lesson_date BETWEEN ? AND ? AND l.status<>'CANCELLED' ORDER BY l.lesson_date,l.start_time,l.lesson_id");
+        $q->execute([$studentId,$first,$last]);$studentLessons=[];
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $lesson)$studentLessons[$lesson['lesson_date']][]=$lesson;
+        $studentDetails=self::conflicts($studentLessons,$dates,$start,$end);
+        $studentConflicts=array_values(array_unique(array_column($studentDetails,'lesson_date')));
+        $q=$db->prepare("SELECT lesson_id,teacher_id,title,lesson_date,start_time,end_time FROM lessons WHERE teacher_id IS NOT NULL AND lesson_date BETWEEN ? AND ? AND status<>'CANCELLED' ORDER BY lesson_date,start_time,lesson_id");
+        $q->execute([$first,$last]);$teacherLessons=[];
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $lesson)$teacherLessons[(int)$lesson['teacher_id']][$lesson['lesson_date']][]=$lesson;
+        $duration=((int)substr($end,0,2)-(int)substr($start,0,2))*60+(int)substr($end,3,2)-(int)substr($start,3,2);
         foreach($teachers as &$teacher){
             $id=(int)$teacher['user_id'];$availability=$manager->getTeacherAvailability($id);
-            $missing=[];$clashes=[];
+            $missing=[];$lessons=$teacherLessons[$id]??[];
             foreach($dates as $date){
                 if(!self::covers($availability,$date,$start,$end))$missing[]=$date;
-                $teacherClash->execute([$id,$date,$end,$start]);if($teacherClash->fetchColumn())$clashes[]=$date;
             }
-            $teacher['missing']=$missing;$teacher['clashes']=$clashes;$teacher['availability_set']=(bool)$availability;
+            $details=self::conflicts($lessons,$dates,$start,$end);
+            $clashes=array_values(array_unique(array_column($details,'lesson_date')));
+            $teacher['missing']=$missing;$teacher['clashes']=$clashes;$teacher['clash_details']=$details;$teacher['availability_set']=(bool)$availability;
             $teacher['eligible']=$teacher['permission']==='APPROVED'&&!$missing&&!$clashes&&!$studentConflicts;
+            $teacher['needs_alternative']=(bool)($clashes||$studentConflicts||($availability&&$missing));
+            $teacher['next_slot']=$preferredDays&&$teacher['needs_alternative']?self::nextSlot($manager,$availability,$lessons,$studentLessons,$preferredDays,$first,$start,$duration):null;
         }
         unset($teacher);
         usort($teachers,static fn($a,$b)=>((int)$b['eligible']<=>(int)$a['eligible'])?:strcasecmp($a['username'],$b['username']));
-        return ['teachers'=>$teachers,'student_conflicts'=>$studentConflicts];
+        return ['teachers'=>$teachers,'student_conflicts'=>$studentConflicts,'student_conflict_details'=>$studentDetails,'permission_ready'=>$permissionReady];
     }
 
     // Caller holds transaction + user locks. Recheck authorization and coverage

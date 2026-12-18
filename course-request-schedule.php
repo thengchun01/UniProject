@@ -7,7 +7,7 @@ if(!$user||normalize_role($user['role']??'')!=='ADMIN')redirect_to('account.php?
 if(!is_database_connected()||!$lessonsManager)redirect_to('course-requests.php');
 $db=db();$requestId=(int)($_POST['request_id']??$_GET['request_id']??0);
 $csrf='course_request_schedule_token';if(empty($_SESSION[$csrf]))$_SESSION[$csrf]=bin2hex(random_bytes(32));
-$error='';$matchError='';$request=null;$matches=[];$dates=[];$end='';
+$error='';$message=flash_get('course_request_permission_success');$matchError='';$request=null;$matches=[];$dates=[];$end='';
 $openStates=['PENDING','CONTACTED','APPROVED'];
 $weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function request_schedule_plan(array $r,string $day,string $date,string $start,$manager): array {
@@ -50,10 +50,31 @@ $start=is_string($input['start_time']??null)?$input['start_time']:$start;
 if($_SERVER['REQUEST_METHOD']==='POST'&&$canSchedule){
     try{
         if(!hash_equals($_SESSION[$csrf],(string)($_POST['csrf_token']??'')))throw new RuntimeException('Form session expired. Refresh and try again.');
+        $action=$_POST['action']??'approve';
+        if(!in_array($action,['approve','grant_permission'],true)||($_POST['confirmed_action']??'')!==$action)throw new RuntimeException('Confirm the action before continuing.');
         $teacherId=(int)($_POST['teacher_id']??0);if(!$teacherId)throw new RuntimeException('Select a teacher.');
         $db->beginTransaction();
         $q=$db->prepare('SELECT * FROM course_requests WHERE request_id=? FOR UPDATE');$q->execute([$requestId]);$locked=$q->fetch(PDO::FETCH_ASSOC);
         if(!$locked||!empty($locked['scheduled_lesson_id'])||!in_array($locked['status'],$openStates,true))throw new RuntimeException('This request has already been processed or is closed.');
+        if($action==='grant_permission'){
+            if(empty($locked['student_id'])||!TeacherEligibility::permissionReady($db))throw new RuntimeException('Teaching permission is unavailable. Check the course request and database migration.');
+            $q=$db->prepare("SELECT username FROM users WHERE user_id=? AND UPPER(TRIM(role))='TEACHER' FOR UPDATE");
+            $q->execute([$teacherId]);$teacherName=$q->fetchColumn();$q->closeCursor();
+            if($teacherName===false)throw new RuntimeException('Teacher account is no longer valid.');
+            $courseId=(int)$locked['course_id'];
+            $q=$db->prepare('SELECT course_name,is_active FROM courses WHERE course_id=? FOR UPDATE');
+            $q->execute([$courseId]);$course=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
+            if(!$course||(int)$course['is_active']!==1)throw new RuntimeException('This course is no longer available.');
+            $q=$db->prepare('SELECT status FROM course_teachers WHERE course_id=? AND teacher_id=? FOR UPDATE');
+            $q->execute([$courseId,$teacherId]);$previous=$q->fetchColumn();$q->closeCursor();
+            if($previous!=='APPROVED'){
+                $q=$db->prepare("INSERT INTO course_teachers(course_id,teacher_id,status,reviewed_by,reviewed_at) VALUES (?,?,'APPROVED',?,NOW()) ON DUPLICATE KEY UPDATE status=VALUES(status),reviewed_by=VALUES(reviewed_by),reviewed_at=NOW()");
+                $q->execute([$courseId,$teacherId,(int)$user['user_id']]);
+            }
+            $db->commit();
+            flash_set('course_request_permission_success',$teacherName.' is approved to teach '.$course['course_name'].'. No class has been created.');
+            redirect_to('course-request-schedule.php?'.http_build_query(['request_id'=>$requestId,'preferred_day'=>$day,'lesson_date'=>$date,'start_time'=>$start]).'#choose-teacher');
+        }
         [$dates,$end,$duration]=request_schedule_plan($locked,$day,$date,$start,$lessonsManager);
         $studentId=(int)$locked['student_id'];$courseId=(int)$locked['course_id'];
         if(!$studentId||$studentId===$teacherId)throw new RuntimeException('Invalid student account.');
@@ -76,12 +97,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&$canSchedule){
         if($q->rowCount()!==1)throw new RuntimeException('The request changed. Reload before approving.');
         $db->commit();flash_set('course_requests_success','Request approved and '.count($created).' lesson(s) scheduled. Monthly fee created.');
         redirect_to('course-requests.php');
-    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();$error=$e instanceof PDOException?'Approval failed. No schedule changes were saved.':$e->getMessage();}
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();$error=$e instanceof PDOException?'Unable to save the change. No changes were saved.':$e->getMessage();}
 }
 if($canSchedule){
     try{
         [$dates,$end,$duration]=request_schedule_plan($request,$day,$date,$start,$lessonsManager);
-        $matches=TeacherEligibility::matching($db,$lessonsManager,(int)$request['course_id'],(int)$request['student_id'],$dates,$start,$end);
+        $matches=TeacherEligibility::matching($db,$lessonsManager,(int)$request['course_id'],(int)$request['student_id'],$dates,$start,$end,$preferredDays);
     }catch(Throwable $e){$matchError=$e instanceof PDOException?'Teacher matching is temporarily unavailable.':$e->getMessage();$matches=[];}
 }
 $pageTitle='Review Course Request';include __DIR__.'/includes/header.php';
@@ -89,6 +110,7 @@ $pageTitle='Review Course Request';include __DIR__.'/includes/header.php';
 <link rel="stylesheet" href="<?= e(url_path('assets/css/courses.css').'?v='.filemtime(__DIR__.'/assets/css/courses.css')) ?>">
 <main class="courses-page course-match-page">
     <div class="courses-heading"><div><p class="courses-eyebrow">REQUEST REVIEW</p><h1>Approve course request</h1><p>Check teaching permissions, weekly availability and schedule clashes before creating the class.</p></div><a class="course-secondary-btn" href="<?= e(url_path('course-requests.php')) ?>">Back to requests</a></div>
+    <?php if($message&&!$matches): ?><div class="courses-alert success" role="status"><?= e($message) ?></div><?php endif; ?>
     <?php if($error): ?><div class="courses-alert error"><?= e($error) ?></div><?php endif; ?>
     <?php if($request): ?>
     <section class="courses-panel"><div class="courses-panel-title"><div><h2><?= e($request['course_name']) ?></h2><p>Request #<?= $requestId ?> · <?= e($request['student_username']??$request['full_name']) ?></p></div><span class="request-status-badge <?= e(strtolower($request['status'])) ?>"><?= e($request['status']) ?></span></div>
@@ -115,33 +137,57 @@ $pageTitle='Review Course Request';include __DIR__.'/includes/header.php';
         <?php if($matchError): ?><div class="courses-alert error"><?= e($matchError) ?></div><?php elseif($dates): ?><p class="teacher-match-dates"><strong><?= count($dates) ?> lessons · <?= e($start) ?>–<?= e($end) ?></strong><br><?= e(implode(' · ',array_map(static fn($d)=>date('j M Y',strtotime($d)),$dates))) ?></p><?php endif; ?>
     </section>
     <?php if($matches): $eligible=count(array_filter($matches['teachers'],static fn($t)=>$t['eligible'])); ?>
-    <section class="courses-panel">
+    <section class="courses-panel" id="choose-teacher">
+        <?php if($message): ?><div class="courses-alert success" role="status"><?= e($message) ?></div><?php endif; ?>
         <div class="courses-panel-title"><div><h2>2. Choose a teacher</h2><p><?= $eligible ?> recommended for all <?= count($dates) ?> planned lessons. You may choose another teacher if their timetable is free.</p></div><a class="course-secondary-btn" href="<?= e(url_path('teacher-availability.php')) ?>">Manage teachers</a></div>
-        <?php if($matches['student_conflicts']): ?><div class="courses-alert error">The student already has a class on <?= e(implode(', ',$matches['student_conflicts'])) ?>. Choose a different schedule.</div><?php endif; ?>
-        <form method="post" id="course-approve-form">
+        <?php if($matches['student_conflicts']): ?><div class="courses-alert error"><strong>The student already has a class during this schedule.</strong><ul class="teacher-match-conflicts"><?php foreach($matches['student_conflict_details'] as $clash): ?><li><a href="<?= e(url_path('schedule.php?lesson_id='.(int)$clash['lesson_id'])) ?>"><?= e($clash['title']?:'Registered class') ?> (Class #<?= (int)$clash['lesson_id'] ?>)</a><small><?= e(date('D, j M Y',strtotime($clash['lesson_date']))) ?> · <?= e(substr($clash['start_time'],0,5)) ?>–<?= e(substr($clash['end_time'],0,5)) ?></small></li><?php endforeach; ?></ul>Choose a different schedule.</div><?php endif; ?>
+        <?php if(!$matches['permission_ready']): ?><p class="course-muted">Teaching permissions require the existing database/teacher_course_permissions.sql migration.</p><?php endif; ?>
+        <noscript><p class="courses-alert error">Enable JavaScript to confirm approvals and permission changes.</p></noscript>
+        <form method="post" id="teacher-grant-form">
+            <input type="hidden" name="action" value="grant_permission"><input type="hidden" name="confirmed_action" value="">
             <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="request_id" value="<?= $requestId ?>"><input type="hidden" name="preferred_day" value="<?= e($day) ?>"><input type="hidden" name="lesson_date" value="<?= e($date) ?>"><input type="hidden" name="start_time" value="<?= e($start) ?>">
-            <div class="teacher-match-table"><table class="data-table modern-table"><thead><tr><th>Teacher</th><th>Course permission</th><th>Availability</th><th>Clashes</th><th>Select</th></tr></thead><tbody>
-            <?php foreach($matches['teachers'] as $t): ?><tr class="<?= $t['eligible']?'teacher-eligible':($t['clashes'] || $matches['student_conflicts']?'teacher-ineligible':'') ?>">
+        </form>
+        <form method="post" id="course-approve-form" data-confirm="<?= e('Approve this course request for '.$request['course_name'].'? This will create '.count($dates).' weekly lesson(s) starting '.date('D, j M Y',strtotime($date)).' at '.$start.'–'.$end.' and a monthly fee of RM '.number_format((float)$request['minimum_fee'],2).'.') ?>">
+            <input type="hidden" name="action" value="approve"><input type="hidden" name="confirmed_action" value="">
+            <input type="hidden" name="csrf_token" value="<?= e($_SESSION[$csrf]) ?>"><input type="hidden" name="request_id" value="<?= $requestId ?>"><input type="hidden" name="preferred_day" value="<?= e($day) ?>"><input type="hidden" name="lesson_date" value="<?= e($date) ?>"><input type="hidden" name="start_time" value="<?= e($start) ?>">
+            <div class="teacher-match-table"><table class="data-table modern-table"><thead><tr><th>Teacher</th><th>Course permission</th><th>Availability</th><th>Clashes</th><th>Next available time</th><th>Select</th></tr></thead><tbody>
+            <?php foreach($matches['teachers'] as $t): $slot=$t['next_slot']; ?><tr class="<?= $t['eligible']?'teacher-eligible':($t['clashes'] || $matches['student_conflicts']?'teacher-ineligible':'') ?>">
                 <td><strong><?= e($t['username']) ?></strong></td>
-                <td><?= e($t['permission']==='APPROVED'?'Approved':($t['permission']??'Not assigned')) ?></td>
+                <td><div class="teacher-match-permission"><span><?= e($t['permission']==='APPROVED'?'Approved':($t['permission']??'Not assigned')) ?></span>
+                    <?php if($matches['permission_ready']&&$t['permission']!=='APPROVED'): ?><button type="submit" form="teacher-grant-form" name="teacher_id" value="<?= (int)$t['user_id'] ?>" class="course-secondary-btn teacher-match-action" data-confirm="<?= e('Grant '.$t['username'].' permission to teach '.$request['course_name'].'? This approves the teacher for this course, but does not approve the student request or create a class.') ?>">Grant permission</button><?php endif; ?>
+                </div></td>
                 <td><?= !$t['availability_set']?'Not set':($t['missing']?'Unavailable':'Available') ?><?php if($t['missing']&&$t['availability_set']): ?><small><?= e(implode(', ',$t['missing'])) ?></small><?php endif; ?></td>
-                <td><?= $t['clashes']?'Clash':'Clear' ?><?php if($t['clashes']): ?><small><?= e(implode(', ',$t['clashes'])) ?></small><?php endif; ?></td>
-                <td><label><input type="radio" name="teacher_id" value="<?= (int)$t['user_id'] ?>" required <?= $t['clashes'] || $matches['student_conflicts'] ? 'disabled' : '' ?> aria-label="Select <?= e($t['username']) ?>"> <?= $t['eligible']?'Recommended':($t['clashes'] || $matches['student_conflicts']?'Time conflict':'Select teacher') ?></label></td>
+                <td><?php if($t['clashes']): ?><strong>Clash</strong><ul class="teacher-match-conflicts"><?php foreach($t['clash_details'] as $clash): ?><li><a href="<?= e(url_path('schedule.php?lesson_id='.(int)$clash['lesson_id'])) ?>"><?= e($clash['title']?:'Registered class') ?> (Class #<?= (int)$clash['lesson_id'] ?>)</a><small><?= e(date('D, j M Y',strtotime($clash['lesson_date']))) ?> · <?= e(substr($clash['start_time'],0,5)) ?>–<?= e(substr($clash['end_time'],0,5)) ?></small></li><?php endforeach; ?></ul><?php else: ?>Clear<?php endif; ?></td>
+                <td><?php if($slot): ?><div class="teacher-match-slot"><strong><?= e(date('D, j M Y',strtotime($slot['date']))) ?></strong><span><?= e($slot['start']) ?>–<?= e($slot['end']) ?></span><small><?= (int)$slot['lesson_count'] ?> weekly lesson(s)<?= !$slot['confirmed_hours']?' · Hours not set; timetable only':'' ?></small><a class="course-secondary-btn teacher-match-action" href="<?= e(url_path('course-request-schedule.php?'.http_build_query(['request_id'=>$requestId,'preferred_day'=>$slot['day'],'lesson_date'=>$slot['date'],'start_time'=>$slot['start']]))) ?>">Use this time</a></div>
+                    <?php elseif($t['needs_alternative']): ?><small>No matching slot in the next <?= TeacherEligibility::NEXT_SLOT_DAYS ?> days.</small><?php else: ?>—<?php endif; ?></td>
+                <td><label><input type="radio" name="teacher_id" value="<?= (int)$t['user_id'] ?>" data-teacher-name="<?= e($t['username']) ?>" required <?= $t['clashes'] || $matches['student_conflicts'] ? 'disabled' : '' ?> aria-label="Select <?= e($t['username']) ?>"> <?= $t['eligible']?'Recommended':($t['clashes'] || $matches['student_conflicts']?'Time conflict':'Select teacher') ?></label></td>
             </tr><?php endforeach; ?>
-            <?php if(!$matches['teachers']): ?><tr><td colspan="5">No teacher accounts available.</td></tr><?php endif; ?>
+            <?php if(!$matches['teachers']): ?><tr><td colspan="6">No teacher accounts available.</td></tr><?php endif; ?>
             </tbody></table></div>
             <div class="teacher-form-actions"><button class="course-primary-btn" type="submit" <?= $matches['student_conflicts'] || !array_filter($matches['teachers'],static fn($t)=>!$t['clashes']) ? 'disabled' : '' ?>>Approve and create class</button></div>
-            <p class="course-muted">Course permission and weekly availability guide your choice. Approval checks for overlapping lessons before creating the schedule and monthly fee.</p>
+            <p class="course-muted">Suggested times check the student's preferred weekdays, the lesson duration, school hours, the teacher's declared hours (when set) and both timetables for all lessons in the starting month. Confirm changed times with the student. Permissions and availability guide your choice; overlapping classes still block approval.</p>
         </form>
     </section>
     <?php endif; ?>
     <?php endif; ?>
 </main>
 <script>
-(()=>{const form=document.getElementById('course-match-form'),approval=document.getElementById('course-approve-form');if(!form)return;
+(()=>{const form=document.getElementById('course-match-form'),approval=document.getElementById('course-approve-form'),grant=document.getElementById('teacher-grant-form');if(!form)return;
 const day=form.elements.preferred_day,date=form.elements.lesson_date;
 day.addEventListener('change',()=>{if(!date.value)return;const d=new Date(date.value+'T12:00:00'),n=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(day.value);d.setDate(d.getDate()+(n-d.getDay()+7)%7);date.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');});
 form.addEventListener('change',()=>{if(approval){approval.querySelectorAll('button,input[type=radio]').forEach(el=>el.disabled=true);}});
+if(approval)approval.addEventListener('submit',event=>{
+    const selected=approval.querySelector('input[name="teacher_id"]:checked');
+    approval.elements.confirmed_action.value='';
+    if(!selected||!window.confirm(approval.dataset.confirm+' Teacher: '+selected.dataset.teacherName+'.')){event.preventDefault();return;}
+    approval.elements.confirmed_action.value='approve';
+});
+if(grant)grant.addEventListener('submit',event=>{
+    grant.elements.confirmed_action.value='';
+    const button=event.submitter;
+    if(!button||!button.dataset.confirm||!window.confirm(button.dataset.confirm)){event.preventDefault();return;}
+    grant.elements.confirmed_action.value='grant_permission';
+});
 })();
 </script>
 <?php include __DIR__.'/includes/footer.php'; ?>
