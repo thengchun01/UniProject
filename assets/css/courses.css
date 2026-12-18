@@ -319,3 +319,13 @@ html[data-theme="dark"] .courses-alert.error { background:rgba(239,68,68,.15); c
 @media(max-width:600px) {
     .course-match-page .teacher-match-action { min-height:44px; }
 }
+/* Destructive actions are visually distinct and separate from saving course edits. */
+.course-card-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; }
+.course-card-actions .course-toggle-form,.course-delete-form { padding:0; margin:0; }
+.course-danger-btn { min-height:40px; padding:10px 16px; border:1px solid #dc2626; border-radius:9px; background:var(--surface-color); color:#b91c1c; font-size:13px; font-weight:800; cursor:pointer; }
+.course-danger-btn:is(:hover,:focus-visible):not(:disabled) { background:#fef2f2; border-color:#b91c1c; }
+.course-danger-btn:focus-visible { outline:2px solid #dc2626; outline-offset:3px; }
+.course-danger-btn:disabled { opacity:.55; cursor:not-allowed; }
+html[data-theme="dark"] .course-danger-btn { border-color:#f87171; color:#fca5a5; }
+html[data-theme="dark"] .course-danger-btn:is(:hover,:focus-visible):not(:disabled) { background:rgba(239,68,68,.15); }
+@media(max-width:600px) { .course-card-actions form { flex:1; min-width:0; } .course-card-actions button { min-height:44px; width:100%; } }

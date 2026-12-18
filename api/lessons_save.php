@@ -321,6 +321,8 @@ try {
                 $move->execute([$newDate,$id]);
             }
         }
+        // The selected course may have been deleted after the form was loaded.
+        $courseRow = ClassService::lockActiveCourse($db, $courseId);
         $stmt = $db->prepare(
             'UPDATE lessons SET teacher_id = :teacher_id, title = :title, course_id = :course_id, lesson_date = :lesson_date,
               start_time = :start_time, end_time = :end_time, status = :status,

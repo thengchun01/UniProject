@@ -92,6 +92,7 @@ if (empty($_SESSION['course_request_token'])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
     if (!$isStudent) redirect_to('account.php?mode=login');
+    $requestDb = null;
     try {
         if (!hash_equals((string) $_SESSION['course_request_token'], (string) ($_POST['csrf_token'] ?? ''))) {
             throw new RuntimeException('Your form session expired. Please refresh the page and try again.');
@@ -163,7 +164,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
         $conflicts = StudentRequestSchedule::check(db(), $lessonsManager, $studentId, $days, $startDate, $timeStart, $duration);
         if ($conflicts) throw new RuntimeException('Your preferred schedule overlaps an existing class: ' . implode('; ', $conflicts) . '. Please change the time or deselect conflicting days.');
 
-        $insert = db()->prepare(
+        // The catalogue may have changed since the student selected this course.
+        // Hold its row lock until the new request exists, so deletion cannot race it.
+        $requestDb = db();
+        $requestDb->beginTransaction();
+        $lockedCourse = $requestDb->prepare('SELECT course_id, course_name, duration_options FROM courses WHERE course_id=? AND is_active=1 FOR UPDATE');
+        $lockedCourse->execute([$courseId]);
+        $selectedCourse = $lockedCourse->fetch(PDO::FETCH_ASSOC);
+        if (!$selectedCourse || !in_array($duration, array_column(course_request_duration_options($selectedCourse['duration_options'] ?? ''),'minutes'), true)) {
+            throw new RuntimeException('The course or its available durations have changed. Refresh the page and choose again.');
+        }
+
+        $insert = $requestDb->prepare(
             "INSERT INTO course_requests
              (student_id, course_id, course_name, full_name, email, phone, student_age, lesson_duration,
               preferred_days, preferred_time_start, preferred_time_end, preferred_start_date, notes)
@@ -187,10 +199,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady && $error === '') {
             'notes' => $notes ?: null,
         ]);
 
+        $requestDb->commit();
         $_SESSION['course_request_token'] = bin2hex(random_bytes(32));
         flash_set('course_request_success', 'Your course request has been submitted. Our team will contact you to discuss the available schedule.');
         redirect_to('course-request.php');
     } catch (Throwable $e) {
+        if ($requestDb && $requestDb->inTransaction()) $requestDb->rollBack();
         $error = ($e instanceof InvalidArgumentException || ($e instanceof RuntimeException && !($e instanceof PDOException)))
             ? $e->getMessage()
             : 'We could not save your request. Please check that the course request database migration has been installed.';

@@ -57,6 +57,17 @@ final class ClassService
         }
     }
 
+    // Serialize new course references against permanent deletion/deactivation.
+    public static function lockActiveCourse(PDO $db, int $courseId): array
+    {
+        if (!$db->inTransaction()) throw new LogicException('Course locking requires a transaction.');
+        $course = $db->prepare('SELECT course_name, is_active FROM courses WHERE course_id=? FOR UPDATE');
+        $course->execute([$courseId]);
+        $row = $course->fetch(PDO::FETCH_ASSOC);
+        if (!$row || (int)$row['is_active'] !== 1) throw new ClassConflictException('Choose an active configured course.');
+        return $row;
+    }
+
     public static function create(PDO $db, $manager, array $dates, array $lesson, int $courseId, array $students, bool $enforceWeeklyAvailability = false): array
     {
         if (!$db->inTransaction()) throw new LogicException('Class creation requires a transaction.');
@@ -69,6 +80,10 @@ final class ClassService
         $created = [];
         foreach (array_unique($dates) as $date) {
             self::assertAvailable($db, $manager, $date, $lesson['start_time'], $lesson['end_time'], $teacher, array_keys($students), [], $enforceWeeklyAvailability);
+            if (!$created) {
+                $course = self::lockActiveCourse($db, $courseId);
+                $lesson['title'] = (string)$course['course_name'];
+            }
             $lesson['lesson_date'] = $date;
             $id = $manager->createLesson($lesson);
             $link->execute([$courseId, $id]);
