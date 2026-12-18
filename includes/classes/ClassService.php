@@ -4,7 +4,9 @@ class ClassConflictException extends RuntimeException {}
 
 final class ClassService
 {
-    public static function assertAvailable(PDO $db, $manager, string $date, string $start, string $end, ?int $teacher, array $students, array $exclude = [], bool $enforceWeeklyAvailability = true): void
+    // Weekly teaching hours are a preference for admin scheduling; real overlaps
+    // and operating hours are always enforced. Strict consumers can opt in.
+    public static function assertAvailable(PDO $db, $manager, string $date, string $start, string $end, ?int $teacher, array $students, array $exclude = [], bool $enforceWeeklyAvailability = false): void
     {
         if (!$db->inTransaction()) throw new LogicException('Availability checks require a transaction.');
         [$ok, $error] = $manager->checkSlot($date, $start, $end);
@@ -55,7 +57,7 @@ final class ClassService
         }
     }
 
-    public static function create(PDO $db, $manager, array $dates, array $lesson, int $courseId, array $students, bool $enforceWeeklyAvailability = true): array
+    public static function create(PDO $db, $manager, array $dates, array $lesson, int $courseId, array $students, bool $enforceWeeklyAvailability = false): array
     {
         if (!$db->inTransaction()) throw new LogicException('Class creation requires a transaction.');
         $group = $lesson['recurrence_group'] ?? bin2hex(random_bytes(8));

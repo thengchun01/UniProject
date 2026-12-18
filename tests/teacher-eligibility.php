@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../includes/classes/TeacherEligibility.php';
 require_once __DIR__.'/../includes/classes/Lessons.php';
+require_once __DIR__.'/../includes/classes/ClassService.php';
 
 $manager=new Lessons(null); // checkSlot does not use a database connection.
 $now=new DateTimeImmutable('2026-12-07 08:00:00',new DateTimeZone('Asia/Kuala_Lumpur'));
@@ -29,4 +30,17 @@ check($slot===null,'A slot must fit the full requested duration.');
 $teacher=['2026-12-28'=>[lesson(4,'2026-12-28','09:00','22:00')],'2027-01-25'=>[lesson(5,'2027-01-25','09:00','09:30')]];
 $slot=TeacherEligibility::nextSlot($manager,[], $teacher,[],['Monday'],'2026-12-28','10:00',30,$now);
 check($slot!==null&&$slot['date']==='2027-01-04'&&$slot['start']==='09:30'&&$slot['lesson_count']===4,'A new-month suggestion must also check that month’s later recurrences.');
-echo "7 teacher matching checks passed.\n";
+// Admin scheduling prefers a time on the same date, even earlier than chosen.
+$hours=[['dow'=>1,'start'=>'09:00','end'=>'10:00'],['dow'=>2,'start'=>'11:00','end'=>'12:00']];
+$slot=TeacherEligibility::nextSlot($manager,$hours,[],[],['Monday','Tuesday'],'2026-12-07','10:30',30,$now,true);
+check($slot!==null&&$slot['date']==='2026-12-07'&&$slot['start']==='09:30'&&$slot['confirmed_hours'],'Advisory scheduling should prefer the closest valid slot on the same date.');
+$teacher=['2026-12-14'=>[lesson(6,'2026-12-14','09:00','10:00')]];
+$slot=TeacherEligibility::nextSlot($manager,$hours,$teacher,[],['Monday','Tuesday'],'2026-12-07','10:30',30,$now,true);
+check($slot!==null&&$slot['date']==='2026-12-08'&&$slot['start']==='11:00','Suggest another weekday when the preferred date cannot support the entire recurrence.');
+$slot=TeacherEligibility::nextSlot($manager,[],['2026-12-07'=>[lesson(7,'2026-12-07','10:00','10:30')]],[],['Monday'],'2026-12-07','10:00',30,$now,true);
+check($slot!==null&&$slot['start']==='10:30'&&!$slot['confirmed_hours'],'No weekly preference is not a clash; suggest a free time.');
+foreach(['assertAvailable','create'] as $method){
+    $params=(new ReflectionMethod(ClassService::class,$method))->getParameters();
+    check(end($params)->getDefaultValue()===false,'Admin class operations must not enforce weekly availability by default.');
+}
+echo "12 teacher matching and scheduling checks passed.\n";

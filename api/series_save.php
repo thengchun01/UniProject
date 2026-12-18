@@ -3,7 +3,7 @@
 // POST: action + group (recurrence_group hash). JSON: {success, data|error}.
 //
 // Actions: rename_series | assign_teacher | set_commission | add_student |
-//          remove_student | set_student_fee | get_teachers | get_students.
+//          remove_student | set_student_fee | get_teachers | get_students | get_schedule_advice.
 // Series pay settings are never silently changed: assigning a teacher keeps
 // existing per-lesson commissions; student fees apply uniformly across the
 // series when edited here (per-lesson differences remain editable in the
@@ -12,6 +12,7 @@
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/classes/ClassFee.php';
 require_once __DIR__ . '/../includes/classes/ClassService.php';
+require_once __DIR__ . '/../includes/classes/TeacherEligibility.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -125,6 +126,19 @@ $db = db();
 
 try {
     // ---------- read-only pickers ----------
+    if ($action === 'get_schedule_advice') {
+        $teacherId=(int)($_POST['teacher_id']??0);
+        if ($teacherId<=0 || series_user_role($db,$teacherId)!=='TEACHER') series_error('Choose a valid teacher.');
+        $rawStudents=$_POST['student_ids']??[];
+        if (!is_array($rawStudents)||count($rawStudents)>200) series_error('Invalid student selection.');
+        $students=array_values(array_unique(array_filter(array_map('intval',$rawStudents),static fn($id)=>$id>0)));
+        $date=$_POST['lesson_date']??'';$start=$_POST['start_time']??'';$end=$_POST['end_time']??'';
+        if(!is_string($date)||!is_string($start)||!is_string($end))series_error('Invalid date or time.');
+        $advice=TeacherEligibility::scheduleAdvice($db,$lessonsManager,$teacherId,$students,$date,$start,$end);
+        echo json_encode(['success'=>true,'data'=>$advice]);
+        exit;
+    }
+
     if ($action === 'get_teachers') {
         $stmt = $db->query("SELECT user_id, username, email FROM users WHERE role = 'TEACHER' ORDER BY username ASC");
         $out = [];

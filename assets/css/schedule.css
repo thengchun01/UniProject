@@ -3189,3 +3189,11 @@ html[data-theme="dark"] .sched-cal-head select { color-scheme:dark; }
 .sched-compact-grid .sched-cell .sched-chip + .sched-chip { margin-top:1px; }
 .sched-compact-grid .sched-table tbody tr:nth-child(4n+1) td { border-top:1px solid color-mix(in srgb,var(--text-color,#111) 22%,var(--border-color,#ddd)); }
 @container (max-width:640px) { .sched-compact-grid .sched-table { min-width:540px; } .sched-compact-grid .sched-table tbody tr { height:17px; } }
+
+/* Teacher availability is advisory, distinct from hard timetable conflicts. */
+.sched-create-advice { display:grid; gap:8px; padding:10px; margin-top:8px; border:1px solid var(--border-color,#ddd); border-radius:8px; background:var(--surface-color,#fff); color:var(--text-color,#111); font-size:12px; line-height:1.45; }
+.sched-create-advice[hidden], .sched-create-advice [hidden] { display:none; }
+.sched-create-advice .sched-pill { white-space:normal; }
+.sched-create-advice ul { margin:0; padding-inline-start:20px; overflow-wrap:anywhere; }
+#schedAdviceSuggestion { border-top:1px solid var(--border-color,#ddd); padding-top:8px; }
+#schedAdviceSuggestion p { margin:4px 0 8px; color:var(--text-muted,#666); }

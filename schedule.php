@@ -1087,7 +1087,7 @@ include __DIR__ . '/includes/header.php';
         </div>
         <p class="sched-dialog-sub" id="seriesTeacherSub"></p>
         <table class="sched-pick-table">
-            <thead><tr><th>ID</th><th>Teacher</th><th>Commission</th><th>Availability</th><th></th></tr></thead>
+            <thead><tr><th>ID</th><th>Teacher</th><th>Commission</th><th>Preferred hours</th><th></th></tr></thead>
             <tbody id="seriesTeacherRows"></tbody>
         </table>
         <details class="sched-account-create" data-account-create="TEACHER">
@@ -1142,9 +1142,9 @@ include __DIR__ . '/includes/header.php';
             <h2 id="createTeacherTitle">Pick teacher</h2>
             <button type="button" class="sched-x-btn" data-series-close aria-label="Close">×</button>
         </div>
-        <p class="sched-dialog-sub">Coverage is checked against the picked date and time.</p>
+        <p class="sched-dialog-sub">Weekly availability is a preference, not a restriction. A time suggestion appears after selecting a teacher.</p>
         <table class="sched-pick-table">
-            <thead><tr><th>ID</th><th>Teacher</th><th>Commission</th><th>Availability</th><th></th></tr></thead>
+            <thead><tr><th>ID</th><th>Teacher</th><th>Commission</th><th>Preferred hours</th><th></th></tr></thead>
             <tbody id="createTeacherRows"></tbody>
         </table>
         <details class="sched-account-create" data-account-create="TEACHER">
@@ -1538,7 +1538,16 @@ include __DIR__ . '/includes/header.php';
                             <div id="schedPickedTeacher" class="sched-picked-single">
                                 <span class="sched-empty" id="schedPickedTeacherLabel">Unassigned</span>
                                 <input type="hidden" name="teacher_id" id="schedPickedTeacherId" value="">
-                                <input type="hidden" id="schedPickedTeacherName" value="">
+                                <input type="hidden" name="teacher_name" id="schedPickedTeacherName" value="">
+                            </div>
+                            <div id="schedCreateAdvice" class="sched-create-advice" aria-live="polite" hidden>
+                                <div id="schedAdviceStatus"></div>
+                                <ul id="schedAdviceClashes" hidden></ul>
+                                <div id="schedAdviceSuggestion" hidden>
+                                    <strong id="schedAdviceTime"></strong>
+                                    <p id="schedAdviceDetail"></p>
+                                    <button type="button" class="secondary-btn" id="schedUseSuggestedTime">Use suggested time</button>
+                                </div>
                             </div>
                         
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
@@ -1940,9 +1949,9 @@ include __DIR__ . '/includes/header.php';
                 return parseInt(s.dow, 10) === r.dow && toMin(String(s.start || '')) <= toMin(r.start) && toMin(String(s.end || '')) >= toMin(r.end);
             });
         }
-        if (ranges.every(covered)) return { text: 'Available', cls: 'is-ok' };
-        if (ranges.some(covered)) return { text: 'Partial', cls: 'is-warn' };
-        return { text: 'Not available', cls: 'is-warn' };
+        if (ranges.every(covered)) return { text: 'Within preferred hours', cls: 'is-ok' };
+        if (ranges.some(covered)) return { text: 'Partly within preferred hours', cls: 'is-warn' };
+        return { text: 'Outside preferred hours', cls: 'is-warn' };
     }
     function openTeacherPicker(group, seriesName, ranges, currentTid) {
         var dlg = document.getElementById('seriesTeacherDialog');
@@ -2411,7 +2420,7 @@ include __DIR__ . '/includes/header.php';
     function wireDateDay(dateId, badgeId) {
         var di = document.getElementById(dateId), badge = document.getElementById(badgeId);
         if (!di || !badge) return;
-        var upd = function () { badge.textContent = schedDayName(di.value); };
+        var upd = function () { badge.textContent = schedDayName(di.value) + (dateId === 'schedDate' && di.value ? ' · starts ' + di.value : ''); };
         di.addEventListener('input', upd);
         di.addEventListener('change', upd);
         upd();
@@ -2560,6 +2569,8 @@ include __DIR__ . '/includes/header.php';
                 if (el.checked) { (data[el.name] = data[el.name] || []).push(el.value); }
             } else if (el.type === 'radio') {
                 if (el.checked) data[el.name] = el.value;
+            } else if (el.name === 'student_ids[]') {
+                (data[el.name] = data[el.name] || []).push(el.value);
             } else {
                 data[el.name] = el.value;
             }
@@ -2586,6 +2597,24 @@ include __DIR__ . '/includes/header.php';
             }
             el.dispatchEvent(new Event('input', { bubbles: true }));
         });
+        if (formId === 'schedCreateForm') {
+            var preset = document.getElementById('schedClassPreset');
+            if (preset) preset.dispatchEvent(new Event('change', { bubbles:true }));
+            var ids = data['student_ids[]'];
+            // Dynamic student rows do not exist yet on the new page.
+            if (!Array.isArray(ids)) ids = ids ? [ids] : [];
+            ids.forEach(function (sid) {
+                if (!/^\d+$/.test(String(sid))) return;
+                var row = document.createElement('tr'), cell = document.createElement('td');
+                row.appendChild(cell); document.getElementById('schedPickedStudents').appendChild(row);
+                ['student_ids[]', 'fees[' + sid + ']', 'student_names[' + sid + ']'].forEach(function (name) {
+                    var el = document.createElement('input');
+                    el.type = 'hidden'; el.name = name;
+                    el.value = name === 'student_ids[]' ? sid : (data[name] || '');
+                    cell.appendChild(el);
+                });
+            });
+        }
     }
     function maybeJumpToDate(dateValue, formId, draftKey) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return;
@@ -2594,7 +2623,7 @@ include __DIR__ . '/includes/header.php';
         var params = new URLSearchParams(window.location.search);
         params.set('month', dateValue.slice(0, 7));
         params.set('week', mondayOf(dateValue));
-        window.location.href = window.location.pathname + '?' + params.toString() + '#schedGrid';
+        window.location.href = window.location.pathname + '?' + params.toString() + (formId === 'schedCreateForm' ? '#schedCreateForm' : '#schedGrid');
     }
     var schedDateInput = document.getElementById('schedDate');
     if (schedDateInput) schedDateInput.addEventListener('change', function () { maybeJumpToDate(schedDateInput.value, 'schedCreateForm', 'schedDraftCreate'); });
@@ -2610,6 +2639,92 @@ include __DIR__ . '/includes/header.php';
         var pickedTeacherId = document.getElementById('schedPickedTeacherId');
         var pickedTeacherName = document.getElementById('schedPickedTeacherName');
         var pickedTeacherLabel = document.getElementById('schedPickedTeacherLabel');
+        // Read-only, debounced advice for the currently selected teacher and roster.
+        var adviceBox = document.getElementById('schedCreateAdvice');
+        var adviceStatus = document.getElementById('schedAdviceStatus');
+        var adviceClashes = document.getElementById('schedAdviceClashes');
+        var adviceSuggestion = document.getElementById('schedAdviceSuggestion');
+        var adviceTime = document.getElementById('schedAdviceTime');
+        var adviceDetail = document.getElementById('schedAdviceDetail');
+        var suggestionButton = document.getElementById('schedUseSuggestedTime');
+        var adviceTimer, adviceVersion = 0, suggestedSlot = null;
+        var adviceFields = ['schedDate','schedStart','schedEnd'].map(function (id) { return document.getElementById(id); });
+        function refreshScheduleAdvice() {
+            if (!adviceBox) return;
+            clearTimeout(adviceTimer);
+            var version = ++adviceVersion;
+            suggestedSlot = null; adviceSuggestion.hidden = true;
+            adviceClashes.hidden = true; adviceClashes.textContent = '';
+            var teacher = pickedTeacherId ? pickedTeacherId.value : '';
+            var date = adviceFields[0].value, start = adviceFields[1].value, end = adviceFields[2].value;
+            adviceBox.hidden = !teacher || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+                !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start >= end;
+            if (adviceBox.hidden) return;
+            adviceStatus.textContent = 'Checking preferred hours and existing classes…';
+            adviceTimer = setTimeout(function () {
+                var fd = new FormData();
+                fd.append('action', 'get_schedule_advice');
+                fd.append('teacher_id', teacher); fd.append('lesson_date', date);
+                fd.append('start_time', start); fd.append('end_time', end);
+                Object.keys(stagedIds()).forEach(function (id) { fd.append('student_ids[]', id); });
+                fetch(apiSeriesUrl, { method: 'POST', body: fd })
+                    .then(function (response) { return response.json(); })
+                    .then(function (response) {
+                        if (version !== adviceVersion) return;
+                        if (!response.success) { adviceStatus.textContent = response.error || 'Unable to check scheduling advice.'; return; }
+                        var data = response.data;
+                        var teacherClashes = data.teacher_conflicts || [], studentClashes = data.student_conflicts || [];
+                        var hasClash = teacherClashes.length + studentClashes.length > 0;
+                        var message = hasClash ? 'Time clash — choose a different time before saving.' :
+                            (data.outside_preferred_hours ? 'Outside preferred hours. You can still save this time.' :
+                                (data.availability_set ? 'Within preferred hours; no class clashes found.' : 'No preferred hours set; no class clashes found.'));
+                        if (hasClash && data.outside_preferred_hours) message += ' Also outside the teacher’s preferred hours.';
+                        adviceStatus.textContent = '';
+                        var pill = document.createElement('span');
+                        pill.className = 'sched-pill ' + (hasClash ? 'is-bad' : (data.outside_preferred_hours ? 'is-warn' : (data.availability_set ? 'is-ok' : 'is-muted')));
+                        pill.textContent = message;
+                        adviceStatus.appendChild(pill);
+                        function showClashes(label, lessons) {
+                            lessons.forEach(function (lesson) {
+                                var li = document.createElement('li');
+                                li.textContent = label + ': ' + (lesson.title || 'Class') + ' (#' + lesson.lesson_id + ') · ' +
+                                    lesson.lesson_date + ' · ' + String(lesson.start_time).slice(0,5) + '–' + String(lesson.end_time).slice(0,5);
+                                adviceClashes.appendChild(li);
+                            });
+                        }
+                        showClashes('Teacher', teacherClashes); showClashes('Student', studentClashes);
+                        adviceClashes.hidden = !hasClash;
+                        suggestedSlot = data.next_slot || null;
+                        if (suggestedSlot) {
+                            adviceTime.textContent = 'Suggested: ' + suggestedSlot.day + ', ' + suggestedSlot.date + ' · ' + suggestedSlot.start + '–' + suggestedSlot.end;
+                            adviceDetail.textContent = (suggestedSlot.confirmed_hours ? 'Within preferred hours. ' : 'Timetable-free; preferred hours not confirmed. ') +
+                                suggestedSlot.lesson_count + ' weekly occurrence(s) checked. Not a reservation.';
+                            adviceSuggestion.hidden = false;
+                        } else if (data.outside_preferred_hours || hasClash) {
+                            adviceStatus.appendChild(document.createTextNode(' No suitable ' + (hasClash ? 'clash-free' : 'preferred-hour') + ' alternative found within 28 days.'));
+                        }
+                    })
+                    .catch(function () {
+                        if (version === adviceVersion) adviceStatus.textContent = 'Unable to check advice. Your selection is unchanged; the server will still check actual clashes when saving.';
+                    });
+            }, 250);
+        }
+        if (suggestionButton) suggestionButton.addEventListener('click', function () {
+            if (!suggestedSlot) return;
+            var slot = suggestedSlot;
+            adviceFields[0].value = slot.date;
+            adviceFields[1].value = slot.start;
+            adviceFields[2].value = slot.end;
+            // Update every field and preserve the full draft before a week change.
+            [adviceFields[1],adviceFields[2],adviceFields[0]].forEach(function (el) {
+                el.dispatchEvent(new Event('input', { bubbles:true }));
+            });
+            adviceFields[0].dispatchEvent(new Event('change', { bubbles:true }));
+        });
+        if (adviceBox) adviceFields.forEach(function (el) {
+            el.addEventListener('input', refreshScheduleAdvice);
+            el.addEventListener('change', refreshScheduleAdvice);
+        });
         function stagedRow(sid, name, fee) {
             var tr = document.createElement('tr');
             tr.setAttribute('data-sid', sid);
@@ -2649,6 +2764,7 @@ include __DIR__ . '/includes/header.php';
                 pickedTeacherLabel.textContent = id ? '#' + id + ' · ' + nm : 'Unassigned';
                 pickedTeacherLabel.className = id ? '' : 'sched-empty';
             }
+            refreshScheduleAdvice();
         }
         function syncPickedMeta() {
             var count = document.getElementById('schedPickedCount');
@@ -2656,6 +2772,7 @@ include __DIR__ . '/includes/header.php';
             var n = pickedBox ? pickedBox.querySelectorAll('tr[data-sid]').length : 0;
             if (count) count.textContent = n + ' picked';
             if (empty) empty.style.display = n ? 'none' : '';
+            refreshScheduleAdvice();
         }
         function rebuildStaged() {
             var form = document.getElementById('schedCreateForm');
@@ -2890,7 +3007,7 @@ include __DIR__ . '/includes/header.php';
             if (clash) { rank = 0; label = 'Clash'; cls = 'is-bad'; }
             else if (d && sm !== null && em !== null) {
                 rank = covered ? 2 : 1;
-                label = covered ? 'Available' : (av.length ? 'Not available' : 'No info');
+                label = covered ? 'Within preferred hours' : (av.length ? 'Outside preferred hours' : 'No info');
                 cls = covered ? 'is-ok' : (av.length ? 'is-warn' : 'is-muted');
             }
             else { rank = 3; label = '—'; cls = 'is-muted'; }
@@ -3043,7 +3160,7 @@ include __DIR__ . '/includes/header.php';
                                 schedReload();
                             }
                         }
-                        else { showMsg('schedCreateMsg', data.error || 'Save failed.', false); btn.disabled = false; btn.textContent = 'Save Timetable'; }
+                        else { showMsg('schedCreateMsg', data.error || 'Save failed.', false); btn.disabled = false; btn.textContent = 'Save Timetable'; var currentStart = document.getElementById('schedStart'); if (currentStart) currentStart.dispatchEvent(new Event('input', {bubbles:true})); }
                     })
                     .catch(function (err) { showMsg('schedCreateMsg', 'Network error: ' + err.message, false); btn.disabled = false; btn.textContent = 'Save Timetable'; });
             }

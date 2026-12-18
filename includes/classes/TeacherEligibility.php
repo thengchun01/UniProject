@@ -66,10 +66,11 @@ final class TeacherEligibility
 
     // Search on preferred weekdays only, from the chosen start through the next
     // 28 days. A suggestion must fit the whole initial monthly recurrence, not
-    // just the first lesson. No declared hours = timetable-free, not confirmed availability.
-    public static function nextSlot($manager,array $availability,array $teacherLessons,array $studentLessons,array $preferredDays,string $firstDate,string $start,int $duration,?DateTimeImmutable $now=null): ?array
+    // just the first lesson. Admin scheduling may also try earlier times on the first date.
+    // No declared hours = timetable-free, not confirmed availability.
+    public static function nextSlot($manager,array $availability,array $teacherLessons,array $studentLessons,array $preferredDays,string $firstDate,string $start,int $duration,?DateTimeImmutable $now=null,bool $preferSameDate=false): ?array
     {
-        if($duration<=0||$duration>480||$duration%15!==0)return null;
+        if($duration<=0||$duration>($preferSameDate?780:480)||$duration%15!==0)return null;
         $now=$now??new DateTimeImmutable();
         $first=new DateTimeImmutable($firstDate,$now->getTimezone());
         $limit=$first->modify('+'.self::NEXT_SLOT_DAYS.' days');
@@ -79,9 +80,14 @@ final class TeacherEligibility
             if(!in_array($weekday,$preferredDays,true)||$weekday==='Sunday')continue;
             $last=$day->format('Y-m-t');$dates=[];
             for($d=$day;$d->format('Y-m-d')<=$last;$d=$d->modify('+7 days'))$dates[]=$d->format('Y-m-d');
-            $opening=$date===$firstDate?max(9*60,$startMinute+15):9*60;
+            $opening=$date===$firstDate&&!$preferSameDate?max(9*60,$startMinute+15):9*60;
             $closing=$weekday==='Saturday'?18*60+30:22*60;
-            for($minute=$opening;$minute+$duration<=$closing;$minute+=15){
+            $minutes=$opening+$duration<=$closing?range($opening,$closing-$duration,15):[];
+            if($preferSameDate&&$date===$firstDate){
+                // Prefer the closest time on the selected weekday before changing dates.
+                usort($minutes,static fn($a,$b)=>(abs($a-$startMinute)<=>abs($b-$startMinute))?:($b<=>$a));
+            }
+            foreach($minutes as $minute){
                 $from=sprintf('%02d:%02d',intdiv($minute,60),$minute%60);
                 $to=sprintf('%02d:%02d',intdiv($minute+$duration,60),($minute+$duration)%60);
                 if(new DateTimeImmutable($date.' '.$from,$now->getTimezone())<=$now)continue;
@@ -95,6 +101,44 @@ final class TeacherEligibility
             }
         }
         return null;
+    }
+
+    // Preview a new monthly weekly class; these results never authorize a write.
+    public static function scheduleAdvice(PDO $db,$manager,int $teacherId,array $studentIds,string $first,string $start,string $end): array
+    {
+        [$ok,$why]=$manager->checkSlot($first,$start,$end);
+        if(!$ok)throw new DomainException($why);
+        $start=substr($start,0,5);$end=substr($end,0,5);
+        $last=date('Y-m-t',strtotime($first.' +'.self::NEXT_SLOT_DAYS.' days'));
+        $monthEnd=date('Y-m-t',strtotime($first));$dates=[];
+        for($date=$first;$date<=$monthEnd;$date=date('Y-m-d',strtotime($date.' +7 days')))$dates[]=$date;
+        $availability=$manager->getTeacherAvailability($teacherId);
+        $q=$db->prepare("SELECT lesson_id,title,lesson_date,start_time,end_time FROM lessons WHERE teacher_id=? AND lesson_date BETWEEN ? AND ? AND status<>'CANCELLED' ORDER BY lesson_date,start_time,lesson_id");
+        $q->execute([$teacherId,$first,$last]);$teacherLessons=[];
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $lesson)$teacherLessons[$lesson['lesson_date']][]=$lesson;
+        $studentLessons=[];
+        if($studentIds){
+            $placeholders=implode(',',array_fill(0,count($studentIds),'?'));
+            $q=$db->prepare("SELECT DISTINCT l.lesson_id,l.title,l.lesson_date,l.start_time,l.end_time FROM lessons l JOIN lesson_enrollments e ON e.lesson_id=l.lesson_id WHERE l.lesson_date BETWEEN ? AND ? AND l.status<>'CANCELLED' AND e.student_id IN ($placeholders) ORDER BY l.lesson_date,l.start_time,l.lesson_id");
+            $q->execute(array_merge([$first,$last],$studentIds));
+            foreach($q->fetchAll(PDO::FETCH_ASSOC) as $lesson)$studentLessons[$lesson['lesson_date']][]=$lesson;
+        }
+        $outside=$availability&&!self::covers($availability,$first,$start,$end);
+        $teacherConflicts=self::conflicts($teacherLessons,$dates,$start,$end);
+        $studentConflicts=self::conflicts($studentLessons,$dates,$start,$end);
+        $duration=((int)substr($end,0,2)-(int)substr($start,0,2))*60+(int)substr($end,3,2)-(int)substr($start,3,2);
+        $days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        $suggestion=null;
+        if($outside||$teacherConflicts||$studentConflicts){
+            $suggestion=self::nextSlot($manager,$availability,$teacherLessons,$studentLessons,$days,$first,$start,$duration,null,true);
+            // If preferred hours offer no option, provide a clash-free alternative when
+            // possible (clearly identified as outside/unconfirmed preferred hours).
+            if($suggestion===null&&$availability&&($teacherConflicts||$studentConflicts)){
+                $suggestion=self::nextSlot($manager,[],$teacherLessons,$studentLessons,$days,$first,$start,$duration,null,true);
+            }
+        }
+        return ['availability_set'=>(bool)$availability,'outside_preferred_hours'=>(bool)$outside,
+            'teacher_conflicts'=>$teacherConflicts,'student_conflicts'=>$studentConflicts,'next_slot'=>$suggestion,'lesson_count'=>count($dates)];
     }
 
     public static function matching(PDO $db,$manager,int $courseId,int $studentId,array $dates,string $start,string $end,array $preferredDays=[]): array
